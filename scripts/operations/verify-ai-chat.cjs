@@ -115,6 +115,26 @@ async function main(){
    check('L2 vague free',remaining(vague),left);
   }
 
+  // L4: a message with several questions — the first is handled (here asked back, without the model), the others
+  // come back as "Bạn còn hỏi" buttons; clicking one returns that approved entry, free.
+  {
+   const several=await ask('L4 several questions','Hủy đơn? Xe có bảo hiểm không?');
+   check('L4 first question handled',several.intent,'CLARIFY');
+   check('L4 follow-ups',several.followUps.map(o=>o.id),['K-H05']);
+   check('L4 free',remaining(several),left);
+   const group=dialog().locator('.assistant-follow-ups').last();
+   check('L4 follow-up label',(await group.innerText()).includes('Bạn còn hỏi:'),true);
+   check('L4 follow-up buttons shown',await group.locator('button').count(),1);
+   const followResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/ai/chat'),{timeout:ANSWER_TIMEOUT});
+   const before=await botBubbles().count();
+   await group.getByRole('button',{name:'Xe có bảo hiểm không?',exact:true}).click();
+   const fr=await followResponse;const followed=await fr.json();timings.push({label:'L4 chosen follow-up',status:fr.status(),intent:followed.intent});
+   check('L4 follow-up request carries the choice',chatBodies[chatBodies.length-1].choice,'K-H05');
+   check('L4 follow-up answer',[followed.intent,followed.citations.map(c=>c.id),followed.followUps.length],['ANSWER',['K-H05'],0]);
+   check('L4 follow-up free',remaining(followed),left);
+   await page.waitForFunction(n=>document.querySelectorAll('.assistant-bubble-bot').length>n,before,{timeout:ANSWER_TIMEOUT});
+  }
+
   // R3 (REVIEW #5): a question about vehicles is not a vehicle search.
   const seat=await ask('Q3 not a search','Xe có ghế trẻ em không?');
   check('Q3 no search intent',['SEARCH_VEHICLES','ASK_MISSING'].includes(seat.intent),false);
