@@ -92,6 +92,29 @@ async function main(){
    check('L1 refusal is free',q.remaining,left);
   }
 
+  // L2: a greeting is guided and a very short question is asked back, without the model or the allowance;
+  // clicking a suggestion returns that approved entry, also free.
+  {
+   const hello=await ask('L2 greeting','Xin chào');
+   check('L2 greeting guided',hello.intent,'CLARIFY');
+   check('L2 greeting suggestions',hello.options.map(o=>o.id),['K-C01','K-B07','K-E02']);
+   check('L2 greeting free',remaining(hello),left);
+   const group=dialog().locator('.assistant-options').last();
+   check('L2 suggestion buttons shown',await group.locator('button').count(),3);
+   const chosenResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/ai/chat'),{timeout:ANSWER_TIMEOUT});
+   const before=await botBubbles().count();
+   await group.getByRole('button',{name:'Thuê xe cần giấy tờ gì?',exact:true}).click();
+   const cr=await chosenResponse;const chosen=await cr.json();timings.push({label:'L2 chosen suggestion',status:cr.status(),intent:chosen.intent});
+   check('L2 chosen request carries the choice',chatBodies[chatBodies.length-1].choice,'K-C01');
+   check('L2 chosen answer',[chosen.intent,chosen.citations.map(c=>c.id)],['ANSWER',['K-C01']]);
+   check('L2 chosen free',remaining(chosen),left);
+   await page.waitForFunction(n=>document.querySelectorAll('.assistant-bubble-bot').length>n,before,{timeout:ANSWER_TIMEOUT});
+   check('L2 chosen question shown as the customer turn',(await dialog().locator('.assistant-bubble-user').last().innerText()).includes('Thuê xe cần giấy tờ gì?'),true);
+   const vague=await ask('L2 vague','Hủy đơn?');
+   check('L2 vague asked back',[vague.intent,vague.options.map(o=>o.id)],['CLARIFY',['K-E01','K-E02']]);
+   check('L2 vague free',remaining(vague),left);
+  }
+
   // R3 (REVIEW #5): a question about vehicles is not a vehicle search.
   const seat=await ask('Q3 not a search','Xe có ghế trẻ em không?');
   check('Q3 no search intent',['SEARCH_VEHICLES','ASK_MISSING'].includes(seat.intent),false);
