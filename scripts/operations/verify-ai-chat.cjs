@@ -76,6 +76,22 @@ async function main(){
    await input().fill('');
   }
 
+  // L1: the input keeps 500 characters of a long paste and says so; the server refuses 501 characters, free.
+  {
+   await input().fill('Mình muốn hỏi về đặt cọc. '.repeat(30));
+   check('L1 long paste kept to 500 characters',(await input().inputValue()).length,500);
+   check('L1 counter shows the limit',await dialog().locator('.assistant-count').innerText(),'500/500 ký tự');
+   check('L1 cut announced',(await dialog().locator('.assistant-cut[role="status"]').innerText()).includes('tối đa 500 ký tự; phần dư đã bị cắt'),true);
+   await input().fill('');
+   check('L1 counter back to zero',await dialog().locator('.assistant-count').innerText(),'0/500 ký tự');
+   const jwt=await page.evaluate(()=>localStorage.getItem('kdrive.jwt'));
+   const headers={'Authorization':'Bearer '+jwt,'Content-Type':'application/json'};
+   const tooLong=await page.request.post(api+'/ai/chat',{headers,data:{message:'x'.repeat(501)}});
+   check('L1 server refuses 501 characters',tooLong.status(),400);
+   const q=await (await page.request.get(api+'/ai/quota',{headers:{'Authorization':'Bearer '+jwt}})).json();
+   check('L1 refusal is free',q.remaining,left);
+  }
+
   // R3 (REVIEW #5): a question about vehicles is not a vehicle search.
   const seat=await ask('Q3 not a search','Xe có ghế trẻ em không?');
   check('Q3 no search intent',['SEARCH_VEHICLES','ASK_MISSING'].includes(seat.intent),false);
