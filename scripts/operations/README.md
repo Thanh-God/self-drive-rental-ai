@@ -55,3 +55,17 @@ python -m unittest discover -s scripts/operations -p test_start_license_photos_l
 ```
 
 Run desktop upload/review checks only on the isolated registered fixture, through `scripts/coordination/c14-core/run-browser.py --browser-script scripts/operations/verify-license-photos.cjs`. The proof uses synthetic image files, tests missing/fake images, private access, requests for changes, approval, original-check separation and replacement invalidation. No customer document or shared-DB booking is needed. See [GPLX photo contract](../../docs/modules/license-photos.md).
+
+## Daily local start with QR DEMO deposit and AI on
+
+`python scripts/operations/start-local-full.py` (or double-click `scripts/start-local-full.cmd`) is the day-to-day launcher for self-testing on this machine; it is not an acceptance runner. It reads the allowed keys of `backend/.env.local` (shell variables win, then the file, then the script defaults `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `QWEN_PARSER_ENABLED=true`, `AI_RECOMMENDATION_ENABLED=true`).
+
+Before it starts anything, it refuses to run when:
+- a required DB/JWT setting is missing;
+- the DB is on port 3306;
+- MySQL is unreachable;
+- port 8080 or 5173 is busy.
+
+It reuses a running Ollama on 11434 or starts `ollama serve`. It rebuilds the JAR only when it is stale (`-DskipTests`), then starts the backend and an API-mode Vite and waits for both health checks. Ctrl+C stops only the processes it started. It never touches Docker, `application.yml` or data, and never prints secrets.
+
+Tests: `python -m unittest scripts/operations/test_start_local_full.py`.

@@ -99,6 +99,32 @@ Mở **http://127.0.0.1:5173**. Frontend script bật `VITE_DATA_MODE=api`, dùn
 
 Health: `http://127.0.0.1:8080/api/v1/health`; qua proxy: `http://127.0.0.1:5173/api/v1/health`. Health xác nhận dịch vụ phản hồi, không thay thế kiểm thử nghiệp vụ. Giữ hai terminal mở, dùng Ctrl+C để dừng process tương ứng. Script không tự khởi động, dừng hoặc reset MySQL.
 
+### Một lệnh, bật sẵn cọc QR DEMO và AI (máy local tự kiểm thử)
+
+```bash
+python scripts/operations/start-local-full.py
+```
+
+Trên Windows có thể bấm đúp `scripts/start-local-full.cmd`. Script đọc `backend/.env.local` và bật sẵn `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `QWEN_PARSER_ENABLED=true`, `AI_RECOMMENDATION_ENABLED=true`. Thứ tự ưu tiên: biến trong terminal, rồi `.env.local`, rồi mặc định của script; muốn tắt một tính năng thì đặt cờ đó `=false` trong `.env.local`. `application.yml` giữ mặc định tắt.
+
+Trình tự chạy:
+
+1. Nếu cổng 11434 đã mở thì dùng lại Ollama; nếu chưa thì tự chạy `ollama serve` và báo khi thiếu model `qwen3:8b`.
+2. Build lại JAR khi JAR thiếu hoặc cũ hơn source. Bước này bỏ qua test nên không thay `./mvnw verify`.
+3. Chạy backend bằng JDK 21, rồi chạy Vite ở chế độ API, chờ health cả hai.
+4. In địa chỉ `http://127.0.0.1:5173` và thư mục log `.runtime/local-full/<thời điểm>/`.
+
+Ctrl+C chỉ dừng các tiến trình do script khởi động; Ollama đã chạy từ trước vẫn giữ nguyên.
+
+Script dừng với thông báo, không dừng dịch vụ khác, khi:
+
+- thiếu `DB_URL`/`DB_USER`/`DB_PASSWORD`/`JWT_SECRET`;
+- `DB_URL` trỏ cổng 3306;
+- MySQL chưa mở (script không khởi động Docker);
+- cổng 8080/5173 đang bận.
+
+Script không in secrets. Đơn mới tạo trong lúc chạy sẽ lưu chính sách cọc QR DEMO; đơn cũ giữ chính sách đã lưu. VNPAY cần merchant thật; vẽ tuyến/hành trình cần OSRM và không được bật trong script này. Tùy chọn: `--no-ollama`, `--skip-build`, `--rebuild`, `--env-file`, `--backend-port`, `--frontend-port`.
+
 ### Khi không khởi động hoặc đăng nhập được
 
 Khởi động backend trước và chờ thông báo `Started KDriveApplication`, rồi chạy frontend. Lỗi `ECONNREFUSED` trong terminal Vite nghĩa là proxy không kết nối được backend; không chứng minh email/mật khẩu sai. Nếu backend build hoặc startup thất bại, xử lý lỗi ở terminal backend trước. Không chạy đồng thời nhiều phiên trên cùng cổng.
