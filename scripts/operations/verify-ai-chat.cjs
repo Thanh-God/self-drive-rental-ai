@@ -207,6 +207,9 @@ async function main(){
   await dialog().locator('.assistant-quota-empty').waitFor();
   const notice=await dialog().locator('.assistant-quota-empty').innerText();
   check('Limit notice has sample hotline',notice.includes('10008888 (số mẫu dùng cho bản demo)'),true);
+  check('M2-F5 limit notice names no form',/biểu mẫu/.test(notice),false);
+  check('M2-F5 limit notice points to Tìm xe',notice.includes('trang Tìm xe'),true);
+  check('M2-F5 Tìm xe link is there',await dialog().locator('a[href="/vehicles"]').count()>0,true);
   check('Input locked',await input().isDisabled(),true);
   await page.screenshot({path:path.join(out,'chat-limit-1440.png')});
   const token=await page.evaluate(()=>localStorage.getItem('kdrive.jwt'));
