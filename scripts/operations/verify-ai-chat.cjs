@@ -217,6 +217,10 @@ async function main(){
   const raw=await page.request.post(api+'/ai/chat',{headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:{message:'Còn lượt không?'}});
   const direct={status:raw.status(),code:(await raw.json()).code};
   check('Server refuses the 7th question',direct,{status:429,code:'AI_DAILY_LIMIT'});
+  // Decision #3: a chosen approved entry is answered at 0 without the model and without the allowance.
+  const chosen=await page.request.post(api+'/ai/chat',{headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:{message:'Đơn chờ xác nhận được giữ bao lâu?',choice:'K-B04'}});
+  const chosenBody=await chosen.json();
+  check('D3 chosen entry answered at 0',{status:chosen.status(),intent:chosenBody.intent,source:chosenBody.citations?.[0]?.id,remaining:chosenBody.quota?.remaining},{status:200,intent:'ANSWER',source:'K-B04',remaining:0});
   check('No other data writes',otherWrites,[]);
   check('No runtime errors',errors,[]);
   timings.push({label:'question 6 path',path:path6});
