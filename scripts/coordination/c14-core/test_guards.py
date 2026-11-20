@@ -35,6 +35,21 @@ class RunnerGuards(unittest.TestCase):
             with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,**kwargs)
         self.assertNotIn('qwen',module.proof_settings(Path('verify-browser.cjs')))
 
+    def test_itinerary_proof_is_explicit_and_exclusive(self):
+        # P2-M2.5: live Qwen + OSRM are switched on only for the itinerary proof, and only on explicit request.
+        module=load('run-browser')
+        proof=Path('verify-itinerary.cjs')
+        settings=module.proof_settings(proof,itinerary=True)
+        for line in ('app.qwen-parser-enabled=true','app.ai-routing-enabled=true','app.qwen-model=qwen3:8b','app.gemini-parser-enabled=false'):self.assertIn(line,settings)
+        self.assertNotIn('ai-recommendation-enabled',settings)
+        with self.assertRaises(AssertionError):module.proof_settings(proof)
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),itinerary=True)
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-ai-chat.cjs'),ai_chat=True,itinerary=True)
+        for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True}):
+            with self.assertRaises(AssertionError):module.proof_settings(proof,itinerary=True,**kwargs)
+        self.assertNotIn('ai-routing-enabled',module.proof_settings(Path('verify-browser.cjs')))
+        self.assertNotIn('ai-routing-enabled',module.proof_settings(Path('verify-ai-chat.cjs'),ai_chat=True))
+
     def test_return_policy_mode_is_explicit_and_bounded(self):
         module=load('run-browser'); proof=ROOT/'scripts/operations/verify-return-policy.cjs'
         self.assertEqual(module.proof_settings(proof,qr=True,return_policy=True),'app.return-policy-enabled=true\napp.return-settlement-demo=true\n')

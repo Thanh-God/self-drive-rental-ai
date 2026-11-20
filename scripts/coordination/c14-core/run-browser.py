@@ -9,11 +9,17 @@ def resolve_proof(value):
  return proof
 
 AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\n'
+# P2-M2.5: the itinerary proof needs live Qwen and the regional OSRM that run-routing-proof.py starts on 127.0.0.1:5000.
+ITINERARY_SETTINGS='app.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\napp.ai-routing-enabled=true\n'
 
-def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False):
+def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False, itinerary=False):
  return_proofs={'verify-return-policy.cjs','verify-return-late.cjs'}
  # Live local Qwen is only switched on for the bounded chat proof, and only on explicit request.
  assert ai_chat==(proof.name=='verify-ai-chat.cjs'),'AI chat proof requires --ai-chat and vice versa'
+ assert itinerary==(proof.name=='verify-itinerary.cjs'),'Itinerary proof requires --itinerary and vice versa'
+ if itinerary:
+  assert not(qr or synthetic or return_policy),'Itinerary proof runs without payment or return modes'
+  return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+ITINERARY_SETTINGS
  if ai_chat:
   assert not(qr or synthetic or return_policy),'AI chat proof runs without payment or return modes'
   return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS
@@ -26,9 +32,12 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  return 'app.return-policy-enabled='+str(return_policy).lower()+'\napp.return-settlement-demo=true\n'
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');p.add_argument('--itinerary',action='store_true',help='Live Qwen + regional OSRM itinerary proof only');a=p.parse_args()
  proof=resolve_proof(a.browser_script)
- settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat)
+ settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat,a.itinerary)
+ if a.itinerary:
+  assert os.environ.get('KDRIVE_AI_LIVE_ITINERARY')=='true','Itinerary browser proof requires explicit KDRIVE_AI_LIVE_ITINERARY=true'
+  with socket.socket() as s:assert s.connect_ex(('127.0.0.1',5000))==0,'Itinerary proof needs the regional OSRM on 5000 (run through run-routing-proof.py)'
  native=Path(a.backend_evidence).resolve();build=Path(a.backend_root).resolve();out=Path(a.evidence).resolve()
  assert all(x.is_relative_to(REPO/'.runtime') for x in [native,build,out]) and not out.exists()
  f=json.loads((native/'fixture.json').read_text());assert f['name'].startswith('kltn-c14-core-') and f['port']==33676

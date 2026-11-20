@@ -7,7 +7,7 @@ const origin='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1',PASSWORD
 const ANSWER_TIMEOUT=90000;
 
 async function main(){
- const checks=[],timings=[],errors=[],consoleErrors=[],chatBodies=[],otherWrites=[];
+ const checks=[],timings=[],errors=[],consoleErrors=[],chatBodies=[],otherWrites=[],fixtureWrites=[];
  const check=(name,actual,expected=true)=>{checks.push({name,actual,expected});assert.deepEqual(actual,expected,name);};
  const browser=await chromium.launch({headless:true});
  try{
@@ -16,6 +16,8 @@ async function main(){
   page.on('request',r=>{
    if(r.method()==='POST'&&r.url().endsWith('/api/v1/ai/chat'))chatBodies.push(r.postDataJSON());
    // A price quote on the vehicle page is read-only by contract.
+   // The one licence PUT is this proof's own fixture setup (P2-M2.5), counted separately.
+   else if(r.method()==='PUT'&&r.url().endsWith('/api/v1/me/license'))fixtureWrites.push('PUT /me/license');
    else if(['POST','PUT','PATCH','DELETE'].includes(r.method())&&!r.url().includes('/auth/')&&!r.url().endsWith('/bookings/quote'))otherWrites.push(r.method()+' '+new URL(r.url()).pathname);
   });
   const launcher=()=>page.getByRole('button',{name:'Mở Trợ lý KDrive',exact:true}),dialog=()=>page.getByRole('dialog',{name:'Trợ lý KDrive'});
@@ -178,6 +180,33 @@ async function main(){
   check('Xem xe vehicle',detail.pathname,'/vehicles/'+t3.cards[0].vehicleId);
   check('Xem xe start',detail.searchParams.get('start'),dates[0].iso);check('Xem xe end',detail.searchParams.get('end'),dates[1].iso);
   check('Xem xe branches',[detail.searchParams.get('pickupBranchId'),detail.searchParams.get('returnBranchId')],['dn','dn']);
+  // P2-M2.5 (G8): the advised vehicle carries the trip into the price check, and the quote is the backend's.
+  if(await dialog().count()>0)await dialog().getByRole('button',{name:'Đóng trợ lý',exact:true}).click();
+  await page.getByRole('link',{name:'Kiểm tra giá & lịch',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/user/bookings/new');const form=new URL(page.url());
+  check('Báo giá form vehicle',form.searchParams.get('vehicleId'),t3.cards[0].vehicleId);
+  check('Báo giá form keeps the trip',[form.searchParams.get('start'),form.searchParams.get('end'),form.searchParams.get('pickupBranchId'),form.searchParams.get('returnBranchId')],[dates[0].iso,dates[1].iso,'dn','dn']);
+  const quoteButton=()=>page.getByRole('button',{name:'Kiểm tra lịch & báo giá',exact:true});
+  const quoteOnce=async()=>{const r=page.waitForResponse(x=>x.request().method()==='POST'&&x.url().endsWith('/bookings/quote'));await quoteButton().click();return r;};
+  // Negative: the seeded customer has no driving licence on a fresh schema, so the backend refuses the quote.
+  const refused=await quoteOnce();const refusedBody=await refused.json();
+  check('Báo giá without GPLX is refused',refused.status(),400);
+  await page.getByRole('link',{name:'Cập nhật giấy phép lái xe',exact:true}).waitFor();
+  check('Báo giá refusal points to the GPLX profile',await page.getByRole('link',{name:'Cập nhật giấy phép lái xe',exact:true}).count(),1);
+  timings.push({label:'quote without GPLX',status:refused.status(),message:refusedBody.message});
+  // The customer declares a licence (fixture data through the API, as the booking proof does), then asks again.
+  const jwt=await page.evaluate(()=>localStorage.getItem('kdrive.jwt'));
+  const licence=await page.request.put(api+'/me/license',{headers:{Authorization:'Bearer '+jwt},data:{licenseNumber:'G8-FIXTURE-123',scheme:'VN_2025',licenseClass:'B',expiresOn:'2030-12-31',automaticOnly:false,version:0}});
+  check('Fixture GPLX declared',licence.status(),200);
+  const qr=await quoteOnce();const quote=await qr.json();const sentQuote=qr.request().postDataJSON();
+  check('Báo giá HTTP 200',qr.status(),200);
+  check('Báo giá is for the advised vehicle',sentQuote.vehicleId,t3.cards[0].vehicleId);
+  check('Báo giá total is a positive whole VND amount',Number.isInteger(quote.total)&&quote.total>0,true);
+  const quotePanel=page.getByRole('region',{name:'Báo giá chuyến đi'});await quotePanel.waitFor();
+  check('Báo giá shows the backend total',(await quotePanel.innerText()).replace(/\D/g,'').includes(String(quote.total)),true);
+  check('Báo giá creates no booking (negative: the quote is read-only)',otherWrites,[]);
+  await page.screenshot({path:path.join(out,'chat-quote-1440.png'),fullPage:true});
+  timings.push({label:'quote',ms:null,total:quote.total,rentalDays:quote.rentalDays});
   if(await dialog().count()===0)await launcher().click();
   check('Conversation kept across SPA navigation',await dialog().locator('.assistant-chat-cards article').count(),t3.cards.length);
 

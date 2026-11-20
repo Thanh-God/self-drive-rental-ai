@@ -77,6 +77,11 @@ def main():
                             'qwen': {'online': 1, 'offline': 0}}[args.itinerary_scope]
     else:
         assert args.itinerary_scope == 'all', '--itinerary-scope needs --itinerary-live'
+    # P2-M2.5: the itinerary browser proof calls live Qwen, so it needs the same explicit opt-in as the live suite.
+    itinerary_browser = bool(args.browser_script) and Path(args.browser_script).name == 'verify-itinerary.cjs'
+    if itinerary_browser:
+        assert args.itinerary_live and os.environ.get('KDRIVE_AI_LIVE_ITINERARY') == 'true', \
+            'Itinerary browser proof requires --itinerary-live and KDRIVE_AI_LIVE_ITINERARY=true'
     out, build = Path(args.evidence).resolve(), Path(args.backend_root).resolve()
     graph, manifest_path = Path(args.graph_dir).resolve(), Path(args.graph_manifest).resolve()
     assert out.is_relative_to(REPO / '.runtime') and not out.exists(), 'New runtime evidence required'
@@ -207,7 +212,8 @@ def main():
             browser_env['AI_ROUTING_ENABLED'] = 'true'
             run([os.sys.executable, str(REPO / 'scripts/coordination/c14-core/run-browser.py'),
                  '--backend-root', str(build), '--backend-evidence', str(previous),
-                 '--evidence', str(out / 'browser'), '--browser-script', args.browser_script],
+                 '--evidence', str(out / 'browser'), '--browser-script', args.browser_script,
+                 *(['--itinerary'] if itinerary_browser else [])],
                 log='browser-run.log', extra_env=browser_env)
         stop_owned()
         adverse('online')

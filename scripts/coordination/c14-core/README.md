@@ -184,3 +184,8 @@ it does not claim to test a process restart or production deployment.
 Batch-query limits are covered separately by `QrReconciliationReadServiceTest`.
 Native MockMvc/SQL evidence does not constitute browser UI acceptance. Preserve
 frontend test/lint/API-demo build evidence only while its inputs are unchanged.
+
+Live AI desktop proofs (local Qwen; never in the default runs):
+
+- Chat, advised vehicle and price check: `run-browser.py --ai-chat --browser-script scripts/operations/verify-ai-chat.cjs`. The quote step first expects the refusal for a customer without a GPLX, then declares a fixture licence through the API and expects a read-only quote.
+- Itinerary preview, save, saved list and detail, with the guest, other-customer, stale (409) and infeasible cases: run through the routing runner, which starts the registered OSRM fixture and passes `--itinerary` to `run-browser.py`: `KDRIVE_AI_LIVE_ITINERARY=true python scripts/coordination/ai3/run-routing-proof.py ... --itinerary-live --itinerary-scope qwen --browser-script scripts/operations/verify-itinerary.cjs`. `run-browser.py --itinerary` refuses to start without that opt-in or without OSRM on 127.0.0.1:5000. Visit hours and durations in this proof are synthetic test facts.
