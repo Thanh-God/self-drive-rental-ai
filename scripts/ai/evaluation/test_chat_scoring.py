@@ -539,7 +539,8 @@ V5_INPUT = V5 / 'heldout-input.csv'
 # Frozen chat-v5 set (K5c, 21/11/2026): 34 cases (10 conversations) written by an AI agent limited to the writer pack
 # (K5b, AI_AGENT_WRITTEN), labels F1-F3 fixed at acceptance, compiled by compile_heldout_v5.py. The implementer has read
 # it at acceptance, so it is a limited evaluation, not an independent heldout. Default suite: both files by hash only.
-V5_HELDOUT_SHA256 = 'ec6e40ba45080f2dadd80074b9a70fe14b7f03276153a391b10522e119915d3d'
+# LF form, as Git stores and checks it out (the first compile wrote CRLF, sha ec6e40ba...; K5c normalized it).
+V5_HELDOUT_SHA256 = '339595275139a55144bc25c7a985b3f3be53103641338eee10cbaca0ed478bbc'
 V5_INPUT_SHA256 = '80249748c04501b6a7d3265e39d8f9f0be72bac396924ebd3b28e9634ce419bb'
 
 
