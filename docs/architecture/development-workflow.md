@@ -6,7 +6,7 @@ JDK21 và Maven Wrapper cho backend; Node/npm cho frontend; MySQL8.4 lưu dữ l
 
 ## Chạy dự án
 
-Xem [README](../../README.md) và [frontend](../../frontend/README.md) cho lệnh theo shell. Cấu hình backend bằng biến môi trường; Spring Boot không tự đọc backend/.env.local. Các script khởi động nạp file env và không dừng/reset Docker. Chạy frontend API qua /api/v1 và Vite proxy trỏ đúng backend. Kiểm tra cổng trước khởi động, giữ terminal của từng dịch vụ; sau thay source/backend env, khởi động lại dịch vụ tương ứng.
+Xem [README](../../README.md) và [frontend](../../frontend/README.md) cho lệnh theo shell. Cấu hình backend bằng biến môi trường; Spring Boot không tự đọc backend/.env.local. Các script khởi động nạp file env và không dừng/reset Docker. Chạy frontend API qua /api/v1 và Vite proxy trỏ đúng backend. Kiểm tra cổng trước khởi động, giữ terminal của từng dịch vụ; sau thay source/backend env, khởi động lại dịch vụ tương ứng. Chuẩn bị và kịch bản trình diễn xem [runbook demo](../ui/demo-runbook.md).
 
 Không commit credentials, env riêng, database dump, dependency hoặc build output. Không dùng database của dự án khác. Seed chỉ bật khi chủ động cấu hình, không dùng để reset database đang vận hành.
 
