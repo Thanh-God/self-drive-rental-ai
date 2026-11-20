@@ -8,6 +8,8 @@ def resolve_proof(value):
  assert proof.is_relative_to(REPO/'scripts') and proof.is_file(),'Repository browser proof required'
  return proof
 
+# K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
+AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\n'
 # P2-M2.5: the itinerary proof needs live Qwen and the regional OSRM that run-routing-proof.py starts on 127.0.0.1:5000.
 ITINERARY_SETTINGS='app.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\napp.ai-routing-enabled=true\n'
@@ -17,7 +19,7 @@ RENTAL_BALANCE_SETTINGS='app.rental-balance-enabled=true\napp.rental-balance-dem
 def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False, itinerary=False, rental_balance=False):
  return_proofs={'verify-return-policy.cjs','verify-return-late.cjs'}
  # Live local Qwen is only switched on for the bounded chat proof, and only on explicit request.
- assert ai_chat==(proof.name=='verify-ai-chat.cjs'),'AI chat proof requires --ai-chat and vice versa'
+ assert ai_chat==(proof.name in AI_CHAT_PROOFS),'AI chat proof requires --ai-chat and vice versa'
  assert itinerary==(proof.name=='verify-itinerary.cjs'),'Itinerary proof requires --itinerary and vice versa'
  assert rental_balance==(proof.name=='verify-rent-refund-noshow.cjs'),'Rent refund/no-show proof requires --rental-balance and vice versa'
  if rental_balance:

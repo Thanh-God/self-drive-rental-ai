@@ -34,6 +34,12 @@ class RunnerGuards(unittest.TestCase):
         for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True}):
             with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,**kwargs)
         self.assertNotIn('qwen',module.proof_settings(Path('verify-browser.cjs')))
+        # K5d: the search-session proof is the only other chat proof, with the same settings and the same exclusions.
+        session=Path('verify-ai-chat-session.cjs')
+        self.assertEqual(settings,module.proof_settings(session,ai_chat=True))
+        with self.assertRaises(AssertionError):module.proof_settings(session)
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-ai-chat-other.cjs'),ai_chat=True)
+        with self.assertRaises(AssertionError):module.proof_settings(session,ai_chat=True,qr=True)
 
     def test_rental_balance_proof_is_explicit_and_exclusive(self):
         # P4-M4.4 (L9): rental balance is switched on only for the rent refund/no-show proof, without a deposit.
