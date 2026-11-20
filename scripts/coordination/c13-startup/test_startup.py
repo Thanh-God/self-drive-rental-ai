@@ -52,6 +52,14 @@ class StartupGuards(unittest.TestCase):
  def test_env_is_data_and_existing_shell_wins(self):
   envfile=self.root/"selected file.env";envfile.write_text("\ufeffDB_USER='$(touch injected.marker)'\r\nUNRECOGNIZED=$(touch injected.marker)\r\n",encoding="utf-8")
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr);self.assertEqual((self.root/"backend/java.marker").read_text(),"fixture");self.assertFalse(list(self.root.rglob("injected.marker")))
+ def test_feature_flags_load_from_env_file_and_shell_still_wins(self):
+  # P4-M4.4 finding: the demo runbook keeps the deposit/AI flags in backend/.env.local, so the script must pass them on.
+  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s|%s|%s|%s|%s" "$DEPOSIT_ENABLED" "$QWEN_PARSER_ENABLED" "$RENTAL_BALANCE_ENABLED" "$AI_ROUTING_ENABLED" "${UNRECOGNIZED_FLAG-unset}" > java.marker; fi\n')
+  envfile=self.root/"flags.env";envfile.write_text("DEPOSIT_ENABLED=true\nQWEN_PARSER_ENABLED=true\nRENTAL_BALANCE_ENABLED=true\nAI_ROUTING_ENABLED=true\nUNRECOGNIZED_FLAG=1\n",encoding="utf-8")
+  for key in ["DEPOSIT_ENABLED","QWEN_PARSER_ENABLED","RENTAL_BALANCE_ENABLED","UNRECOGNIZED_FLAG"]:self.env.pop(key,None)
+  self.env["AI_ROUTING_ENABLED"]="false"
+  r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"true|true|true|false|unset")
  def test_frontend_invalid_port(self):
   self.env["FRONTEND_PORT"]="65536";r=self.frontend();self.assertEqual(r.returncode,2);self.no_build()
  def test_frontend_occupied_port(self):
