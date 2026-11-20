@@ -35,6 +35,19 @@ class RunnerGuards(unittest.TestCase):
             with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,**kwargs)
         self.assertNotIn('qwen',module.proof_settings(Path('verify-browser.cjs')))
 
+    def test_rental_balance_proof_is_explicit_and_exclusive(self):
+        # P4-M4.4 (L9): rental balance is switched on only for the rent refund/no-show proof, without a deposit.
+        module=load('run-browser')
+        proof=Path('verify-rent-refund-noshow.cjs')
+        settings=module.proof_settings(proof,rental_balance=True)
+        for line in ('app.rental-balance-enabled=true','app.rental-balance-demo=true','app.return-policy-enabled=false'):self.assertIn(line,settings)
+        for absent in ('deposit','qwen','ai-routing'):self.assertNotIn(absent,settings)
+        with self.assertRaises(AssertionError):module.proof_settings(proof)
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),rental_balance=True)
+        for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True},{'ai_chat':True},{'itinerary':True}):
+            with self.assertRaises(AssertionError):module.proof_settings(proof,rental_balance=True,**kwargs)
+        self.assertNotIn('rental-balance',module.proof_settings(Path('verify-browser.cjs')))
+
     def test_itinerary_proof_is_explicit_and_exclusive(self):
         # P2-M2.5: live Qwen + OSRM are switched on only for the itinerary proof, and only on explicit request.
         module=load('run-browser')

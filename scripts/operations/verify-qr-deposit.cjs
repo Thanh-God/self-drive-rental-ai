@@ -243,14 +243,20 @@ async function main() {
     await customer.getByRole('checkbox',{name:'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.',exact:true}).check();wait=customer.waitForResponse(r=>r.url().endsWith('/bookings') && r.request().method()==='POST');await customer.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).click();
     const r2=await wait;check('Fixture B request',r2.status(),201);const b2=await r2.json(),id2=b2.id;await customer.waitForURL('**/user/bookings/'+id2);
     check('Fixture B deposit required',b2.deposit.required,true);const dep2=b2.deposit.amount;
+    // P4-M4.4: since L6 a new QR booking saves demo-qr-manual-30-v2 (late customer cancellation refunded in full, no Admin
+    // decision). Bookings saved before L6 keep demo-qr-manual-30-v1 and the Admin 0-100% decision, which fixture B covers:
+    // the isolated booking is switched to v1 by SQL before approval (labelled legacy fixture; v2 is covered natively).
+    check('Fixture B saved with the L6 policy',sql(`select deposit_policy from bookings where id='${id2}'`),'demo-qr-manual-30-v2');
+    sql(`update bookings set deposit_policy='demo-qr-manual-30-v1' where id='${id2}'`);check('Fixture B legacy v1 policy (SQL, isolated)',sql(`select deposit_policy from bookings where id='${id2}'`),'demo-qr-manual-30-v1');
     await operator.goto(base+'/staff/bookings/'+id2);const panel2=operator.getByRole('region',{name:'Ảnh GPLX',exact:true});
     await panel2.getByLabel('Kết quả kiểm tra',{exact:true}).selectOption('APPROVED');await panel2.getByLabel('Nhận xét kiểm tra',{exact:true}).fill('Ảnh giả lập, chưa đối chiếu bản gốc.');wait=operator.waitForResponse(r=>r.url().endsWith('/license-photo-review'));await panel2.getByRole('button',{name:'Lưu kiểm tra hồ sơ',exact:true}).click();check('Fixture B photo review',(await wait).status(),200);
     wait=operator.waitForResponse(r=>r.url().endsWith('/deposit/approve'));await operator.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click();check('Fixture B approve deposit',(await wait).status(),200);
     await verify('BROWSER-C',dep2,id2);
     check('Fixture B confirmed by full deposit',(await req(user,'/bookings/'+id2)).body.booking.status,'CONFIRMED');
-    // Staff chỉ hủy CONFIRMED trong ngày nhận (bookingActions); trước đó Admin hủy theo yêu cầu khách sát giờ.
+    // L6 (Q6): pickup-branch Staff may cancel before the pickup day (business cause); the customer's late cancellation is
+    // recorded here by Admin as before.
     await operator.goto(base+'/staff/bookings/'+id2);await operator.getByText('Hiện tại: Đã xác nhận',{exact:true}).waitFor();
-    check('Staff has no cancel before pickup day',await operator.getByLabel('Chuyển trạng thái',{exact:true}).count(),0);
+    check('Staff may cancel before pickup day (L6 Q6)',await operator.getByLabel('Chuyển trạng thái',{exact:true}).locator('option[value="CANCELLED"]').count(),1);
     await manager.goto(base+'/admin/bookings/'+id2);
     await manager.getByLabel('Chuyển trạng thái',{exact:true}).selectOption('CANCELLED');
     await manager.getByLabel('Lý do',{exact:true}).fill('Fixture: khách báo hủy sát giờ nhận.');
@@ -282,7 +288,7 @@ async function main() {
     check('Partial decision approved, not refunded',refund2(),`APPROVED:LATE_CUSTOMER:${half}`);
     check('Decision records approver',sql(`select approved_by is not null from payment_refunds where id='${refundId2}'`),'1');
     u2=await userRefund2();
-    check('D4 USER sees the Admin customer note',u2.includes('Thông báo từ quản trị viên: Hoàn 50% theo chính sách hủy sát giờ.'),true);
+    check('D4 USER sees the Admin customer note',u2.includes('Thông báo: Hoàn 50% theo chính sách hủy sát giờ.'),true);
     check('D4 USER never sees internal refund reasons',/Fixture: hoàn 50%|cần lý do|Hoàn khoản QR DEMO không áp dụng/.test(u2),false);
     // Đọc qua API Admin (client mysql trong docker exec không xuất UTF-8 nên không dùng sql() cho chữ tiếng Việt).
     const d4Admin=(await req(admin,'/bookings/'+id2+'/deposit')).body.refunds.find(r=>r.id===refundId2);

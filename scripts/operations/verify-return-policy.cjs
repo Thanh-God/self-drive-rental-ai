@@ -37,11 +37,18 @@ async function main() {
     const r=await responseFor(p,'/api/v1/auth/login','POST',()=>p.getByRole('button',{name:'Đăng nhập',exact:true}).click()); check('UI login '+email,r.status(),200); await p.waitForURL(u=>!u.pathname.endsWith('/login')); return p;
   }
   async function shot(p,name) { await p.screenshot({path:path.join(out,name+'.png'),fullPage:false}); check(name+' no page overflow',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true); }
+  // P4-M4.4: the action button is named by the transition; handover records fuel/odometer readings (L5).
+  const actionLabels={IN_PROGRESS:'Bàn giao xe',COMPLETED:'Hoàn tất đơn thuê'};
   async function action(p,id,next) {
     await detail(p,'staff',id); await p.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(next);
-    if(next==='IN_PROGRESS') { await p.getByLabel('Tình trạng xe / ghi chú',{exact:true}).fill('SYNTHETIC vehicle handed over in isolated QA'); await p.getByLabel('Đã kiểm tra GPLX và xe phù hợp đến hết chuyến.',{exact:true}).check(); }
-    const form=p.locator('form').filter({has:p.getByLabel('Chuyển trạng thái',{exact:true})});
-    const r=await responseFor(p,bookingPath(id)+'/actions','POST',()=>form.getByRole('button').click()); check('UI action '+next,r.status(),200); check('DB action '+next,sql(`SELECT status FROM bookings WHERE id='${id}'`),next);
+    if(next==='IN_PROGRESS') { await p.getByLabel('Tình trạng xe / ghi chú',{exact:true}).fill('SYNTHETIC vehicle handed over in isolated QA'); await p.getByLabel('Mức nhiên liệu / pin (thang 8 vạch)',{exact:true}).selectOption('8'); await p.getByLabel('Số km trên đồng hồ',{exact:true}).fill('12000'); await p.getByLabel('Đã kiểm tra GPLX và xe phù hợp đến hết chuyến.',{exact:true}).check(); }
+    const r=await responseFor(p,bookingPath(id)+'/actions','POST',()=>p.getByRole('button',{name:actionLabels[next],exact:true}).click()); check('UI action '+next,r.status(),200); check('DB action '+next,sql(`SELECT status FROM bookings WHERE id='${id}'`),next);
+  }
+  // L8: the customer accepts the issued contract before handover.
+  async function acceptContract(p,id) {
+    await p.goto(base+'/user/bookings/'+id+'/contract'); const form=p.getByRole('form',{name:'Đồng ý hợp đồng',exact:true}); await form.getByRole('checkbox').check();
+    const r=await responseFor(p,bookingPath(id)+'/contract/accept','POST',()=>form.getByRole('button',{name:'Đồng ý',exact:true}).click()); check('USER accepts contract',r.status(),200);
+    check('Acceptance recorded',sql(`SELECT accepted_at IS NOT NULL FROM contracts WHERE booking_id='${id}'`),'1');
   }
   async function document(p,id,kind) {
     await detail(p,'user',id); const label=kind==='contract'?'Hợp đồng':'Hóa đơn'; await p.getByRole('link',{name:label,exact:true}).click(); await p.getByRole('heading',{name:label+' thuê xe',exact:true}).waitFor();
@@ -54,6 +61,9 @@ async function main() {
     const refunds=sql('SELECT COUNT(*) FROM payment_refunds');
     const u=await detail(user,'user',id); check('USER active booking',u.status,'IN_PROGRESS'); check('USER no return form',await user.getByRole('form',{name:'Ghi nhận trả xe',exact:true}).count(),0);
     await detail(staff,'staff',id); await staff.getByLabel('Tình trạng xe / ghi chú nhận trả',{exact:true}).fill('SYNTHETIC '+timing+' inspection, no damage');
+    // L5: readings are required at return only when the handover recorded them (the dated SQL fixture has none).
+    const returnForm=staff.getByRole('form',{name:'Ghi nhận trả xe',exact:true});
+    if(await returnForm.getByText(/Lúc giao: nhiên liệu/).count()) { await returnForm.getByLabel('Mức nhiên liệu / pin (thang 8 vạch)',{exact:true}).selectOption('6'); await returnForm.getByLabel('Số km trên đồng hồ',{exact:true}).fill('12150'); }
     const preview=await responseFor(staff,bookingPath(id)+'/return-preview','GET',()=>staff.getByRole('button',{name:'Xem trước nhận trả',exact:true}).click()); check('Preview response',preview.status(),200); const assessment=(await preview.json()).assessment;
     check('Preview timing',assessment.timing,timing); check('Preview fee',assessment.amountVnd,0); check('Preview snapshot daily price',assessment.dailyPriceVnd,650000); check('Preview no writes',sql(`SELECT COUNT(*) FROM vehicle_handover_records WHERE booking_id='${id}' AND kind='RETURN'`),'0');
     await staff.getByRole('region',{name:'Dự kiến nhận trả',exact:true}).waitFor(); await shot(staff,timing+'-preview');
@@ -89,6 +99,7 @@ async function main() {
     r=await responseFor(staff,bookingPath(id)+'/deposit/verify','POST',()=>staff.getByRole('button',{name:'Xác nhận ghi nhận DEMO',exact:true}).click()); check('Staff exact demo receipt',r.status(),200);
     const confirmed=await detail(user,'user',id); check('Confirmed by deposit',confirmed.status,'CONFIRMED'); check('Exact deposit applied',confirmed.deposit.appliedAmount,390000);
     const contract=JSON.parse(sql(`SELECT snapshot FROM contracts WHERE booking_id='${id}'`)); check('Contract policy equals saved booking',contract.returnPolicy,confirmed.returnPolicy); await document(user,id,'contract');
+    await acceptContract(user,id);
     await action(staff,id,'IN_PROGRESS');
     // Alter catalog price only in isolated fixture: saved policy/price must remain authoritative.
     sql("UPDATE vehicles SET daily_price=990000 WHERE id='v1'");

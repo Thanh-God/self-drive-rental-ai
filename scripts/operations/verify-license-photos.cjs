@@ -66,10 +66,13 @@ async function main() {
       await customer.getByRole('checkbox', { name: 'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.', exact: true }).check();
     }
     await quote();
-    response = customer.waitForResponse(r => r.url().endsWith('/bookings') && r.request().method() === 'POST');
-    await customer.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true }).click();
-    check('Missing photos rejected', (await response).status(), 400);
-    await customer.getByText(/Vui lòng tải đủ ảnh hai mặt GPLX/).waitFor();
+    // P4-M4.4: since L1 the form blocks sending before the request when photos are missing (with the reason); the
+    // backend still refuses the same booking sent directly.
+    check('Missing photos block sending in the form', await customer.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true }).isDisabled(), true);
+    await customer.getByRole('note').filter({ hasText: 'Cần tải đủ hai mặt ảnh GPLX trước khi gửi.' }).waitFor();
+    const direct = await request(user, '/bookings', 'POST', { vehicleId: 'v1', pickupBranchId: 'dn', returnBranchId: 'dn', pickupDate: day, returnDate: end, expectedTotal: 1300000 });
+    check('Missing photos rejected by the API', direct.status, 400);
+    check('Rejection names the photos', /ảnh hai mặt GPLX/.test(JSON.stringify(direct.body)), true);
     check('No booking created on failure', sql('SELECT COUNT(*) FROM bookings'), '0');
 
     await customer.goto(base + '/user/profile');
@@ -147,8 +150,9 @@ async function main() {
     check('Wrong branch read denied by backend', (await forbiddenRead).status(), 404);
     await hidden.getByText('Không tìm thấy dữ liệu.', { exact: true }).waitFor();
     check('Unassigned staff photo form absent', await hidden.getByRole('region', { name: 'Ảnh GPLX' }).count(), 0);
-    check('Business tables unchanged count', sql('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()'), '26');
-    check('FK count including reviewer', sql('SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()'), '38');
+    // P4-M4.4: schema after V16 is 30 tables (with Flyway history) and 51 FK; this proof adds none.
+    check('Business tables unchanged count', sql('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()'), '30');
+    check('FK count including reviewer', sql('SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()'), '51');
     check('Browser runtime errors', errors, []);
     fs.writeFileSync(path.join(out, 'workflow-result.json'), JSON.stringify({ bookingId: id, status: 'CONFIRMED', syntheticPhotosOnly: true, pickupDate: day, returnDate: end }, null, 2));
     console.log('PASS license-photo desktop ' + checks.length + ' assertions');

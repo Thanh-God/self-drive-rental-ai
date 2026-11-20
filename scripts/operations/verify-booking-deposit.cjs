@@ -53,7 +53,7 @@ async function main() {
     check('Synthetic signed IPN', (await notify(ref, 390000, '900001')).body.RspCode, '00');check('Duplicate synthetic IPN', (await notify(ref, 390000, '900001')).body.RspCode, '00');
     await customer.goto(base + '/user/bookings/' + id);await customer.getByText('Đã ghi nhận cọc cho đơn', { exact: true }).waitFor();check('Backend confirmed', (await req(user, '/bookings/' + id)).body.booking.status, 'CONFIRMED');check('One contract', sql('select count(*) from contracts'), '1');
     await customer.screenshot({ path: path.join(out, 'customer-confirmed-deposit.png'), fullPage: true });
-    await manager.goto(base + '/admin/payments');await manager.getByRole('heading', { name: 'Cọc và hoàn tiền · Sandbox' }).waitFor();await manager.getByText('Chưa có giao dịch cần xử lý.', { exact: true }).waitFor();
+    await manager.goto(base + '/admin/payments');await manager.getByRole('heading', { name: 'Cọc và hoàn tiền · Sandbox' }).waitFor();await manager.getByText('Không có yêu cầu hoàn phù hợp bộ lọc.', { exact: true }).waitFor(); // P4-M4.4: empty state since qr-ux-g3
     await manager.goto(base + '/admin/bookings/' + id);await manager.getByText('Lịch sử xử lý cọc', { exact: true }).click();
     check('Admin sees deposit audit trail', await manager.getByText(/Xác nhận đơn từ cọc/).count(), 1);
     // Isolated fixture only: simulate that the booked pickup day has elapsed without delivery.
@@ -61,12 +61,17 @@ async function main() {
     sql(`update bookings set start_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 DAY),end_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY) where id='${id}'`);
     await operator.goto(base + '/staff/bookings/' + id);
     await operator.getByLabel('Đã liên hệ khách', { exact: true }).check();await operator.getByLabel('Xe chưa thực sự được giao', { exact: true }).check();
-    const noShow = operator.locator('form').filter({ hasText: 'Khách không đến nhận:' });await noShow.getByLabel('Lý do', { exact: true }).fill('Fixture elapsed pickup, contacted, vehicle not delivered.');
+    // L9 (Q9): Staff confirms the customer did not cancel before the pickup day ended; the reason names channel and time.
+    await operator.getByLabel('Khách không báo hủy trước khi hết ngày nhận', { exact: true }).check();
+    const noShow = operator.locator('form').filter({ hasText: 'Khách không đến nhận:' });await noShow.getByLabel('Lý do (ghi kênh và thời điểm đã liên hệ khách)', { exact: true }).fill('Fixture elapsed pickup: phoned twice at 17:00 and 19:00, vehicle not delivered.');
     wait = operator.waitForResponse(r => r.url().endsWith('/no-show'));await operator.getByRole('button', { name: 'Ghi nhận khách không đến nhận', exact: true }).click();check('No-show UI', (await wait).status(), 200);
     check('No-show cancels without claiming returned', (await req(user, '/bookings/' + id)).body.booking.status, 'CANCELLED');
-    await manager.goto(base + '/admin/payments');await manager.getByText('Chờ Admin quyết định', { exact: false }).first().waitFor();
+    await manager.goto(base + '/admin/payments');await manager.locator('text=Chờ Admin quyết định >> visible=true').first().waitFor(); // the filter <option> with the same text is hidden
     await manager.getByLabel('Số tiền hoàn (VND)', { exact: true }).fill('195000');await manager.getByLabel('Lý do quyết định', { exact: true }).fill('Fixture Admin approves half of the sandbox deposit.');
-    wait = manager.waitForResponse(r => r.url().endsWith('/decide'));await manager.getByRole('button', { name: 'Duyệt khoản hoàn', exact: true }).click();check('Partial refund decision UI', (await wait).status(), 200);
+    await manager.getByRole('button', { name: 'Duyệt khoản hoàn', exact: true }).click();
+    // P4-M4.4: refund actions are reviewed in a confirmation dialog before the request (since qr-ux-g3).
+    await manager.getByRole('dialog', { name: 'Xác nhận thao tác hoàn tiền', exact: true }).waitFor();check('No decision before confirmation', sql('select status from payment_refunds'), 'REQUESTED');
+    wait = manager.waitForResponse(r => r.url().endsWith('/decide'));await manager.getByRole('button', { name: 'Xác nhận thao tác', exact: true }).click();check('Partial refund decision UI', (await wait).status(), 200);
     await manager.getByRole('button', { name: 'Gửi hoàn VNPAY Sandbox', exact: true }).waitFor();
     check('Approval is not refunded', sql('select concat(status,\":\",amount) from payment_refunds'), 'APPROVED:195000');
     await manager.getByText('Thông tin đối soát', { exact: true }).click();await manager.getByText('demo-admin', { exact: true }).waitFor();
