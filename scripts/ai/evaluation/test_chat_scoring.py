@@ -518,7 +518,9 @@ V4_HELDOUT = V4 / 'heldout.json'
 V4_INPUT = V4 / 'heldout-input.json'
 # Frozen chat-v4 heldout (P3-M3.2b, commit 08f024e, 20/11/2026): 50 cases written and labelled by the project owner,
 # compiled by compile_heldout.py. Default suite: both files by hash only; the implementer never reads them.
-V4_HELDOUT_SHA256 = '6d689e582e93c1f8454520c50393074b731d694b9a4b18cb623ce5d9777d65c9'
+# PIN-chat-v4 (21/11/2026): pinned in its LF form, as Git stores and checks it out (*.json eol=lf); the earlier pin
+# 6d689e58… was the hash of a CRLF working copy with the same content, and failed on a fresh checkout.
+V4_HELDOUT_SHA256 = 'a5e874f91955bfe72af356e026f989f8a79a50408b699e467f271aac69ccacbf'
 V4_INPUT_SHA256 = 'fca7c95d58f75eba318658201dbf7a94b29b019a89b8c4ed64ed9b3ba581187b'
 
 
