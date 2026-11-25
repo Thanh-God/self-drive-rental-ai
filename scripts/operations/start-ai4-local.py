@@ -48,7 +48,7 @@ def main():
         assert not info['State']['Running'] and info['Config']['Image']==manifest['image']
         assert any(Path(m['Source']).resolve()==graph.resolve() and m['Destination']=='/data' and not m['RW'] for m in info['Mounts'])
         osrm=info['Id'];h.run(['docker','start',osrm_name])
-        env.update(SEED_ENABLED='false',GEMINI_PARSER_ENABLED='false',AI_RECOMMENDATION_ENABLED='true',QWEN_PARSER_ENABLED='true',QWEN_MODEL='qwen3:8b',AI_ROUTING_ENABLED='true',PORT='8080',FRONTEND_ORIGIN='http://localhost:5173',OLLAMA_HOST='127.0.0.1:11434',OLLAMA_MODELS='E:/AI_Cache/ollama',OLLAMA_NO_CLOUD='true',OLLAMA_NOPRUNE='true',OLLAMA_MAX_LOADED_MODELS='1')
+        env.update(SEED_ENABLED='false',GEMINI_PARSER_ENABLED='false',AI_RECOMMENDATION_ENABLED='true',QWEN_PARSER_ENABLED='true',QWEN_MODEL='qwen3:4b',AI_ROUTING_ENABLED='true',PORT='8080',FRONTEND_ORIGIN='http://localhost:5173',OLLAMA_HOST='127.0.0.1:11434',OLLAMA_MODELS='E:/AI_Cache/ollama',OLLAMA_NO_CLOUD='true',OLLAMA_NOPRUNE='true',OLLAMA_MAX_LOADED_MODELS='1')
         start(['C:/Users/LENOVO/AppData/Local/Programs/Ollama/ollama.exe','serve'],'ollama')
         start(['E:/Tools/Java/jdk-21.0.12.1+1/bin/java.exe','-jar',str(jar),'--server.address=127.0.0.1'],'backend',REPO/'backend')
         h.wait_json('http://127.0.0.1:8080/api/v1/health',lambda x:x.get('status')=='UP')
@@ -64,8 +64,8 @@ def main():
         env.update(VITE_DATA_MODE='api',VITE_API_BASE_URL='/api/v1',VITE_PROXY_TARGET='http://127.0.0.1:8080')
         (out/'frontend-build.log').write_bytes(h.run(['node.exe','node_modules/vite/bin/vite.js','build'],cwd=REPO/'frontend',env=env))
         start(['node.exe','node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5173','--strictPort'],'frontend',REPO/'frontend')
-        h.wait_json('http://127.0.0.1:11434/api/tags',lambda x:any(m['name']=='qwen3:8b' for m in x['models']))
-        warm_request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=json.dumps({'model':'qwen3:8b','prompt':'','stream':False,'keep_alive':'2m'}).encode(),headers={'Content-Type':'application/json'})
+        h.wait_json('http://127.0.0.1:11434/api/tags',lambda x:any(m['name']=='qwen3:4b' for m in x['models']))
+        warm_request=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=json.dumps({'model':'qwen3:4b','prompt':'','stream':False,'keep_alive':'2m'}).encode(),headers={'Content-Type':'application/json'})
         with urllib.request.urlopen(warm_request,timeout=120) as response:assert json.load(response).get('done') is True
         h.wait_json('http://127.0.0.1:5000/route/v1/driving/108.22317,16.0602;108.21768,16.07137?overview=false',lambda x:x.get('code')=='Ok')
         assert all(proc.poll() is None for _,proc in processes)

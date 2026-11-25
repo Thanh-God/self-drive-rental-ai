@@ -132,9 +132,9 @@ def main():
         env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(model_root), OLLAMA_NUM_PARALLEL='1',
                    OLLAMA_MAX_LOADED_MODELS='1', OLLAMA_KEEP_ALIVE='2m', OLLAMA_DEBUG='false')
         start(['C:/Users/LENOVO/AppData/Local/Programs/Ollama/ollama.exe', 'serve'], 'ollama', env, REPO)
-        wait_json('http://127.0.0.1:11434/api/tags', lambda x: any(m['name'] == 'qwen3:8b' for m in x['models']))
+        wait_json('http://127.0.0.1:11434/api/tags', lambda x: any(m['name'] == 'qwen3:4b' for m in x['models']))
         env.update(SEED_ENABLED='false', GEMINI_PARSER_ENABLED='false', AI_RECOMMENDATION_ENABLED='true',
-                   QWEN_PARSER_ENABLED='true', QWEN_MODEL='qwen3:8b', AI_ROUTING_ENABLED='true',
+                   QWEN_PARSER_ENABLED='true', QWEN_MODEL='qwen3:4b', AI_ROUTING_ENABLED='true',
                    PORT='8080', FRONTEND_ORIGIN='http://localhost:5173')
         start(['E:/Tools/Java/jdk-21.0.12.1+1/bin/java.exe', '-jar', str(jar),
                '--server.address=127.0.0.1', '--logging.level.root=INFO'], 'backend', env, REPO / 'backend')

@@ -18,7 +18,7 @@ Chủ dự án duyệt ngày 11/11/2026:
 - Kho nhóm A–H được duyệt toàn bộ. Cọc giữ chỗ, hoàn tiền và chính sách trả xe được mô tả là chính sách thử nghiệm; nhóm H là chính sách mô tả mà hệ thống chưa tự kiểm tra hoặc tính tiền.
 - Hội thoại chỉ nhớ trong phiên ở trình duyệt; đăng xuất, đổi tài khoản hoặc tải lại trang là xóa. Không lưu hội thoại vào database, localStorage hay sessionStorage.
 - Tìm xe là khả năng phụ trong trò chuyện: trợ lý hỏi bổ sung từng thông tin, đưa tối đa 3 xe từ quy tắc gợi ý hiện có kèm liên kết Xem xe. Biểu mẫu tiêu chí được bỏ khỏi chatbox; trang Tìm xe vẫn là cách tìm đầy đủ.
-- Model là qwen3:8b chạy cục bộ qua Ollama, một lần gọi model cho mỗi tin nhắn. Model chỉ soạn nháp; backend quyết định nội dung trả về (trích dẫn, câu từ chối, số tiền, tiêu chí và thẻ xe). qwen3:4b được giữ trên máy để so sánh, không dùng cho chat.
+- Model là qwen3:4b (chủ dự án chọn ngày 25/11/2026 để ưu tiên tốc độ trả lời, chấp nhận độ chính xác thấp hơn qwen3:8b) chạy cục bộ qua Ollama, một lần gọi model cho mỗi tin nhắn. Model chỉ soạn nháp; backend quyết định nội dung trả về (trích dẫn, câu từ chối, số tiền, tiêu chí và thẻ xe). qwen3:8b được giữ trên máy và chọn lại được bằng `QWEN_MODEL`; chat, đọc tiêu chí và hành trình dùng chung một model.
 - Mỗi USER có 6 câu hỏi AI mỗi ngày theo lịch Việt Nam, chỉ tính câu model đã trả lời. Hotline 10008888 là số tượng trưng cho bản demo, cấu hình được và luôn ghi rõ là số mẫu.
 
 Chi tiết: [chatbox](../modules/ai-assistant.md), [API hỏi đáp](../modules/ai-chat.md).
@@ -27,7 +27,7 @@ Chi tiết: [chatbox](../modules/ai-assistant.md), [API hỏi đáp](../modules/
 
 | ID | Quyết định | Lý do và tác động |
 |---|---|---|
-| AD-01 | React/Vite, Spring Boot, MySQL, JPA/Hibernate, Security/JWT; tích hợp AI/Map qua backend | Giữ stack cốt lõi; chọn Qwen3 chạy cục bộ qua Ollama (model hiện có8B, cấu hình cho phép4B/8B) cho trích xuất nhu cầu, thay phương án Gemini; giá/lịch/quyền vẫn do backend kiểm tra |
+| AD-01 | React/Vite, Spring Boot, MySQL, JPA/Hibernate, Security/JWT; tích hợp AI/Map qua backend | Giữ stack cốt lõi; chọn Qwen3 chạy cục bộ qua Ollama (mặc định4B, cấu hình cho phép4B/8B) cho trích xuất nhu cầu, thay phương án Gemini; giá/lịch/quyền vẫn do backend kiểm tra |
 | AD-02 | Modular monolith, một backend/một database | Vừa sức ba tháng, transaction đơn giản; giữ ranh giới module rõ ràng |
 | AD-03 | Đúng bốn actor; Guest không là role tài khoản | Role USER/STAFF/ADMIN; Qwen qua Ollama và OSRM là dịch vụ cục bộ được backend gọi, không là role tài khoản |
 | AD-04 | Backend kiểm soát giá, availability, ID, score và trạng thái | AI giải thích/lập phương án trên dữ liệu cấp sẵn; cần validate output |
@@ -76,7 +76,7 @@ Chi tiết: [chatbox](../modules/ai-assistant.md), [API hỏi đáp](../modules/
 - Cập nhật 12/11/2026: khi bật cờ thử nghiệm, backend tính cọc giữ chỗ 30% ([cọc giữ chỗ](../modules/booking-deposit.md)), khoản vượt hạn cùng chi nhánh theo ngày ([chính sách trả xe](../modules/return-policy.md)) và nhận ghi nhận thủ công phần tiền thuê còn lại ([ghi nhận phần còn lại](../modules/rental-balance.md)). Không thu tiền thật, không tính lãi/phạt hoặc phụ phí khác. Hóa đơn không chứng minh đã thanh toán. Tiền VND nguyên đồng; thời điểm UTC, hiển thị Asia/Ho_Chi_Minh.
 - Biên bản giao/nhận (chốt 12/11/2026): ghi mức nhiên liệu/pin theo thang 8 vạch (0–8) và số km trên đồng hồ; bắt buộc ở mọi lần bàn giao, bắt buộc khi nhận trả nếu biên bản giao có số liệu, số km trả không nhỏ hơn số km giao; đơn đã giao trước khi có số liệu vẫn nhận trả được. Chỉ ghi số liệu để đối chiếu, chưa tính phí nhiên liệu hoặc số km (phụ phí vẫn còn mở).
 - Gia hạn và tự điều chuyển chưa triển khai; không chuyển trạng thái tùy tiện để giả lập các luồng này. No-show đã có (cập nhật 12/11/2026): Staff chi nhánh nhận ghi nhận sau hết ngày nhận, đã liên hệ, khách không báo hủy trước khi hết ngày nhận và chưa giao xe, cho mọi đơn Đã xác nhận chưa ghi nhận phần tiền thuê còn lại. Đơn hủy sau khi đã ghi nhận phần tiền thuê còn lại được hoàn toàn bộ khoản đó (Admin ghi kết quả hoàn DEMO), xem [phần tiền thuê còn lại](../modules/rental-balance.md). Khoản cọc đã nhận xử lý theo phiên bản chính sách lưu trên đơn: `demo-qr-manual-30-v2` giữ phần cọc đã áp dụng, hoàn phần ngoài cọc; `demo-qr-manual-30-v1` và `sandbox-deposit-30-v1` do Admin quyết định 0–100%. Xem [cọc giữ chỗ](../modules/booking-deposit.md).
-- AI tích hợp qua backend, giữ giá/lịch/quyền và trạng thái thuê xe tại backend nghiệp vụ. Provider hiện hành là Qwen3 cục bộ qua Ollama, mặc định qwen3:8b, cho phép cấu hình 4B/8B; Gemini là phương án ban đầu, không dùng trong luồng USER hiện tại. Chạy mô hình có sẵn không phải tự train; không thêm bảng huấn luyện dự phòng.
+- AI tích hợp qua backend, giữ giá/lịch/quyền và trạng thái thuê xe tại backend nghiệp vụ. Provider hiện hành là Qwen3 cục bộ qua Ollama, mặc định qwen3:4b, cho phép cấu hình 4B/8B; Gemini là phương án ban đầu, không dùng trong luồng USER hiện tại. Chạy mô hình có sẵn không phải tự train; không thêm bảng huấn luyện dự phòng.
 
 
 ## Trade-off và rủi ro
