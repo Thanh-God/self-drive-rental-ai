@@ -33,7 +33,7 @@ Chi tiết: [chatbox](../modules/ai-assistant.md), [API hỏi đáp](../modules/
 | AD-04 | Backend kiểm soát giá, availability, ID, score và trạng thái | AI giải thích/lập phương án trên dữ liệu cấp sẵn; cần validate output |
 | AD-05 | Backend chia theo nghiệp vụ, bỏ module giữ chỗ staff/admin | Tránh trùng logic theo role; giữ đầy đủ chức năng và pages frontend |
 | AD-06 | Hỗ trợ đa chi nhánh nhận/trả và tuyến xe | Cho phép nhận/trả khác chi nhánh (qua `branch_routes`), theo dõi `current_branch_id` của xe; Staff phân quyền theo chi nhánh trực thuộc |
-| AD-07 | Flyway chỉ ở backend/src/main/resources/db/migration | Schema có một lịch sử Flyway duy nhất, bắt đầu từ `V1__rental_schema.sql`; cập nhật 12/11/2026: hiện V1–V16, trong đó V9 là migration Java cùng namespace `classpath:db/migration` (`backend/src/main/java/db/migration/`); test chạy tự động qua Flyway |
+| AD-07 | Flyway chỉ ở backend/src/main/resources/db/migration | Schema có một lịch sử Flyway duy nhất, bắt đầu từ `V1__rental_schema.sql`; cập nhật 26/11/2026: V17 chỉ thêm cột xác thực email vào `users`, không thêm bảng; V9 là migration Java cùng namespace `classpath:db/migration` (`backend/src/main/java/db/migration/`); test chạy tự động qua Flyway |
 | AD-08 | VS Code viết/chạy/debug cả backend và frontend | Giảm số công cụ phải học; build Java qua Maven chuẩn |
 | AD-09 | Database tối đa 30 bảng; V1 có 25 bảng nghiệp vụ | Cộng lịch sử Flyway là 26 tại V1. Cập nhật 12/11/2026: sau V12 dùng đủ **30/30 bảng** (29 nghiệp vụ + Flyway history), sau V14 có 51 FK (V15, V16 chỉ thêm cột, giữ 30 bảng/51 FK); thay đổi mới phải dùng cột/snapshot trên bảng có sẵn hoặc xin nới giới hạn |
 | AD-10 | MVP không thanh toán thật, không microservices | Tập trung luồng thuê xe, quản lý vận hành và hai chức năng AI. Cập nhật 12/11/2026: cọc giữ chỗ chỉ chạy ở chế độ thử nghiệm (QR DEMO/VNPAY Sandbox, mục "Mở rộng cọc giữ chỗ sandbox"); phần tiền thuê còn lại chỉ ghi nhận thủ công mô phỏng |
@@ -103,6 +103,9 @@ Admin xem đơn tạo trong khoảng với trạng thái hiện tại, đơn ho�
 ## Dữ liệu và xác thực
 
 Tài khoản có ACTIVE/LOCKED; không mở rộng thu thập CCCD. Token ngắn hạn có token_version và thu hồi khi đăng xuất/đổi mật khẩu. Snapshot hợp đồng/hóa đơn là dữ liệu nội bộ tại thời điểm phát hành, không tự khẳng định giá trị pháp lý của chữ ký điện tử. Migration dùng Flyway và Hibernate validate; backup không cấp quyền clean/repair. Phụ phí thông thường không tự chuyển thành hồ sơ sự cố. Provider AI/định tuyến cục bộ đã chọn; mở rộng phạm vi/quyền và chính sách dữ liệu cần quyết định riêng. Không coi mock là tính năng thật.
+
+Ngày 26/11/2026, `USER` tự đăng ký phải xác thực email bằng OTP trước khi tạo đơn, vào luồng cọc hoặc dùng AI; vẫn được đăng nhập, xem xe, báo giá, hồ sơ, GPLX và review. OTP gồm 6 chữ số, hạn 10 phút, tối đa 5 lần sai, gửi lại tối thiểu sau 60 giây; mã mới thay mã cũ. OTP chỉ lưu HMAC-SHA-256 với secret `EMAIL_OTP_SECRET` riêng tối thiểu 32 byte, không đưa trạng thái vào JWT. Tài khoản cũ, seed và Staff giữ `email_verification_required=false`; `emailVerified` luôn tính từ DB. Lỗi chặn là 403 `{message, code:"EMAIL_NOT_VERIFIED"}`. Lượt hiện hành chỉ hỗ trợ `MAIL_MODE=dev-log` ngoài production; `smtp` là phần việc sau và cấu hình nó phải fail-fast.
+
 
 ## Gợi ý xe theo quy tắc AI1
 

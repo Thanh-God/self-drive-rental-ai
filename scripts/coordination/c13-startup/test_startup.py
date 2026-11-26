@@ -20,7 +20,7 @@ class StartupGuards(unittest.TestCase):
   for script in ["run-backend-gitbash.sh","run-frontend-gitbash.sh"]:shutil.copyfile(REPO/"scripts"/script,self.root/"scripts"/script)
   self.jar=self.root/"backend/target/kdrive-0.1.0-SNAPSHOT.jar";self.jar.write_bytes(b"old jar must not launch on build failure")
   self.env=os.environ.copy()
-  for key in ["DB_URL","DB_USER","DB_PASSWORD","JWT_SECRET","PORT","JAVA_HOME","BACKEND_ENV_FILE","FRONTEND_PORT","VITE_PROXY_TARGET","VITE_DATA_MODE","VITE_API_BASE_URL","MSYS2_ENV_CONV_EXCL"]:self.env.pop(key,None)
+  for key in ["DB_URL","DB_USER","DB_PASSWORD","JWT_SECRET","MAIL_MODE","EMAIL_OTP_SECRET","PORT","JAVA_HOME","BACKEND_ENV_FILE","FRONTEND_PORT","VITE_PROXY_TARGET","VITE_DATA_MODE","VITE_API_BASE_URL","MSYS2_ENV_CONV_EXCL"]:self.env.pop(key,None)
   self.env.update(DB_URL="jdbc:mysql://127.0.0.1:1/unit_fixture",DB_USER="fixture",DB_PASSWORD="unit-only",JWT_SECRET="unit-only-secret",JAVA_HOME=self.root.joinpath("jdk").as_posix(),PORT="18299",FRONTEND_PORT="15299")
   self.env["PATH"]=self.root.joinpath("fakebin").as_posix()+os.pathsep+self.env["PATH"]
   self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s" "$DB_USER" > java.marker; fi\n')
@@ -62,6 +62,16 @@ class StartupGuards(unittest.TestCase):
   self.assertEqual((self.root/"backend/java.marker").read_text(),"true|true|true|false|unset")
  def test_frontend_invalid_port(self):
   self.env["FRONTEND_PORT"]="65536";r=self.frontend();self.assertEqual(r.returncode,2);self.no_build()
+ def test_email_settings_load_as_data_and_existing_shell_wins(self):
+  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s|%s" "$MAIL_MODE" "$EMAIL_OTP_SECRET" > java.marker; fi\n')
+  envfile=self.root/"email-test.env"
+  envfile.write_text("MAIL_MODE=dev-log\nEMAIL_OTP_SECRET='$(touch injected.marker)'\n",encoding="utf-8")
+  r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"dev-log|$(touch injected.marker)")
+  self.assertFalse(list(self.root.rglob("injected.marker")))
+  self.env.update(MAIL_MODE="smtp",EMAIL_OTP_SECRET="synthetic-shell-value")
+  r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"smtp|synthetic-shell-value")
  def test_frontend_occupied_port(self):
   with socket.socket() as sock:
    sock.bind(("127.0.0.1",0));sock.listen();self.env["FRONTEND_PORT"]=str(sock.getsockname()[1]);r=self.frontend();self.assertEqual(r.returncode,2);self.assertIn("already in use",r.stderr);self.no_build()

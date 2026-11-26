@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 from pathlib import Path
 import shutil
 import socket
@@ -39,8 +40,9 @@ def main():
  (out/"inputs-before.json").write_text(json.dumps(before,indent=2))
  password=next(l.split('=',1)[1] for l in (proof/'mysql.private.env').read_text().splitlines() if l.startswith('MYSQL_ROOT_PASSWORD='))
  env=os.environ.copy()
- for key in ['DB_URL','DB_USER','DB_PASSWORD','JWT_SECRET','PORT','FRONTEND_ORIGIN','SEED_ENABLED','SEED_PASSWORD','BACKEND_ENV_FILE','SPRING_PROFILES_ACTIVE']:env.pop(key,None)
+ for key in ['DB_URL','DB_USER','DB_PASSWORD','JWT_SECRET','MAIL_MODE','EMAIL_OTP_SECRET','PORT','FRONTEND_ORIGIN','SEED_ENABLED','SEED_PASSWORD','BACKEND_ENV_FILE','SPRING_PROFILES_ACTIVE']:env.pop(key,None)
  secret=uuid.uuid4().hex+uuid.uuid4().hex
+ otp_secret=secrets.token_hex(32)
  env.update(JAVA_HOME='E:/Tools/Java/jdk-21.0.12.1+1',FRONTEND_PORT='5299',VITE_PROXY_TARGET='http://127.0.0.1:8299',MAVEN_OPTS='-Dmaven.repo.local='+REPO.joinpath('.runtime/m2').as_posix(),MAVEN_ARGS='-o',C11_PLAYWRIGHT=str(REPO/'.runtime/phase5-rerun-20261004-1823/playwright/node_modules/playwright'),C11_EVIDENCE=str(out))
  handles=[];processes=[];started=False;checks=[];final_result=None
  def check(name,actual,expected):
@@ -61,7 +63,7 @@ def main():
   native(['docker','exec','-e','MYSQL_PWD='+password,fixture['name'],'mysql','-uroot','-e','CREATE DATABASE '+schema])
   (out/'schema.txt').write_text(schema)
   envfile=out/'backend.private.env'
-  envfile.write_text(f'DB_URL=jdbc:mysql://127.0.0.1:33675/{schema}?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC\nDB_USER=root\nDB_PASSWORD={password}\nJWT_SECRET={secret}\nPORT=8299\nFRONTEND_ORIGIN=http://127.0.0.1:5299\nSEED_ENABLED=true\nSEED_PASSWORD=BranchBookingTestOnly123!\n',encoding='utf-8')
+  envfile.write_text(f'DB_URL=jdbc:mysql://127.0.0.1:33675/{schema}?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC\nDB_USER=root\nDB_PASSWORD={password}\nJWT_SECRET={secret}\nMAIL_MODE=dev-log\nEMAIL_OTP_SECRET={otp_secret}\nPORT=8299\nFRONTEND_ORIGIN=http://127.0.0.1:5299\nSEED_ENABLED=true\nSEED_PASSWORD=BranchBookingTestOnly123!\n',encoding='utf-8')
   (out/'application.private.properties').write_text('app.jwt-secret='+secret+'\n')
   node=shutil.which('node');npm=Path(shutil.which('npm.cmd')).parent/'node_modules/npm/bin/npm-cli.js'
   install=subprocess.run([node,str(npm),'ci','--offline'],cwd=source/'frontend',env=env,capture_output=True,creationflags=FLAGS,timeout=240)
