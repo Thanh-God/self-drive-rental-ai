@@ -4,7 +4,7 @@ import com.carrental.exception.DomainException;
 import com.carrental.modules.ai.AiDailyQuota;
 import com.carrental.modules.ai.AiRequestDeadline;
 import com.carrental.security.Actor;
-import com.carrental.modules.auth.service.EmailVerificationService;
+import com.carrental.security.VerifiedEmailGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.carrental.modules.ai.knowledge.KnowledgeBase;
 import com.carrental.modules.ai.knowledge.KnowledgeRetriever;
@@ -200,7 +200,7 @@ public class ChatService {
     private final ChatPromptBuilder builder;
     private final ObjectProvider<QwenChatModel> model;
     private final AiDailyQuota quota;
-    @Autowired private EmailVerificationService emailVerification;
+    @Autowired private VerifiedEmailGuard emailVerification;
     private final ChatVehicleSearch search;
     private final ChatTimings timings;
     /** L5: per-day outcome counts, no content. */

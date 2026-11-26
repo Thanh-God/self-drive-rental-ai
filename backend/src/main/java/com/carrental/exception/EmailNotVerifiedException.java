@@ -1,6 +1,5 @@
-package com.carrental.modules.auth.service;
+package com.carrental.exception;
 
-import com.carrental.exception.DomainException;
 import org.springframework.http.HttpStatus;
 
 public class EmailNotVerifiedException extends DomainException {

@@ -7,7 +7,7 @@ import com.carrental.modules.ai.itinerary.dto.ItineraryPreviewResponse;
 import com.carrental.modules.ai.itinerary.dto.ItineraryPreviewResponse.*;
 import com.carrental.modules.ai.routing.OsrmRoutingClient;
 import com.carrental.security.Actor;
-import com.carrental.modules.auth.service.EmailVerificationService;
+import com.carrental.security.VerifiedEmailGuard;
 import com.carrental.modules.location.service.CatalogRevision;
 import com.carrental.modules.location.service.LocationService;
 import com.carrental.modules.location.service.LocationService.PublicView;
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ItineraryPreviewService {
-    @org.springframework.beans.factory.annotation.Autowired private EmailVerificationService emailVerification;
+    @org.springframework.beans.factory.annotation.Autowired private VerifiedEmailGuard emailVerification;
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String CONTRACT_VERSION = "kdrive-itinerary-v1";
     private static final int PLAN_VERSION = 1;

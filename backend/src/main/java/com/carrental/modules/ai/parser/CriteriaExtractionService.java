@@ -5,7 +5,7 @@ import com.carrental.modules.ai.AiDiagnostics;
 import com.carrental.modules.ai.AiRequestDeadline;
 import com.carrental.modules.booking.service.RentalBranchCatalog;
 import com.carrental.security.Actor;
-import com.carrental.modules.auth.service.EmailVerificationService;
+import com.carrental.security.VerifiedEmailGuard;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +22,7 @@ public class CriteriaExtractionService {
     private final String model;
     private final com.carrental.modules.ai.AiDailyQuota quota;
     private final CriteriaResolver resolver;
-    @Autowired private EmailVerificationService emailVerification;
+    @Autowired private VerifiedEmailGuard emailVerification;
     @Autowired
     public CriteriaExtractionService(
             ObjectProvider<QwenCriteriaParser> parser,

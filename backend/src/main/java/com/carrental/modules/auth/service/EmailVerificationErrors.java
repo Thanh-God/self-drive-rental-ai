@@ -1,5 +1,7 @@
 package com.carrental.modules.auth.service;
 
+import com.carrental.exception.EmailNotVerifiedException;
+
 import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;

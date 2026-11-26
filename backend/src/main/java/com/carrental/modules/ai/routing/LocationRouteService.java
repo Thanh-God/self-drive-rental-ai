@@ -3,7 +3,7 @@ import com.carrental.exception.DomainException;
 import com.carrental.modules.ai.AiDiagnostics;
 import com.carrental.modules.location.service.LocationService;
 import com.carrental.security.Actor;
-import com.carrental.modules.auth.service.EmailVerificationService;
+import com.carrental.security.VerifiedEmailGuard;
 import com.carrental.modules.ai.AiRequestDeadline;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +19,7 @@ public class LocationRouteService {
     private final OsrmRoutingClient routing;
     private final boolean enabled;
     private final AiDiagnostics diagnostics;
-    @org.springframework.beans.factory.annotation.Autowired private EmailVerificationService emailVerification;
+    @org.springframework.beans.factory.annotation.Autowired private VerifiedEmailGuard emailVerification;
     @org.springframework.beans.factory.annotation.Autowired
     public LocationRouteService(
             LocationService locations,

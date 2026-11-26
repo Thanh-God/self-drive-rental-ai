@@ -1,5 +1,7 @@
 package com.carrental.modules.auth.service;
 
+import com.carrental.exception.EmailNotVerifiedException;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

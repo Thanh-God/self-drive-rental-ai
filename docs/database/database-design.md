@@ -8,7 +8,7 @@ Không sửa migration đã áp dụng trong môi trường dùng chung. Kiểm 
 
 ## 1. Danh sách bảng và trạng thái sử dụng
 
-**Hiện hành (cập nhật 12/11/2026, sau V16):** 29 bảng nghiệp vụ + `flyway_schema_history` = **30/30 bảng**, 51 FK; V16 thêm `contracts.accepted_at` cho phép rỗng (thời điểm khách bấm Đồng ý hợp đồng; hợp đồng cũ để rỗng); V15 thêm `fuel_level` (0–8 vạch) và `odometer_km` (≥ 0) cho phép rỗng vào `vehicle_handover_records`, có CHECK phạm vi và cùng có/cùng rỗng; các mục theo từng migration bên dưới là lịch sử tại thời điểm đó. Baseline V1–V5: **25 bảng nghiệp vụ** + **1 bảng kỹ thuật** (`flyway_schema_history`) = 26 bảng. V6 mở rộng cọc sandbox lên **28 bảng nghiệp vụ + history = 29 bảng**; chi tiết ở cuối tài liệu.
+**Hiện hành (cập nhật 26/11/2026, sau V17):** 29 bảng nghiệp vụ + `flyway_schema_history` = **30/30 bảng**, 51 FK; V17 chỉ thêm cột xác thực email vào `users` (xem mục V17 cuối tài liệu); V16 thêm `contracts.accepted_at` cho phép rỗng (thời điểm khách bấm Đồng ý hợp đồng; hợp đồng cũ để rỗng); V15 thêm `fuel_level` (0–8 vạch) và `odometer_km` (≥ 0) cho phép rỗng vào `vehicle_handover_records`, có CHECK phạm vi và cùng có/cùng rỗng; các mục theo từng migration bên dưới là lịch sử tại thời điểm đó. Baseline V1–V5: **25 bảng nghiệp vụ** + **1 bảng kỹ thuật** (`flyway_schema_history`) = 26 bảng. V6 mở rộng cọc sandbox lên **28 bảng nghiệp vụ + history = 29 bảng**; chi tiết ở cuối tài liệu.
 Trong đó:
 - **15 bảng** có code nghiệp vụ đọc/ghi (Implementation thực tế qua Entity hoặc Sql qua JdbcTemplate).
 - **2 bảng** chỉ dùng để seed/đọc catalog.
@@ -17,7 +17,7 @@ Trong đó:
 | Table | Migration | PK | FK | UNIQUE/CHECK/NULL quan trọng | Mục đích | Module sở hữu | Code đang đọc/ghi | Trạng thái |
 |---|---|---|---|---|---|---|---|---|
 | flyway_schema_history | Flyway | do Flyway quản lý | - | Metadata lịch sử migration | Lịch sử migration | kỹ thuật | Flyway | Bảng kỹ thuật |
-| users | V1 | id (VARCHAR) | - | UNIQUE(email), CHECK(role), CHECK(status) | Tài khoản | user | Có | Đã dùng |
+| users | V1, V17 | id (VARCHAR) | - | UNIQUE(email), CHECK(role), CHECK(status) | Tài khoản; V17 thêm cột xác thực email | user | Có | Đã dùng |
 | branches | V1 | id (VARCHAR) | - | CHECK(status) | Chi nhánh | branch | Có | Đã dùng |
 | staff_branches | V1 | user_id, branch_id | user_id, branch_id | - | Phân công nhân viên | branch | Có (JdbcTemplate) | Đã dùng |
 | branch_routes | V1 | id (VARCHAR) | pickup_branch_id, return_branch_id | UNIQUE(pickup, return), CHECK(fee>=0) | Tuyến nhận trả | branch | Có | Đã dùng |
@@ -152,3 +152,18 @@ V7–V9 mở rộng các bảng payment hiện có, không thêm bảng;29 bản
 
 ## Nhật ký khoản vượt hạn
 V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê còn lại (phiên bản, bản ghi hiện hành, nhật ký JSON) và 1 FK tới `users`: vẫn 30 bảng kể cả Flyway history, 51 FK; xem [ghi nhận phần còn lại](../modules/rental-balance.md). V10–V11 bổ sung snapshot chính sách và kết quả trả xe nullable. V12 thêm booking_return_settlements, độc lập giao dịch cọc: tổng29 bảng nghiệp vụ + Flyway history =30 bảng; thêm3 FK tới booking, actor và bản ghi bị đảo (tổng50 FK). Không backfill khoản thu/miễn, không thay dữ liệu cũ. Xem [chính sách trả xe](../modules/return-policy.md).
+
+## Mở rộng V17 — xác thực email
+
+`V17__email_verification.sql` chỉ thêm cột vào `users`, không thêm bảng hay FK (vẫn 30/30 bảng, 51 FK):
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| `email_verification_required` | BOOLEAN NOT NULL DEFAULT FALSE | TRUE chỉ với USER tự đăng ký từ V17; tài khoản cũ, seed, Staff giữ FALSE |
+| `email_verified_at` | TIMESTAMP(6) NULL | Thời điểm (UTC) nhập đúng OTP |
+| `email_otp_hash` | VARCHAR(128) NULL | HMAC-SHA-256 của mã đang hiệu lực; xóa sau khi xác thực/hủy |
+| `email_otp_expires_at` | TIMESTAMP(6) NULL | Hạn mã (10 phút) |
+| `email_otp_attempts` | INT NOT NULL DEFAULT 0 | Số lần nhập sai mã hiện tại (tối đa 5) |
+| `email_otp_sent_at` | TIMESTAMP(6) NULL | Lần gửi gần nhất, dùng cho thời gian chờ gửi lại 60 giây |
+
+Đã xác thực = `NOT email_verification_required OR email_verified_at IS NOT NULL`, tính từ DB; không backfill mốc xác thực cho dữ liệu cũ. Contract: [xác thực email](../modules/email-verification.md).

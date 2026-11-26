@@ -1,4 +1,4 @@
-package com.carrental.modules.auth;
+package com.carrental;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -35,6 +35,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /** HTTP proof for persisted OTP state and public email-verification contracts. */
 @SpringBootTest(properties = {
@@ -63,6 +65,17 @@ class EmailVerificationHttpTest {
         String lastCode() { return codes.getLast(); }
     }
 
+    /** Runs on H2 by default; the isolated MySQL runner (c14-core) points it at a marked fixture schema. */
+    @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
+        String url = System.getenv("KDRIVE_TEST_DB_URL");
+        if (url != null) {
+            CancelBoundaryTest.verifySafeIsolatedDatabase(url, System.getenv("KDRIVE_TEST_REQUIRED_SCHEMA_PREFIX"), System.getenv("KDRIVE_TEST_FIXTURE_MARKER_TOKEN"), System.getenv("KDRIVE_TEST_DB_USER"), System.getenv("KDRIVE_TEST_DB_PASSWORD"));
+            r.add("spring.datasource.url", () -> url);
+            r.add("spring.datasource.username", () -> System.getenv("KDRIVE_TEST_DB_USER"));
+            r.add("spring.datasource.password", () -> System.getenv("KDRIVE_TEST_DB_PASSWORD"));
+        }
+    }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired AccountRepository accounts;
@@ -74,6 +87,13 @@ class EmailVerificationHttpTest {
     private String clientAddress;
 
     @BeforeEach void reset() {
+        CancelBoundaryTest.verifySafeIsolatedDatabase(jdbc);
+        if (System.getenv("KDRIVE_TEST_DB_URL") != null) {
+            try (var connection = jdbc.getDataSource().getConnection()) {
+                assertEquals("MySQL", connection.getMetaData().getDatabaseProductName());
+                assertEquals(System.getenv("KDRIVE_TEST_EXPECTED_SCHEMA"), connection.getCatalog());
+            } catch (java.sql.SQLException e) { throw new IllegalStateException(e); }
+        }
         clientAddress = "test-" + UUID.randomUUID();
         sender.codes.clear();
         sender.failNext = false;
@@ -169,8 +189,8 @@ class EmailVerificationHttpTest {
             new Guard("GET", "/bookings/missing/deposit/qr", null, 404),
             new Guard("GET", "/bookings/missing/deposit/qr-payload", null, 404),
             new Guard("POST", "/bookings/missing/deposit/report", "{}", 404),
-            new Guard("POST", "/ai/chat", "{\"message\":\"Xin ch?o\"}", 200),
-            new Guard("POST", "/ai/criteria/parse", "{\"text\":\"Thu? xe ?i ?? N?ng\"}", 503),
+            new Guard("POST", "/ai/chat", "{\"message\":\"Xin chào\"}", 200),
+            new Guard("POST", "/ai/criteria/parse", "{\"text\":\"Thuê xe đi Đà Nẵng\"}", 503),
             new Guard("POST", "/ai/recommendations", "{\"requestId\":\"email-guard\"}", 503),
             new Guard("POST", "/ai/routes/preview", "{\"locationIds\":[\"first\",\"second\"]}", 503),
             new Guard("POST", "/ai/itineraries/preview", preview, 400),

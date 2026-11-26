@@ -1,5 +1,7 @@
 package com.carrental.modules.auth.service;
 
+import com.carrental.exception.EmailNotVerifiedException;
+
 import com.carrental.exception.DomainException;
 import com.carrental.modules.user.entity.Account;
 import com.carrental.modules.user.repository.AccountRepository;
@@ -18,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class EmailVerificationService {
+public class EmailVerificationService implements com.carrental.security.VerifiedEmailGuard {
     static final Duration OTP_TTL = Duration.ofMinutes(10);
     static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
     static final int MAX_ATTEMPTS = 5;
@@ -45,7 +47,7 @@ public class EmailVerificationService {
         return !account.emailVerificationRequired || account.emailVerifiedAt != null;
     }
 
-    public void requireVerifiedUser(Actor actor) {
+    @Override public void requireVerifiedUser(Actor actor) {
         if (!actor.is("USER")) return;
         Account account = accounts.findById(actor.id()).orElseThrow(DomainException::missing);
         if (!isVerified(account)) throw new EmailNotVerifiedException();

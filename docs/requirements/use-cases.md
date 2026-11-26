@@ -284,3 +284,13 @@ Các UC cần User có phiên hợp lệ; backend kiểm tra quyền và sở h�
 ## Mở rộng cọc giữ chỗ sandbox
 
 Phần mở rộng được duyệt sau MVP: Staff chi nhánh nhận kiểm ảnh và duyệt cọc; USER mở phiên thanh toán; backend xác minh IPN/truy vấn rồi mới xác nhận đơn/phát hành hợp đồng. No-show sau hết ngày nhận do Staff ghi nhận có lý do (kênh, thời điểm liên hệ), xác nhận khách không báo hủy và chưa giao, không áp dụng cho đơn đã ghi nhận phần tiền thuê còn lại; hủy đơn sau khi đã ghi nhận khoản đó thì hoàn toàn bộ (Admin ghi kết quả hoàn DEMO); đơn QR theo chính sách v2 (cập nhật 12/11/2026) không hoàn cọc đã áp dụng, đơn QR v1 và đơn VNPAY Sandbox do Admin quyết định khoản hoàn. Khách hủy sát giờ: đơn QR theo chính sách v2 được duyệt hoàn toàn bộ; đơn QR v1 và đơn VNPAY Sandbox (`sandbox-deposit-30-v1`, kể cả đơn mới) do Admin quyết định. Doanh nghiệp không giao được xe: Staff chi nhánh nhận hủy, bắt buộc lý do và xác nhận đã liên hệ khách, hoàn toàn bộ. Hủy đơn không đồng nghĩa đã hoàn tiền. [Contract chi tiết](../modules/booking-deposit.md) thay các giới hạn cọc/no-show còn mở ở đặc tả MVP; không cho phép thu tiền thật hoặc tự khấu trừ thiệt hại.
+
+## Xác thực email khi đăng ký (UC-G03, cập nhật 26/11/2026)
+
+Guest đăng ký bằng email, họ tên và mật khẩu; hệ thống tạo tài khoản USER cần xác thực, gửi mã OTP 6 chữ số và đăng nhập ngay để khách mở trang nhập mã.
+
+- Luồng chính: khách nhập mã đúng trong 10 phút → tài khoản được đánh dấu đã xác thực, khách dùng đầy đủ chức năng User.
+- Luồng thay thế/lỗi: mã sai (tối đa 5 lần, sau đó mã bị hủy); mã hết hạn; gửi lại mã sau tối thiểu 60 giây (mã cũ mất hiệu lực); không gửi được mã lúc đăng ký → đăng ký không được lưu, khách đăng ký lại.
+- Khi chưa xác thực: vẫn đăng nhập, xem xe, báo giá, hồ sơ, GPLX và đánh giá; bị chặn tạo đơn thuê, mọi bước đặt cọc và các chức năng AI (403 `EMAIL_NOT_VERIFIED`).
+- Không áp dụng cho tài khoản có trước thay đổi, tài khoản mẫu và Staff do Admin tạo.
+- Bản hiện hành chỉ gửi mã ở chế độ thử nghiệm (`MAIL_MODE=dev-log`, mã ghi vào log máy chủ); gửi email thật qua SMTP là phần việc sau. Contract: [xác thực email](../modules/email-verification.md).

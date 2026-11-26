@@ -6,7 +6,7 @@ import com.carrental.modules.booking.service.DepositPolicy;
 import com.carrental.modules.payment.repository.PaymentRepository;
 import com.carrental.modules.payment.repository.PaymentRepository.*;
 import com.carrental.security.Actor;
-import com.carrental.modules.auth.service.EmailVerificationService;
+import com.carrental.security.VerifiedEmailGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.time.Clock;
@@ -15,7 +15,7 @@ import java.util.*;
 
 @Service
 public class PaymentService {
-    @org.springframework.beans.factory.annotation.Autowired private EmailVerificationService emailVerification;
+    @org.springframework.beans.factory.annotation.Autowired private VerifiedEmailGuard emailVerification;
     private final PaymentRepository repo;
     private final BookingService bookings;
     private final PaymentSettings settings;
