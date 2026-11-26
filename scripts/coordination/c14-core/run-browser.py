@@ -1,5 +1,5 @@
 """Exact stopped C14 fixture, real JAR/Vite, isolated linked-workflow schema."""
-import argparse, hashlib, importlib.util, json, os, socket, subprocess, time, urllib.request, uuid
+import argparse, hashlib, secrets, importlib.util, json, os, socket, subprocess, time, urllib.request, uuid
 from pathlib import Path
 REPO=Path(__file__).resolve().parents[3];FLAGS=subprocess.CREATE_NO_WINDOW
 
@@ -92,7 +92,7 @@ def main():
   schema='kdrive_c14_browser_'+uuid.uuid4().hex[:12]
   run(['docker','exec','-e','MYSQL_PWD='+password,f['name'],'mysql','-uroot','-e',f"CREATE DATABASE {schema}; INSERT INTO kdrive_c14_meta.__kdrive_test_fixture_marker VALUES((SELECT COALESCE(MAX(id),0)+1 FROM (SELECT id FROM kdrive_c14_meta.__kdrive_test_fixture_marker) t),'{schema}','{marker}');"])
   (out/'browser-schema.txt').write_text(schema)
-  config=out/'application.private.properties';config.write_text(f'server.port=8300\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret=c14-only-test-secret-at-least-32-bytes\napp.seed-enabled=true\napp.seed-password=BranchBookingTestOnly123!\napp.cors-origin=http://127.0.0.1:5300\napp.license-photo-directory={(out/"private-license-photos").as_posix()}\n')
+  config=out/'application.private.properties';config.write_text(f'server.port=8300\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret=c14-only-test-secret-at-least-32-bytes\napp.seed-enabled=true\napp.seed-password=BranchBookingTestOnly123!\napp.cors-origin=http://127.0.0.1:5300\napp.mail.mode=dev-log\napp.email-otp-secret={secrets.token_hex(32)}\napp.license-photo-directory={(out/"private-license-photos").as_posix()}\n')
   with config.open('a') as h:h.write(settings)
   if a.qr_manual:
    with config.open('a') as h:h.write('app.deposit-enabled=true\napp.deposit-method=DEMO_QR_MANUAL\napp.payment-reconcile-ms=86400000\n')

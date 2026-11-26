@@ -241,6 +241,13 @@ class RunnerGuards(unittest.TestCase):
             with self.assertRaises(AssertionError):module.select_suites(['AiChatLiveIT'],environ)
         self.assertEqual(['AiChatLiveIT'],module.select_suites(['AiChatLiveIT'],{'KDRIVE_AI_LIVE_FLOW':'true'}))
 
+    def test_browser_backend_starts_with_dev_log_mail_and_a_fresh_otp_secret(self):
+        # EV1: the backend refuses to start without MAIL_MODE; the browser run uses dev-log and a random per-run secret.
+        source=(Path(__file__).with_name('run-browser.py')).read_text(encoding='utf-8')
+        self.assertIn('app.mail.mode=dev-log',source)
+        self.assertIn('app.email-otp-secret={secrets.token_hex(32)}',source)
+        self.assertNotIn('app.mail.mode=smtp',source)
+
     def test_no_show_and_rental_balance_suites_run_by_default(self):
         # L2/L4: booking-flow suites without live providers are part of the default native set (EV1: email OTP too).
         module=load('run-mysql')
