@@ -274,7 +274,6 @@
             "DepositHttpTest",
             "QrDemoHttpTest",
             "RecommendationHttpTest",
-            "LocationRouteHttpServerTest",
             "ItineraryStorageIntegrationTest",
             "LocationPilotImporterMySqlTest",
             "AssistantReviewQuoteFlowHttpTest",
@@ -294,10 +293,6 @@
             "EmailVerificationHttpTest",
             "EndpointAuthorizationMatrixTest",
             "RoleJourneyHttpTest"
-          ],
-          "allowSkipped": [
-            "com.carrental.LocationRouteHttpServerTest#offlineRoutePreview_WhenOsrmStopped_ReturnsUnavailableWithNoInventedEstimates",
-            "com.carrental.LocationRouteHttpServerTest#onlineRoutePreview_RequiresLiveOsrm_MustBeVerified_BothDirectionsAndMultiPoint"
           ]
         },
         {

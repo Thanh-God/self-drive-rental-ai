@@ -188,6 +188,12 @@ class LiveTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'Only routing'):
             rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES, LIVE_SUITES)
 
+    def test_routing_suites_are_refused_in_native_steps_and_match_run_mysql(self):
+        # TS1-G regression: core listed LocationRouteHttpServerTest natively and run-mysql.py refused it without --routing-mode.
+        self.assertEqual(set(rs.ROUTING_NATIVE), set(rs.load_mysql_runner().ROUTING_SUITES))
+        with self.assertRaisesRegex(AssertionError, 'routing step'):
+            rs.validate_manifest(manifest({'id': 'n', 'kind': 'native', 'suites': ['LocationRouteHttpServerTest']}), 'p', SUITES, LIVE_SUITES)
+
     def test_live_steps_are_not_run_without_opt_in(self):
         for need in ('qwen', 'routing'):
             r = rs.live_gate({'id': 'x', 'live': need}, {'live': False})

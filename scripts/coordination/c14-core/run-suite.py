@@ -22,6 +22,8 @@ MANIFEST = HERE / 'suite-manifest.json'
 JAVA_HOME = Path(os.environ.get('KDRIVE_JDK21', 'E:/Tools/Java/jdk-21.0.12.1+1'))
 KINDS = {'maven-test', 'maven-verify', 'frontend', 'native', 'browser', 'routing'}
 LIVE = {'qwen', 'routing'}
+# Suites run-mysql.py accepts only with --routing-mode (ROUTING_SUITES there).
+ROUTING_NATIVE = ('LocationRouteHttpServerTest', 'ItineraryLivePreviewIT')
 OLLAMA = ('127.0.0.1', 11434)
 OSRM_REGISTRY = REPO / '.runtime/docker-fixtures/osrm.json'
 # Maven report folders the runner clears before a Maven step and reads after it.
@@ -62,6 +64,8 @@ def validate_manifest(manifest, profile, suites, live_suites=None):
         assert s.get('live') in (None, *LIVE), 'Unknown live requirement'
         if s['kind'] == 'native':
             assert s.get('suites') and set(s['suites']) <= set(suites), 'Native suite not registered in run-mysql.py'
+            # run-mysql.py runs routing suites only with --routing-mode, which only the routing runner passes.
+            assert not set(s['suites']) & set(ROUTING_NATIVE), 'Routing suites run through a routing step, not a native step'
             uses_live = bool(set(s['suites']) & set(live_suites))
             assert uses_live == (s.get('live') == 'qwen'), 'Live Qwen suites need live: qwen, and only they may declare it'
         if s['kind'] == 'browser':
