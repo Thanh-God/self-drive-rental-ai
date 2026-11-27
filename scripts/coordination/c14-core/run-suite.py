@@ -39,6 +39,8 @@ BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--ai-
 PORTS = [33676, 8300, 5300]
 SCRUB = ('DB_URL', 'DB_USER', 'DB_PASSWORD', 'MAIL_MODE', 'EMAIL_OTP_SECRET', 'KDRIVE_TEST_DB_URL')
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+DEFAULT_TIMEOUT = 3600
+MYSQL_REGISTRY = REPO / '.runtime/docker-fixtures/mysql-core.json'
 
 
 def load_mysql_runner():
@@ -65,6 +67,7 @@ def validate_manifest(manifest, profile, suites, live_suites=None):
         if s['kind'] == 'frontend':
             assert s.get('commands') and set(s['commands']) <= set(FRONTEND), 'Unknown frontend command'
         assert s.get('live') in (None, *LIVE), 'Unknown live requirement'
+        assert isinstance(s.get('timeoutSeconds', DEFAULT_TIMEOUT), int) and 60 <= s.get('timeoutSeconds', DEFAULT_TIMEOUT) <= 14400, 'timeoutSeconds 60..14400'
         if s['kind'] == 'native':
             assert s.get('suites') and set(s['suites']) <= set(suites), 'Native suite not registered in run-mysql.py'
             # run-mysql.py runs routing suites only with --routing-mode, which only the routing runner passes.
@@ -254,15 +257,52 @@ def report_counts(directory):
     return report_counts_of(sorted({x.parent for x in Path(directory).rglob('TEST-*.xml')}))
 
 
-def call(cmd, cwd, log, env=None, timeout=3600):
+def call(cmd, cwd, log, env=None, timeout=DEFAULT_TIMEOUT):
     # Wrappers are passed by absolute path: cmd.exe may not search the working directory.
+    # TS1-G: on timeout the whole process tree is killed; subprocess.run killed only the direct child and left
+    # Maven and the surefire JVM running.
     start = time.monotonic()
     with open(log, 'wb') as handle:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env or child_env(), stdout=handle, stderr=subprocess.STDOUT, creationflags=FLAGS)
         try:
-            code = subprocess.run(cmd, cwd=cwd, env=env or child_env(), stdout=handle, stderr=subprocess.STDOUT, creationflags=FLAGS, timeout=timeout).returncode
+            code = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
+            kill_tree(proc)
             code = 124
     return code, round(time.monotonic() - start, 1)
+
+
+def kill_tree(proc):
+    subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], capture_output=True, creationflags=FLAGS)
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def fixture_running(name):
+    r = subprocess.run(['docker', 'inspect', '--format', '{{.State.Running}}', name], capture_output=True, text=True, creationflags=FLAGS)
+    return r.returncode == 0 and r.stdout.strip() == 'true'
+
+
+def guarded(step, out, run):
+    """Runs a step that may start the pool fixture. A killed runner cannot reach its own cleanup, so after a timeout the
+    suite stops the registered fixture only when it was not running before this step started (the step owned it)."""
+    name = json.loads(MYSQL_REGISTRY.read_text(encoding='utf-8-sig'))['name'] if MYSQL_REGISTRY.is_file() else None
+    before = fixture_running(name) if name else True
+    code, seconds = run()
+    if code == 124:
+        stopped = None
+        if name and not before and fixture_running(name):
+            subprocess.run(['docker', 'stop', name], capture_output=True, creationflags=FLAGS, timeout=120)
+            stopped = not fixture_running(name)
+        (out / f"{step['id']}-timeout-cleanup.json").write_text(json.dumps(
+            {'timeoutSeconds': step_timeout(step), 'processTreeKilled': True, 'fixture': name, 'runningBefore': before, 'fixtureStoppedBySuite': stopped}, indent=2), encoding='utf-8')
+    return code, seconds
+
+
+def step_timeout(step):
+    return step.get('timeoutSeconds', DEFAULT_TIMEOUT)
 
 
 def prepare_copy(out, historical):
@@ -291,7 +331,7 @@ def run_step(s, out, ctx):
                 shutil.rmtree(reports)
         cmd = ['cmd', '/c', str(REPO / 'backend' / 'mvnw.cmd'), '-o', '-B', '-ntp']
         cmd += ['verify'] if s['kind'] == 'maven-verify' else ['-Dtest=' + ','.join(s['tests']), '-Dsurefire.failIfNoSpecifiedTests=false', 'test']
-        code, seconds = call(cmd, REPO / 'backend', log)
+        code, seconds = call(cmd, REPO / 'backend', log, None, step_timeout(s))
         # verify also counts integration-test (failsafe) reports when the build produces them.
         counts = report_counts_of([d for d in REPORT_DIRS if d.exists()], None if s['kind'] == 'maven-verify' else s['tests'])
         for reports in REPORT_DIRS:
@@ -323,7 +363,8 @@ def run_step(s, out, ctx):
         env = child_env()
         if s.get('live') == 'qwen':
             env['KDRIVE_AI_LIVE_FLOW'] = 'true'
-        code, seconds = call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native), '--suites', *s['suites']], REPO, log, env)
+        code, seconds = guarded(s, out, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native),
+                                                      '--suites', *s['suites']], REPO, log, env, step_timeout(s)))
         counts = surefire_counts(native) if native.exists() else None
         result = json.loads((native / 'result.json').read_text()) if (native / 'result.json').exists() else {}
         status, reason = judge(s, code, counts)
@@ -335,8 +376,9 @@ def run_step(s, out, ctx):
         if needed.get('status') != 'PASS':
             return {'status': 'BLOCKED', 'reason': f"needs {s['needs']} PASS", 'evidence': ''}
         target = out / s['id']
-        code, seconds = call([sys.executable, '-X', 'utf8', str(HERE / 'run-browser.py'), '--backend-root', str(ctx['copy']), '--backend-evidence', str(out / s['needs']),
-                              '--evidence', str(target), '--browser-script', str(REPO / s['script']), *s.get('flags', [])], REPO, log)
+        code, seconds = guarded(s, out, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-browser.py'), '--backend-root', str(ctx['copy']), '--backend-evidence',
+                                                      str(out / s['needs']), '--evidence', str(target), '--browser-script', str(REPO / s['script']), *s.get('flags', [])],
+                                                     REPO, log, None, step_timeout(s)))
         artifacts = {}
         if (target / 'browser-assertions.json').exists():
             artifacts['assertions'] = json.loads((target / 'browser-assertions.json').read_text(encoding='utf-8'))
@@ -358,7 +400,7 @@ def run_step(s, out, ctx):
             env['KDRIVE_AI_LIVE_ITINERARY'] = 'true'
         if s.get('script'):
             cmd += ['--browser-script', str(REPO / s['script'])]
-        code, seconds = call(cmd, REPO, log, env)
+        code, seconds = guarded(s, out, lambda: call(cmd, REPO, log, env, step_timeout(s)))
         counts = report_counts(target) if target.exists() else None
         status, reason = judge({**s, 'kind': 'native'}, code, counts)
         return {'status': status, 'reason': reason, 'seconds': seconds, 'counts': counts, 'evidence': s['id']}

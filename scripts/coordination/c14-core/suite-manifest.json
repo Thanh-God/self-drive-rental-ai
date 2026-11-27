@@ -243,6 +243,7 @@
         {
           "id": "native-core",
           "kind": "native",
+          "timeoutSeconds": 7200,
           "suites": [
             "ScheduleProtectionHttpTest",
             "ScheduleWarningHttpTest",

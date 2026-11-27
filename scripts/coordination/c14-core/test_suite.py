@@ -1,5 +1,5 @@
 """Guard tests for run-suite.py (TS1-F0). Run: python -X utf8 scripts/coordination/c14-core/test_suite.py"""
-import importlib.util, json, tempfile, unittest
+import importlib.util, json, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -174,6 +174,44 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual([c[0][3]['VITE_DATA_MODE'] for c in call.call_args_list], ['api', 'api', 'api', 'demo'])
         self.assertEqual(recorded, {'test': 'api', 'lint': 'api', 'build': 'api', 'build-demo': 'demo'})
         self.assertEqual((r['status'], r['modes']), ('PASS', recorded))
+
+    def test_timeout_kills_the_whole_process_tree(self):
+        # TS1-G regression: a native step timed out and left Maven and the surefire JVM (grandchildren) running.
+        with tempfile.TemporaryDirectory() as d:
+            pid_file = Path(d) / 'grandchild.pid'
+            child = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)']);"
+                     f"open(r'{pid_file}','w').write(str(p.pid)); time.sleep(120)")
+            code, seconds = rs.call([sys.executable, '-c', child], d, Path(d) / 'x.log', dict(rs.os.environ), timeout=3)
+            self.assertEqual(code, 124)
+            self.assertLess(seconds, 60)
+            grandchild = pid_file.read_text()
+            alive = rs.subprocess.run(['tasklist', '/FI', f'PID eq {grandchild}', '/NH'], capture_output=True, text=True).stdout
+            self.assertNotIn(grandchild, alive)
+
+    def test_timeout_stops_the_fixture_only_when_the_step_started_it(self):
+        step = {'id': 'n', 'kind': 'native', 'timeoutSeconds': 60}
+        for before, expect_stop in ((False, True), (True, False)):
+            states = iter([before, True, False])
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'fixture_running', side_effect=lambda _: next(states)), \
+                 mock.patch.object(rs.subprocess, 'run') as run:
+                code, _ = rs.guarded(step, Path(d), lambda: (124, 60.0))
+                record = json.loads((Path(d) / 'n-timeout-cleanup.json').read_text(encoding='utf-8'))
+            self.assertEqual(code, 124)
+            self.assertEqual(any(c[0][0][:2] == ['docker', 'stop'] for c in run.call_args_list), expect_stop, before)
+            self.assertEqual((record['runningBefore'], record['processTreeKilled'], record['timeoutSeconds']), (before, True, 60))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'fixture_running', return_value=False), mock.patch.object(rs.subprocess, 'run') as run:
+            self.assertEqual(rs.guarded(step, Path(d), lambda: (1, 5.0)), (1, 5.0))
+            self.assertFalse((Path(d) / 'n-timeout-cleanup.json').exists())
+            run.assert_not_called()
+
+    def test_step_timeout_is_declared_and_bounded(self):
+        base = {'id': 'n', 'kind': 'native', 'suites': [SUITES[0]]}
+        rs.validate_manifest(manifest({**base, 'timeoutSeconds': 7200}), 'p', SUITES, [])
+        for bad in (10, 99999, '7200'):
+            with self.assertRaisesRegex(AssertionError, 'timeoutSeconds'):
+                rs.validate_manifest(manifest({**base, 'timeoutSeconds': bad}), 'p', SUITES, [])
+        core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
+        self.assertEqual(next(s for s in core if s['id'] == 'native-core')['timeoutSeconds'], 7200)
 
     def test_child_env_drops_database_and_mail_secrets(self):
         with mock.patch.dict(rs.os.environ, {k: 'x' for k in rs.SCRUB}):
