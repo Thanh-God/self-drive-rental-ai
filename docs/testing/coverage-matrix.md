@@ -52,11 +52,11 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-23 | Gợi ý xe, phân tích tiêu chí (UC-G04) | ANON, U0, U1 | Quyền, quota, flag tắt, lỗi provider; không bịa giá/lịch/ID; không giữ chỗ | RecommendationHttpTest, AiDailyQuotaHttpTest | Lớp live (Qwen) là opt-in |
 | SC-24 | Chat trợ lý | U0, U1, ADMIN | Quota, 400/429/503, câu trả lời theo luật không cần model, khoảng trống tri thức chỉ ADMIN xem | AiChatHttpTest, AiChatSearchHttpTest, AiChatMinimalSearchHttpTest; browser verify-ai-chat, verify-ai-chat-session, verify-ai-assistant | Lớp live là opt-in |
 | SC-25 | Lập/lưu hành trình (UC-U07) | U0, U1, U2 | Preview cũ, lưu chủ động, cô lập chủ sở hữu, đọc snapshot khi provider tắt | ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest, LocationRouteHttpServerTest; browser verify-itinerary | Routing OSRM và Qwen live là profile riêng |
-| SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs, verify-role-routes | Route có tham số con (`/contract`, `/invoice`, `/user/itineraries/:id`, `/staff/handover/:id`, `/staff/return/:id`) chỉ kiểm qua proof nghiệp vụ, chưa kiểm guard; giao diện di động |
+| SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs, verify-role-routes | Route có tham số con (`/contract`, `/invoice`, `/user/itineraries/:id`, `/staff/handover/:id`, `/staff/return/:id`) chỉ kiểm qua proof nghiệp vụ, chưa kiểm guard |
 
 ### 2.1. Test bổ sung trong đợt TS1 theo dòng
 
-Ba lớp test mới phủ chéo nhiều dòng; cột "Phạm vi" nói rõ test chứng minh gì để không đọc "route mở được" thành "luồng nghiệp vụ đúng". Tất cả chạy ở desktop; giao diện di động (375×812) chưa có proof (quyết định mở 1).
+Ba lớp test mới phủ chéo nhiều dòng; cột "Phạm vi" nói rõ test chứng minh gì để không đọc "route mở được" thành "luồng nghiệp vụ đúng". Tất cả chạy ở desktop; giao diện di động nằm ngoài phạm vi kiểm thử (mục 7).
 
 | Test | Tầng | Dòng | Phạm vi |
 |---|---|---|---|
@@ -209,9 +209,12 @@ Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa 
 
 Phân loại 66 script browser `.cjs` (proof chạy được trên runner hiện hành, proof cần nhà cung cấp, helper, runner lịch sử, script vận hành) và profile `ts1-browser-proofs`: xem [browser-proofs.md](browser-proofs.md).
 
-## 7. Quyết định còn mở
+## 7. Quyết định phạm vi
 
-1. Phạm vi kiểm thử giao diện di động (375×812): chỉ trang chính hay mọi trang.
-2. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại. Hiện các script chạy bằng runner lịch sử chỉ được ghi trong [browser-proofs.md](browser-proofs.md) mục 4, file giữ nguyên.
-3. Hồ sơ `routing` và `live-ai` có bắt buộc trong nghiệm thu hay ghi NOT RUN.
-4. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do.
+Đã chốt (27/11/2026): không kiểm thử giao diện di động (375×812). Mọi browser proof chạy ở desktop; kết quả không được dùng để khẳng định giao diện di động đạt.
+
+Còn mở:
+
+1. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại. Hiện các script chạy bằng runner lịch sử chỉ được ghi trong [browser-proofs.md](browser-proofs.md) mục 4, file giữ nguyên.
+2. Hồ sơ `routing` và `live-ai` có bắt buộc trong nghiệm thu hay ghi NOT RUN.
+3. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do.

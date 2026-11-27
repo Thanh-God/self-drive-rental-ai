@@ -9,7 +9,7 @@ Quy ước:
 
 ## 1. Proof chạy được trên runner hiện hành (deterministic)
 
-Mobile (375×812) chưa thuộc phạm vi proof route; chờ quyết định phạm vi mobile.
+Giao diện di động (375×812) nằm ngoài phạm vi kiểm thử (đã chốt 27/11/2026); mọi proof chạy ở desktop.
 
 | Script | Cờ runner | Phạm vi chính |
 |---|---|---|
