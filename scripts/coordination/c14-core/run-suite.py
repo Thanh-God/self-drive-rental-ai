@@ -92,7 +92,24 @@ def validate_manifest(manifest, profile, suites, live_suites=None):
         for key in ('allowSkipped',):
             assert isinstance(s.get(key, []), list), f'{key} must list test methods'
         seen[s['id']] = s['kind']
+    skip_coverage(steps)
     return steps
+
+
+def skip_coverage(steps):
+    """TS1 F-G05: a method a verify step may skip (it needs MySQL, OSRM or an opt-in) is either run by a native step of
+    the same profile or listed in notRunInProfile with its reason; a skip is never silently uncovered."""
+    native = {suite for s in steps if s['kind'] == 'native' for suite in s['suites']}
+    for s in steps:
+        if s['kind'] != 'maven-verify':
+            continue
+        reasons = s.get('notRunInProfile', {})
+        assert isinstance(reasons, dict) and all(isinstance(r, str) and r.strip() for r in reasons.values()), 'notRunInProfile maps a method to its reason'
+        assert set(reasons) <= set(s.get('allowSkipped', [])), 'notRunInProfile lists only allowed skips'
+        for method in s.get('allowSkipped', []):
+            simple = method.split('#')[0].rsplit('.', 1)[-1]
+            ran = simple in native
+            assert ran != (method in reasons), f'{method}: ' + ('runs natively here, drop its notRunInProfile reason' if ran else 'not run by any native step of this profile and has no notRunInProfile reason')
 
 
 def surefire_counts(report_dir, classes=None):

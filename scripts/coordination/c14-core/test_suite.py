@@ -318,6 +318,30 @@ class LiveTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'Only routing'):
             rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES, LIVE_SUITES)
 
+    def test_every_allowed_skip_runs_natively_or_has_a_reason(self):
+        # TS1 F-G05 option B: no allowed skip is silently left without a MySQL run or a written reason.
+        native = {'id': 'n', 'kind': 'native', 'suites': ['RouteVersionGuardTest']}
+        route = 'com.carrental.RouteVersionGuardTest#concurrentRouteUpdatesOnlyOneRequestWins'
+        probe = 'com.carrental.CancelBoundaryFlywayHistoryTest#appliedFlywayChecksumsMatchTheFinalMigrationResources'
+        verify = {'id': 'v', 'kind': 'maven-verify', 'allowSkipped': [route, probe], 'notRunInProfile': {probe: 'test-suite guard'}}
+        rs.validate_manifest(manifest(verify, native), 'p', SUITES, [])
+        for bad, message in (({**verify, 'notRunInProfile': {}}, 'no notRunInProfile reason'),
+                             ({**verify, 'notRunInProfile': {probe: 'x', route: 'y'}}, 'runs natively here'),
+                             ({**verify, 'notRunInProfile': {probe: ' '}}, 'reason'),
+                             ({**verify, 'notRunInProfile': {probe: 'x', 'com.carrental.Other#m': 'y'}}, 'only allowed skips')):
+            with self.assertRaisesRegex(AssertionError, message):
+                rs.validate_manifest(manifest(bad, native), 'p', SUITES, [])
+        with self.assertRaisesRegex(AssertionError, 'no notRunInProfile reason'):
+            rs.validate_manifest(manifest(verify), 'p', SUITES, [])  # without the native step the route race is uncovered
+
+    def test_core_runs_the_route_race_on_mysql_and_explains_the_rest(self):
+        core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
+        self.assertIn('RouteVersionGuardTest', rs.load_mysql_runner().SUITES)
+        self.assertIn('RouteVersionGuardTest', next(s for s in core if s['id'] == 'native-core')['suites'])
+        reasons = next(s for s in core if s['id'] == 'verify')['notRunInProfile']
+        self.assertEqual(len(reasons), 9)
+        self.assertNotIn('com.carrental.RouteVersionGuardTest#concurrentRouteUpdatesOnlyOneRequestWins', reasons)
+
     def test_routing_suites_are_refused_in_native_steps_and_match_run_mysql(self):
         # TS1-G regression: core listed LocationRouteHttpServerTest natively and run-mysql.py refused it without --routing-mode.
         self.assertEqual(set(rs.ROUTING_NATIVE), set(rs.load_mysql_runner().ROUTING_SUITES))

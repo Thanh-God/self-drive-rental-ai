@@ -228,7 +228,18 @@
             "com.carrental.VehicleImageHttpServerTest#concurrentMySqlUpdatesHaveOneWinner",
             "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#candidateKnowledgeReport",
             "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#v3DevMissReport"
-          ]
+          ],
+          "notRunInProfile": {
+            "com.carrental.CancelBoundaryBootstrapNegativeTest#invalidFixtureIsRejectedDuringRealSpringBootstrap": "Test-suite safety guard, not a website function: proves the tests refuse an unmarked or mismatched database (user decision 27/11/2026, F-G05 option B). Needs KDRIVE_TEST_BOOTSTRAP_CASE per case.",
+            "com.carrental.CancelBoundaryFlywayHistoryTest#appliedFlywayChecksumsMatchTheFinalMigrationResources": "Test-suite safety guard, not a website function: proves the tests refuse an unmarked or mismatched database (user decision 27/11/2026, F-G05 option B).",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenActualSchemaMismatchedOnLiveMySQL": "Test-suite safety guard, not a website function: proves the tests refuse an unmarked or mismatched database (user decision 27/11/2026, F-G05 option B).",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenMarkerMissingOnLiveMySQL": "Test-suite safety guard, not a website function: proves the tests refuse an unmarked or mismatched database (user decision 27/11/2026, F-G05 option B).",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenMarkerTokenMismatchedOnLiveMySQL": "Test-suite safety guard, not a website function: proves the tests refuse an unmarked or mismatched database (user decision 27/11/2026, F-G05 option B).",
+            "com.carrental.LocationRouteHttpServerTest#offlineRoutePreview_WhenOsrmStopped_ReturnsUnavailableWithNoInventedEstimates": "Needs the OSRM fixture: runs in the routing profile (live opt-in), not in core.",
+            "com.carrental.LocationRouteHttpServerTest#onlineRoutePreview_RequiresLiveOsrm_MustBeVerified_BothDirectionsAndMultiPoint": "Needs the OSRM fixture: runs in the routing profile (live opt-in), not in core.",
+            "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#candidateKnowledgeReport": "Opt-in AI retrieval report (system property), not a MySQL test (F-G05 option B).",
+            "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#v3DevMissReport": "Opt-in AI retrieval report (system property), not a MySQL test (F-G05 option B)."
+          }
         },
         {
           "id": "frontend",
@@ -293,7 +304,8 @@
             "RentalBalanceRefundHttpTest",
             "EmailVerificationHttpTest",
             "EndpointAuthorizationMatrixTest",
-            "RoleJourneyHttpTest"
+            "RoleJourneyHttpTest",
+            "RouteVersionGuardTest"
           ]
         },
         {

@@ -45,7 +45,7 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-16 | Tình trạng xe (UC-S04) | SP, SR, SX, ADMIN | Bảo dưỡng chặn lịch; chỉ chi nhánh hiện tại thao tác | VehicleAdminHttpServerTest, ScheduleProtectionHttpTest; browser verify-staff-queue | Ca SX đổi tình trạng xe ngoài chi nhánh |
 | SC-17 | Tài khoản, phân công (UC-A01, A07) | ADMIN, SP | Tạo/khóa tài khoản, không khóa trái luật tài khoản ADMIN, phân công không trùng | AccountAssignmentHttpServerTest; browser verify-admin-c | — |
 | SC-18 | Xe, ảnh xe, tiện nghi, danh mục (UC-A02, A08) | ADMIN, staff | Thứ tự/ảnh chính, tham chiếu chặn xóa, version | VehicleAdminHttpServerTest, VehicleImageHttpServerTest, VehicleAmenityHttpServerTest, VehicleCatalogHttpServerTest; browser verify-vehicle-admin, verify-admin-reference-delete | — |
-| SC-19 | Chi nhánh, tuyến (UC-A06, A10) | ADMIN, staff | Đóng chi nhánh/tuyến với đơn đang có, status/version | BranchStatusHttpServerTest, BranchClosureBookingTest, RentalBranchCatalogTest | Browser proof cho trang `/admin/branches` |
+| SC-19 | Chi nhánh, tuyến (UC-A06, A10) | ADMIN, staff | Đóng chi nhánh/tuyến với đơn đang có, status/version | BranchStatusHttpServerTest, BranchClosureBookingTest, RentalBranchCatalogTest, RouteVersionGuardTest (hai Admin sửa cùng tuyến: một bên thắng, chạy trên MySQL) | Browser proof cho trang `/admin/branches` |
 | SC-20 | Địa điểm tham quan (UC-A03) | ADMIN, U1 | Danh mục, metadata, không thêm DELETE khi chưa có contract | LocationIntegrationTest, LocationCategoryIntegrationTest, CustomerLocationCatalogTest; browser verify-ai3-locations | — |
 | SC-21 | Báo cáo vận hành (UC-A05) | ADMIN, staff | Mốc giờ VN, số tiền từ dữ liệu thực | OperationalReportIntegrationTest, OperationalReportMySqlTest | Browser proof cho dashboard ADMIN |
 | SC-22 | Thanh toán/hoàn tiền phía ADMIN | ADMIN, SP, U1 | Danh sách/tìm khoản, đối soát, quyết định/xử lý/hoàn tất hoàn tiền tự động và thủ công | QrDemoHttpTest, DepositHttpTest, adminRefundLifecycle.test.js; browser verify-qr-deposit | Đối soát VNPAY thật (sandbox chưa cấu hình: matrix chỉ chứng minh 409/không đổi trạng thái) |
@@ -217,4 +217,4 @@ Còn mở:
 
 1. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại. Hiện các script chạy bằng runner lịch sử chỉ được ghi trong [browser-proofs.md](browser-proofs.md) mục 4, file giữ nguyên.
 2. Hồ sơ `routing` và `live-ai` có bắt buộc trong nghiệm thu hay ghi NOT RUN.
-3. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do.
+3. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do. Đã chốt phần MySQL (27/11/2026): mỗi method được bỏ qua trên H2 phải chạy trên MySQL trong cùng hồ sơ hoặc có lý do ghi trong manifest; tranh chấp cập nhật tuyến chạy trong `core`, các probe tự bảo vệ của bộ test và báo cáo AI không chạy trong `core`.
