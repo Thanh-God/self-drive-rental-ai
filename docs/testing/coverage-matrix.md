@@ -204,9 +204,11 @@ Bốn endpoint chưa có test HTTP nào gọi tới:
 
 Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa dữ liệu) thuộc hồ sơ core. SMTP thật và cổng thanh toán thật nằm ngoài phạm vi; chế độ dev-log và QR sandbox không chứng minh hai phần này.
 
+Phân loại 65 script browser `.cjs` (proof chạy được trên runner hiện hành, proof cần nhà cung cấp, helper, runner lịch sử, script vận hành) và profile `ts1-browser-proofs`: xem [browser-proofs.md](browser-proofs.md).
+
 ## 7. Quyết định còn mở
 
 1. Phạm vi kiểm thử giao diện di động (375×812): chỉ trang chính hay mọi trang.
-2. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại.
+2. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại. Hiện các script chạy bằng runner lịch sử chỉ được ghi trong [browser-proofs.md](browser-proofs.md) mục 4, file giữ nguyên.
 3. Hồ sơ `routing` và `live-ai` có bắt buộc trong nghiệm thu hay ghi NOT RUN.
 4. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do.

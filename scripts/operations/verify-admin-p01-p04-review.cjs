@@ -43,6 +43,9 @@ test('REVIEW: failed route refresh followed by retry must still synchronize curr
 test('REVIEW: second vehicle save must use version returned by first save',async()=>{
  const c=await loaded();await act(async()=>button(c,'Chỉnh sửa').click());
  await act(async()=>{resolve(take('/admin/vehicles/new/images'),{images:[],revision:'img'});resolve(take('/admin/vehicles/new/amenities'),{amenities:[],revision:'am'});});
+ // TS1-D: brand and category became required after this probe was written; the fixture vehicle has neither, so pick them.
+ const pick=async(id)=>{const s=[...c.querySelectorAll('form select')].find(x=>[...x.options].some(o=>o.value===id));assert.ok(s,'select with '+id);await act(async()=>setInputValue(s,id));};
+ await pick('brand');await pick('category');
  await act(async()=>button(c,'Lưu thay đổi').click());
  const first=take('/admin/vehicles/new','put');assert.equal(JSON.parse(first.config.data).version,4);
  await act(async()=>resolve(first,{...vehicle,version:5}));

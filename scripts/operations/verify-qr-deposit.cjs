@@ -344,6 +344,12 @@ async function main() {
     // QR-G5.3a ownership: a second synthetic USER registered only in this isolated schema (generated test password, never logged).
     const reg=await req(null,'/auth/register','POST',{email:`g5.other.${Date.now()}@example.test`,fullName:'Khách khác G5',password:'G5-'+crypto.randomBytes(12).toString('hex')});
     check('Second synthetic USER registered in isolated schema',reg.status,201);const other=reg.body.token;
+    // TS1-D: since EV1 an unverified account gets 403 EMAIL_NOT_VERIFIED on deposit reads, so the ownership check needs a
+    // verified stranger. The dev-log sender writes the code to backend.log; the code itself is never recorded as evidence.
+    check('Unverified stranger blocked before ownership',[(await req(other,`/bookings/${id}/deposit`)).status],[403]);
+    let otp=null;for(let i=0;i<50&&!otp;i++){const all=[...fs.readFileSync(path.join(out,'backend.log'),'utf8').matchAll(/OTP email chỉ thử nghiệm \(dev-log\), recipient=\S+ code=(\d{6})/g)];otp=all.length?all[all.length-1][1]:null;if(!otp)await new Promise(r=>setTimeout(r,200));}
+    assert.ok(otp,'No OTP line in backend log');
+    check('Second USER verifies email',(await req(other,'/auth/email/verify','POST',{code:otp})).status,200);
     for(const [name,ep] of [['booking',`/bookings/${id}`],['deposit ledger',`/bookings/${id}/deposit`],['QR payload',`/bookings/${id}/deposit/qr-payload`],['QR image',`/bookings/${id}/deposit/qr`]])
       check('Other USER cannot read A '+name,(await req(other,ep)).status,404);
     const stranger=await page(other);

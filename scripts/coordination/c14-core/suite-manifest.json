@@ -64,6 +64,114 @@
           ]
         }
       ]
+    },
+    "ts1-browser-proofs": {
+      "description": "TS1-D deterministic browser proofs that run on the current c14-core runner (no live Qwen/OSRM), each on its own fresh browser schema.",
+      "steps": [
+        {
+          "id": "native-base",
+          "kind": "native",
+          "suites": [
+            "EmailVerificationHttpTest"
+          ]
+        },
+        {
+          "id": "browser-core",
+          "kind": "browser",
+          "script": "scripts/coordination/c14-core/verify-browser.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-admin-live",
+          "kind": "browser",
+          "script": "scripts/operations/verify-admin-live.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-admin-reference-delete",
+          "kind": "browser",
+          "script": "scripts/operations/verify-admin-reference-delete.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-vehicle-admin",
+          "kind": "browser",
+          "script": "scripts/operations/verify-vehicle-admin.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-email-otp",
+          "kind": "browser",
+          "script": "scripts/operations/verify-email-otp.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-license-photos",
+          "kind": "browser",
+          "script": "scripts/operations/verify-license-photos.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-schedule-warnings",
+          "kind": "browser",
+          "script": "scripts/operations/verify-schedule-warnings.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-booking-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-booking-deposit.cjs",
+          "flags": [
+            "--synthetic-deposit"
+          ],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-qr-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-qr-deposit.cjs",
+          "flags": [
+            "--qr-manual"
+          ],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-return-policy",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-policy.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-return-late",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-late.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-base"
+        },
+        {
+          "id": "browser-rent-refund-noshow",
+          "kind": "browser",
+          "script": "scripts/operations/verify-rent-refund-noshow.cjs",
+          "flags": [
+            "--rental-balance"
+          ],
+          "needs": "native-base"
+        }
+      ]
     }
   }
 }
