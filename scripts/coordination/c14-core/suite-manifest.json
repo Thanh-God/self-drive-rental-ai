@@ -179,6 +179,367 @@
           "needs": "native-base"
         }
       ]
+    },
+    "core": {
+      "description": "TS1-F full deterministic check: backend verify (H2, env-gated MySQL/live/routing skips approved by method), frontend test/lint/build api+demo, every non-live MySQL suite natively on the pool fixture, then every deterministic browser proof. No live Qwen or OSRM.",
+      "steps": [
+        {
+          "id": "verify",
+          "kind": "maven-verify",
+          "allowSkipped": [
+            "com.carrental.BranchClosureBookingTest#closeWinsBeforeCreateCommitAndLeavesNoBooking",
+            "com.carrental.BranchClosureBookingTest#createWinsAndCloseWaitsUntilBookingCommit",
+            "com.carrental.CancelBoundaryBootstrapNegativeTest#invalidFixtureIsRejectedDuringRealSpringBootstrap",
+            "com.carrental.CancelBoundaryFlywayHistoryTest#appliedFlywayChecksumsMatchTheFinalMigrationResources",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenActualSchemaMismatchedOnLiveMySQL",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenMarkerMissingOnLiveMySQL",
+            "com.carrental.CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhenMarkerTokenMismatchedOnLiveMySQL",
+            "com.carrental.ContractAcceptanceRaceTest#acceptanceCommittedFirstIsKeptAndTheWaitingCancellationFollowsTheUsualRules",
+            "com.carrental.ContractAcceptanceRaceTest#cancellationCommittedFirstMakesTheWaitingAcceptanceFail",
+            "com.carrental.ContractAcceptanceRaceTest#handoverWaitingBehindTheAcceptanceSeesItAndProceeds",
+            "com.carrental.ContractAcceptanceRaceTest#twoAcceptancesAtOnceKeepTheFirstTime",
+            "com.carrental.ItineraryStorageIntegrationTest#nativeMySqlRollbackAfterFirstItemInsert",
+            "com.carrental.LocationPilotImporterMySqlTest#importerPrevalidationDryRunPartialRecoveryIdempotenceConflictAndReadback",
+            "com.carrental.LocationRouteHttpServerTest#offlineRoutePreview_WhenOsrmStopped_ReturnsUnavailableWithNoInventedEstimates",
+            "com.carrental.LocationRouteHttpServerTest#onlineRoutePreview_RequiresLiveOsrm_MustBeVerified_BothDirectionsAndMultiPoint",
+            "com.carrental.MySqlMigrationTest#freshAndV1UpgradePreserveDataAndMatchSchema",
+            "com.carrental.MySqlMigrationTest#partialHistoricalV2BlocksRetryWithoutRepair",
+            "com.carrental.MySqlMigrationTest#v10UpgradePreservesAcceptedPolicyAndAllExistingRows",
+            "com.carrental.MySqlMigrationTest#v11UpgradePreservesAssessmentAndAddsEmptySettlementLedger",
+            "com.carrental.MySqlMigrationTest#v12UpgradeAddsEmptyCustomerNoteAndPreservesRefundsAndHistory",
+            "com.carrental.MySqlMigrationTest#v13UpgradeAddsEmptyRentalBalanceAndKeepsBookingsAndHistory",
+            "com.carrental.MySqlMigrationTest#v14UpgradeAddsEmptyHandoverReadingsAndKeepsRecordsAndHistory",
+            "com.carrental.MySqlMigrationTest#v15UpgradeAddsEmptyContractAcceptanceAndKeepsContractsAndHistory",
+            "com.carrental.MySqlMigrationTest#v16UpgradeAddsEmailVerificationColumnsWithoutTouchingAccountsOrHistory",
+            "com.carrental.MySqlMigrationTest#v2UpgradePreservesVehicleRowsAndAddsUnknownCreationDate",
+            "com.carrental.MySqlMigrationTest#v3UpgradeKeepsAllRowsAndHistoryAndAddsUnknownVisitMetadata",
+            "com.carrental.MySqlMigrationTest#v4UpgradePreservesLicenseAndPhysicalVerificationWithoutInventingApproval",
+            "com.carrental.MySqlMigrationTest#v5UpgradePreservesAllRowsAndLegacyDepositExemption",
+            "com.carrental.MySqlMigrationTest#v6UpgradePreservesPaymentsAndAllowsExcessThenCancellationRefund",
+            "com.carrental.MySqlMigrationTest#v9UpgradeAddsOnlyNullableReturnPolicyAndPreservesSnapshotsPaymentsAndHistory",
+            "com.carrental.OperationalReportMySqlTest#concurrentCompletionKeepsOneReadSnapshot",
+            "com.carrental.OperationalReportMySqlTest#httpBoundariesPermissionsAndEmpty",
+            "com.carrental.OperationalReportMySqlTest#representativeVolumePlansAndLatency",
+            "com.carrental.OperationalReportMySqlTest#workflowReadbackAndSnapshotPrices",
+            "com.carrental.RouteVersionGuardTest#concurrentRouteUpdatesOnlyOneRequestWins",
+            "com.carrental.VehicleAmenityHttpServerTest#concurrentMySqlUpdatesHaveOneWinner",
+            "com.carrental.VehicleCatalogHttpServerTest#concurrentMySqlWritesHaveOneWinner",
+            "com.carrental.VehicleImageHttpServerTest#concurrentMySqlReorderHasOneWinner",
+            "com.carrental.VehicleImageHttpServerTest#concurrentMySqlUpdatesHaveOneWinner",
+            "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#candidateKnowledgeReport",
+            "com.carrental.modules.ai.knowledge.RetrievalMetricsTest#v3DevMissReport"
+          ]
+        },
+        {
+          "id": "frontend",
+          "kind": "frontend",
+          "commands": [
+            "test",
+            "lint",
+            "build",
+            "build-demo"
+          ]
+        },
+        {
+          "id": "native-core",
+          "kind": "native",
+          "suites": [
+            "ScheduleProtectionHttpTest",
+            "ScheduleWarningHttpTest",
+            "VehicleSearchTest",
+            "ConcurrencyAndRaceTest",
+            "BranchClosureBookingTest",
+            "BranchStatusHttpServerTest",
+            "OperationalReportIntegrationTest",
+            "OperationalReportMySqlTest",
+            "RentalIntegrationTest",
+            "CancelBoundaryTest",
+            "MySqlMigrationTest",
+            "LocationCategoryIntegrationTest",
+            "LocationIntegrationTest",
+            "VehicleCatalogHttpServerTest",
+            "VehicleAmenityHttpServerTest",
+            "VehicleImageHttpServerTest",
+            "AccountAssignmentHttpServerTest",
+            "IncidentReportIntegrationTest",
+            "IncidentReportHttpServerTest",
+            "ReviewIntegrationTest",
+            "ReviewHttpIntegrationTest",
+            "BackendRegressionTest",
+            "VehicleAdminHttpServerTest",
+            "LicensePhotoHttpTest",
+            "ReturnPolicyHttpTest",
+            "ReturnReceiptHttpTest",
+            "ReturnSettlementHttpTest",
+            "DepositHttpTest",
+            "QrDemoHttpTest",
+            "RecommendationHttpTest",
+            "LocationRouteHttpServerTest",
+            "ItineraryStorageIntegrationTest",
+            "LocationPilotImporterMySqlTest",
+            "AssistantReviewQuoteFlowHttpTest",
+            "AiChatHttpTest",
+            "AiChatSearchHttpTest",
+            "AiChatMinimalSearchHttpTest",
+            "NoShowWithoutDepositHttpTest",
+            "RentalBalanceHttpTest",
+            "RentalBalanceDepositHttpTest",
+            "HandoverReadingsHttpTest",
+            "BusinessCancellationHttpTest",
+            "ContractContentHttpTest",
+            "ContractAcceptanceHttpTest",
+            "ContractAcceptanceRaceTest",
+            "ContractRentalBalanceFlowHttpTest",
+            "RentalBalanceRefundHttpTest",
+            "EmailVerificationHttpTest",
+            "EndpointAuthorizationMatrixTest",
+            "RoleJourneyHttpTest"
+          ],
+          "allowSkipped": [
+            "com.carrental.LocationRouteHttpServerTest#offlineRoutePreview_WhenOsrmStopped_ReturnsUnavailableWithNoInventedEstimates",
+            "com.carrental.LocationRouteHttpServerTest#onlineRoutePreview_RequiresLiveOsrm_MustBeVerified_BothDirectionsAndMultiPoint"
+          ]
+        },
+        {
+          "id": "browser-core",
+          "kind": "browser",
+          "script": "scripts/coordination/c14-core/verify-browser.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-admin-live",
+          "kind": "browser",
+          "script": "scripts/operations/verify-admin-live.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-admin-reference-delete",
+          "kind": "browser",
+          "script": "scripts/operations/verify-admin-reference-delete.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-vehicle-admin",
+          "kind": "browser",
+          "script": "scripts/operations/verify-vehicle-admin.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-email-otp",
+          "kind": "browser",
+          "script": "scripts/operations/verify-email-otp.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-license-photos",
+          "kind": "browser",
+          "script": "scripts/operations/verify-license-photos.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-schedule-warnings",
+          "kind": "browser",
+          "script": "scripts/operations/verify-schedule-warnings.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-booking-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-booking-deposit.cjs",
+          "flags": [
+            "--synthetic-deposit"
+          ],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-qr-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-qr-deposit.cjs",
+          "flags": [
+            "--qr-manual"
+          ],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-return-policy",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-policy.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-return-late",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-late.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-rent-refund-noshow",
+          "kind": "browser",
+          "script": "scripts/operations/verify-rent-refund-noshow.cjs",
+          "flags": [
+            "--rental-balance"
+          ],
+          "needs": "native-core"
+        },
+        {
+          "id": "browser-role-routes",
+          "kind": "browser",
+          "script": "scripts/operations/verify-role-routes.cjs",
+          "flags": [],
+          "needs": "native-core"
+        }
+      ]
+    },
+    "qr-return-balance": {
+      "description": "TS1-F deposit, QR DEMO, return policy and remaining-rent money flows: their MySQL suites natively, then their browser proofs.",
+      "steps": [
+        {
+          "id": "native-money",
+          "kind": "native",
+          "suites": [
+            "DepositHttpTest",
+            "QrDemoHttpTest",
+            "ReturnPolicyHttpTest",
+            "ReturnReceiptHttpTest",
+            "ReturnSettlementHttpTest",
+            "RentalBalanceHttpTest",
+            "RentalBalanceDepositHttpTest",
+            "RentalBalanceRefundHttpTest",
+            "NoShowWithoutDepositHttpTest",
+            "ContractRentalBalanceFlowHttpTest"
+          ]
+        },
+        {
+          "id": "browser-booking-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-booking-deposit.cjs",
+          "flags": [
+            "--synthetic-deposit"
+          ],
+          "needs": "native-money"
+        },
+        {
+          "id": "browser-qr-deposit",
+          "kind": "browser",
+          "script": "scripts/operations/verify-qr-deposit.cjs",
+          "flags": [
+            "--qr-manual"
+          ],
+          "needs": "native-money"
+        },
+        {
+          "id": "browser-return-policy",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-policy.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-money"
+        },
+        {
+          "id": "browser-return-late",
+          "kind": "browser",
+          "script": "scripts/operations/verify-return-late.cjs",
+          "flags": [
+            "--qr-manual",
+            "--return-policy"
+          ],
+          "needs": "native-money"
+        },
+        {
+          "id": "browser-rent-refund-noshow",
+          "kind": "browser",
+          "script": "scripts/operations/verify-rent-refund-noshow.cjs",
+          "flags": [
+            "--rental-balance"
+          ],
+          "needs": "native-money"
+        }
+      ]
+    },
+    "live-ai": {
+      "description": "TS1-F live local Qwen: runs only with --live and an Ollama the user already started; otherwise every step is NOT RUN or BLOCKED and the profile does not pass.",
+      "steps": [
+        {
+          "id": "native-base",
+          "kind": "native",
+          "suites": [
+            "EmailVerificationHttpTest"
+          ]
+        },
+        {
+          "id": "native-live-qwen",
+          "kind": "native",
+          "suites": [
+            "AssistantReviewQuoteLiveIT",
+            "AiChatLiveIT"
+          ],
+          "live": "qwen"
+        },
+        {
+          "id": "browser-ai-chat",
+          "kind": "browser",
+          "script": "scripts/operations/verify-ai-chat.cjs",
+          "flags": [
+            "--ai-chat"
+          ],
+          "needs": "native-base",
+          "live": "qwen"
+        },
+        {
+          "id": "browser-ai-chat-session",
+          "kind": "browser",
+          "script": "scripts/operations/verify-ai-chat-session.cjs",
+          "flags": [
+            "--ai-chat"
+          ],
+          "needs": "native-base",
+          "live": "qwen"
+        }
+      ]
+    },
+    "routing": {
+      "description": "TS1-F regional OSRM through ai3/run-routing-proof.py (registered OSRM fixture, graph given by --graph-dir/--graph-manifest); the itinerary step also needs live Qwen. Runs only with --live.",
+      "steps": [
+        {
+          "id": "native-base",
+          "kind": "native",
+          "suites": [
+            "EmailVerificationHttpTest"
+          ]
+        },
+        {
+          "id": "routing-osrm",
+          "kind": "routing",
+          "live": "routing",
+          "needs": "native-base",
+          "script": "scripts/operations/verify-ai3-locations.cjs"
+        },
+        {
+          "id": "routing-itinerary",
+          "kind": "routing",
+          "live": "routing",
+          "needs": "native-base",
+          "itineraryScope": "all",
+          "script": "scripts/operations/verify-itinerary.cjs"
+        }
+      ]
     }
   }
 }

@@ -5,8 +5,14 @@ browser proofs (run-browser.py) on the pinned pool fixture. A profile passes onl
 expected step ran and passed; a failed child, a missing report, an unapproved skip or a step
 that never ran makes the profile fail. Private values are never printed: child output goes to
 per-step logs inside the new evidence directory.
+
+TS1-F: live steps (live: qwen | routing) run only with --live and only against services that are
+already up (the runner never starts Ollama or other containers; the routing runner starts its own
+registered OSRM fixture). Without --live they are NOT RUN, so the profile is not PASS. The source
+fingerprint is taken before the run and checked before every step and at the end; a change blocks
+the remaining steps and fails the profile.
 """
-import argparse, importlib.util, json, os, shutil, socket, subprocess, sys, time
+import argparse, hashlib, importlib.util, json, os, shutil, socket, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,9 +20,17 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MANIFEST = HERE / 'suite-manifest.json'
 JAVA_HOME = Path(os.environ.get('KDRIVE_JDK21', 'E:/Tools/Java/jdk-21.0.12.1+1'))
-KINDS = {'maven-test', 'maven-verify', 'frontend', 'native', 'browser'}
+KINDS = {'maven-test', 'maven-verify', 'frontend', 'native', 'browser', 'routing'}
+LIVE = {'qwen', 'routing'}
+OLLAMA = ('127.0.0.1', 11434)
+OSRM_REGISTRY = REPO / '.runtime/docker-fixtures/osrm.json'
+# Maven report folders the runner clears before a Maven step and reads after it.
+REPORT_DIRS = [REPO / 'backend/target/surefire-reports', REPO / 'backend/target/failsafe-reports']
+# Inputs whose change during a run would make the evidence describe a different source.
+SOURCE_ROOTS = ['backend/src', 'backend/pom.xml', 'frontend/src', 'frontend/package.json', 'frontend/package-lock.json', 'frontend/vite.config.js', 'scripts']
 FRONTEND = {'test': ['npm', 'test'], 'lint': ['npm', 'run', 'lint'], 'build': ['npm', 'run', 'build'], 'build-demo': ['npm', 'run', 'build']}
-BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--ai-chat', '--itinerary', '--rental-balance'}
+# --itinerary is left out on purpose: that proof needs the OSRM the routing runner starts (kind 'routing').
+BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--ai-chat', '--rental-balance'}
 PORTS = [33676, 8300, 5300]
 SCRUB = ('DB_URL', 'DB_USER', 'DB_PASSWORD', 'MAIL_MODE', 'EMAIL_OTP_SECRET', 'KDRIVE_TEST_DB_URL')
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -29,8 +43,10 @@ def load_mysql_runner():
     return mod
 
 
-def validate_manifest(manifest, profile, suites):
+def validate_manifest(manifest, profile, suites, live_suites=None):
     """Return the steps of a profile, refusing anything the runners would not accept."""
+    if live_suites is None:
+        live_suites = load_mysql_runner().LIVE_QWEN_SUITES
     assert manifest.get('version') == 1, 'Unknown manifest version'
     assert profile in manifest['profiles'], f'Unknown profile {profile}'
     steps = manifest['profiles'][profile]['steps']
@@ -43,13 +59,26 @@ def validate_manifest(manifest, profile, suites):
             assert s.get('tests') and all(t.replace('#', '').replace('*', '').isidentifier() for t in s['tests']), 'maven-test needs test class names'
         if s['kind'] == 'frontend':
             assert s.get('commands') and set(s['commands']) <= set(FRONTEND), 'Unknown frontend command'
+        assert s.get('live') in (None, *LIVE), 'Unknown live requirement'
         if s['kind'] == 'native':
             assert s.get('suites') and set(s['suites']) <= set(suites), 'Native suite not registered in run-mysql.py'
+            uses_live = bool(set(s['suites']) & set(live_suites))
+            assert uses_live == (s.get('live') == 'qwen'), 'Live Qwen suites need live: qwen, and only they may declare it'
         if s['kind'] == 'browser':
             script = (REPO / s['script']).resolve()
             assert script.is_relative_to(REPO / 'scripts') and script.suffix == '.cjs' and script.is_file(), 'Browser proof must be a repository script'
             assert set(s.get('flags', [])) <= BROWSER_FLAGS, 'Unknown browser flag'
             assert seen.get(s.get('needs')) == 'native', 'Browser step needs an earlier native step'
+            assert ('--ai-chat' in s.get('flags', [])) == (s.get('live') == 'qwen'), 'AI chat proof needs live: qwen, and only it may declare it'
+        if s['kind'] == 'routing':
+            assert s.get('live') == 'routing', 'Routing step needs live: routing'
+            assert seen.get(s.get('needs')) == 'native', 'Routing step needs an earlier native step'
+            assert s.get('itineraryScope') in (None, 'all', 'no-qwen', 'qwen'), 'Unknown itinerary scope'
+            if s.get('script'):
+                script = (REPO / s['script']).resolve()
+                assert script.is_relative_to(REPO / 'scripts') and script.suffix == '.cjs' and script.is_file(), 'Routing browser proof must be a repository script'
+        elif s.get('live') == 'routing':
+            raise AssertionError('Only routing steps may declare live: routing')
         for key in ('allowSkipped',):
             assert isinstance(s.get(key, []), list), f'{key} must list test methods'
         seen[s['id']] = s['kind']
@@ -95,12 +124,55 @@ def judge(step, exit_code, counts=None, artifacts=None):
     return 'PASS', ''
 
 
+def source_fingerprint(repo=None):
+    """sha256 over the relative path and bytes of every file under SOURCE_ROOTS, plus the git HEAD."""
+    repo = Path(repo or REPO)
+    digest, count = hashlib.sha256(), 0
+    for root in SOURCE_ROOTS:
+        base = repo / root
+        if base.is_file():
+            files = [base]
+        elif base.is_dir():
+            files = sorted(x for x in base.rglob('*') if x.is_file() and '__pycache__' not in x.parts)
+        else:
+            files = []
+        for f in files:
+            digest.update(f.relative_to(repo).as_posix().encode() + b'\0' + f.read_bytes() + b'\0')
+            count += 1
+    head = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True, text=True, creationflags=FLAGS).stdout.strip()
+    return {'head': head, 'sha256': digest.hexdigest(), 'files': count}
+
+
+def live_gate(step, opts):
+    """None when the step may run; otherwise its NOT RUN or BLOCKED result. Only checks, never starts a service."""
+    need = step.get('live')
+    if not need:
+        return None
+    if not opts.get('live'):
+        return {'status': 'NOT RUN', 'reason': f'live {need} step needs --live (open decision: live AI/routing)'}
+    # An itinerary routing step with the live Qwen case needs Ollama as well as the graph.
+    if need == 'qwen' or step.get('itineraryScope') in ('all', 'qwen'):
+        with socket.socket() as sock:
+            sock.settimeout(2)
+            if sock.connect_ex(OLLAMA) != 0:
+                return {'status': 'BLOCKED', 'reason': 'Ollama is not running on 127.0.0.1:11434 (the runner never starts it)'}
+    if need == 'routing':
+        graph, graph_manifest = opts.get('graph_dir'), opts.get('graph_manifest')
+        if not (graph and graph_manifest and Path(graph).is_dir() and Path(graph_manifest).is_file()):
+            return {'status': 'BLOCKED', 'reason': 'routing needs --graph-dir and --graph-manifest of the registered graph'}
+        if not all(Path(x).resolve().is_relative_to(REPO / '.runtime') for x in (graph, graph_manifest)):
+            return {'status': 'BLOCKED', 'reason': 'routing graph must be under .runtime'}
+        if not OSRM_REGISTRY.is_file():
+            return {'status': 'BLOCKED', 'reason': 'OSRM registry missing; a new fixture is never created automatically'}
+    return None
+
+
 def summarize(profile, steps, results):
     rows = []
     for s in steps:
         r = results.get(s['id'], {'status': 'NOT RUN', 'reason': 'not executed'})
         rows.append({'id': s['id'], 'kind': s['kind'], **r})
-    ok = all(r['status'] == 'PASS' for r in rows)
+    ok = bool(rows) and all(r['status'] == 'PASS' for r in rows)
     return {'profile': profile, 'status': 'PASS' if ok else 'FAIL', 'expected': len(steps),
             'executed': sum(r['status'] not in ('NOT RUN', 'BLOCKED') for r in rows),
             'missing': [r['id'] for r in rows if r['status'] in ('NOT RUN', 'BLOCKED')], 'steps': rows}
@@ -108,8 +180,12 @@ def summarize(profile, steps, results):
 
 def write_summary(out, summary):
     (out / 'SUMMARY.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
+    src = summary.get('source') or {}
+    changed = 'CHANGED during the run' if summary.get('sourceChanged') else 'unchanged'
     lines = [f"# Suite {summary['profile']}: {summary['status']}", '',
              f"Expected {summary['expected']}, executed {summary['executed']}, missing {', '.join(summary['missing']) or 'none'}.", '',
+             f"Source: HEAD {src.get('head', '?')[:12]}, fingerprint {src.get('sha256', '?')[:16]} over {src.get('files', '?')} files; {changed}. "
+             f"Live opt-in: {'yes' if summary.get('live') else 'no'}.", '',
              '| Step | Kind | Status | Seconds | Tests | Reason | Evidence |', '|---|---|---|---|---|---|---|']
     for r in summary['steps']:
         c = r.get('counts') or {}
@@ -117,13 +193,15 @@ def write_summary(out, summary):
         lines.append(f"| {r['id']} | {r['kind']} | {r['status']} | {r.get('seconds', '')} | {tests} | {r.get('reason', '')} | {r.get('evidence', '')} |")
     lines.append('')
     lines.append('Tests column: run/failures/errors/skipped for Maven and native steps, assertion count for browser steps.')
+    lines.append('Status: PASS ran and left its evidence; FAIL ran and failed; BLOCKED could not run (dependency, service or source change); '
+                 'NOT RUN not attempted (live step without --live). Only PASS counts; no skip status is accepted.')
     (out / 'SUMMARY.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
 def preflight(out, steps, historical):
     assert out.is_relative_to(REPO / '.runtime') and not out.exists(), 'Evidence must be a new directory under .runtime'
     assert (JAVA_HOME / 'bin').is_dir(), 'JDK 21 not found (set KDRIVE_JDK21)'
-    if any(s['kind'] in ('native', 'browser') for s in steps):
+    if any(s['kind'] in ('native', 'browser', 'routing') for s in steps):
         assert historical and historical.is_dir() and historical.resolve().is_relative_to(REPO / '.runtime'), 'Native steps need --historical-migration under .runtime'
         assert (REPO / '.runtime/docker-fixtures/mysql-core.json').is_file(), 'MySQL pool registry missing'
         subprocess.run(['docker', 'version', '--format', '{{.Server.Version}}'], check=True, capture_output=True, creationflags=FLAGS, timeout=60)
@@ -138,6 +216,22 @@ def child_env():
         env.pop(key, None)
     env['JAVA_HOME'] = str(JAVA_HOME)
     return env
+
+
+def report_counts_of(folders, classes=None):
+    """Surefire counts summed over the given report folders."""
+    total = {'tests': 0, 'failures': 0, 'errors': 0, 'skipped': 0, 'skippedMethods': [], 'reports': 0}
+    for folder in folders:
+        c = surefire_counts(folder, classes)
+        for k in ('tests', 'failures', 'errors', 'skipped', 'reports'):
+            total[k] += c[k]
+        total['skippedMethods'] += c['skippedMethods']
+    return total
+
+
+def report_counts(directory):
+    """Surefire counts summed over every folder under directory that holds TEST-*.xml."""
+    return report_counts_of(sorted({x.parent for x in Path(directory).rglob('TEST-*.xml')}))
 
 
 def call(cmd, cwd, log, env=None, timeout=3600):
@@ -172,14 +266,17 @@ def prepare_copy(out, historical):
 def run_step(s, out, ctx):
     log = out / f"{s['id']}.log"
     if s['kind'] in ('maven-test', 'maven-verify'):
-        reports = REPO / 'backend/target/surefire-reports'
-        if reports.exists():
-            shutil.rmtree(reports)
+        for reports in REPORT_DIRS:
+            if reports.exists():
+                shutil.rmtree(reports)
         cmd = ['cmd', '/c', str(REPO / 'backend' / 'mvnw.cmd'), '-o', '-B', '-ntp']
         cmd += ['verify'] if s['kind'] == 'maven-verify' else ['-Dtest=' + ','.join(s['tests']), '-Dsurefire.failIfNoSpecifiedTests=false', 'test']
         code, seconds = call(cmd, REPO / 'backend', log)
-        counts = surefire_counts(reports, None if s['kind'] == 'maven-verify' else s['tests'])
-        shutil.copytree(reports, out / (s['id'] + '-reports')) if reports.exists() else None
+        # verify also counts integration-test (failsafe) reports when the build produces them.
+        counts = report_counts_of([d for d in REPORT_DIRS if d.exists()], None if s['kind'] == 'maven-verify' else s['tests'])
+        for reports in REPORT_DIRS:
+            if reports.exists():
+                shutil.copytree(reports, out / (s['id'] + '-' + reports.name))
         status, reason = judge(s, code, counts)
         return {'status': status, 'reason': reason, 'seconds': seconds, 'counts': counts, 'evidence': log.name}
     if s['kind'] == 'frontend':
@@ -201,7 +298,10 @@ def run_step(s, out, ctx):
                 return {'status': 'BLOCKED', 'reason': 'backend copy package failed', 'seconds': seconds, 'evidence': 'copy-package.log'}
             ctx['copy'] = copy
         native = out / s['id']
-        code, seconds = call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native), '--suites', *s['suites']], REPO, log)
+        env = child_env()
+        if s.get('live') == 'qwen':
+            env['KDRIVE_AI_LIVE_FLOW'] = 'true'
+        code, seconds = call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native), '--suites', *s['suites']], REPO, log, env)
         counts = surefire_counts(native) if native.exists() else None
         result = json.loads((native / 'result.json').read_text()) if (native / 'result.json').exists() else {}
         status, reason = judge(s, code, counts)
@@ -222,6 +322,24 @@ def run_step(s, out, ctx):
             artifacts['cleanup'] = json.loads((target / 'cleanup.json').read_text())
         status, reason = judge(s, code, artifacts=artifacts)
         return {'status': status, 'reason': reason, 'seconds': seconds, 'assertions': len(artifacts.get('assertions') or []), 'evidence': s['id']}
+    if s['kind'] == 'routing':
+        needed = ctx['results'].get(s['needs'], {})
+        if needed.get('status') != 'PASS':
+            return {'status': 'BLOCKED', 'reason': f"needs {s['needs']} PASS", 'evidence': ''}
+        target = out / s['id']
+        env = child_env()
+        cmd = [sys.executable, '-X', 'utf8', str(REPO / 'scripts/coordination/ai3/run-routing-proof.py'), '--backend-root', str(ctx['copy']), '--evidence', str(target),
+               '--reuse-evidence', str(out / s['needs']), '--osrm-registry', str(OSRM_REGISTRY),
+               '--graph-dir', str(Path(ctx['graph_dir']).resolve()), '--graph-manifest', str(Path(ctx['graph_manifest']).resolve())]
+        if s.get('itineraryScope'):
+            cmd += ['--itinerary-live', '--itinerary-scope', s['itineraryScope']]
+            env['KDRIVE_AI_LIVE_ITINERARY'] = 'true'
+        if s.get('script'):
+            cmd += ['--browser-script', str(REPO / s['script'])]
+        code, seconds = call(cmd, REPO, log, env)
+        counts = report_counts(target) if target.exists() else None
+        status, reason = judge({**s, 'kind': 'native'}, code, counts)
+        return {'status': status, 'reason': reason, 'seconds': seconds, 'counts': counts, 'evidence': s['id']}
     raise AssertionError(s['kind'])
 
 
@@ -232,25 +350,45 @@ def main(argv=None):
     p.add_argument('--historical-migration')
     p.add_argument('--manifest', default=str(MANIFEST))
     p.add_argument('--dry-run', action='store_true')
+    p.add_argument('--live', action='store_true', help='Run live Qwen/routing steps against services that are already up')
+    p.add_argument('--graph-dir', help='Registered regional OSRM graph directory (routing steps)')
+    p.add_argument('--graph-manifest', help='Manifest of that graph (routing steps)')
     a = p.parse_args(argv)
     manifest = json.loads(Path(a.manifest).read_text(encoding='utf-8'))
-    steps = validate_manifest(manifest, a.profile, load_mysql_runner().SUITES)
+    mysql = load_mysql_runner()
+    steps = validate_manifest(manifest, a.profile, mysql.SUITES, mysql.LIVE_QWEN_SUITES)
     out = Path(a.evidence).resolve()
     if a.dry_run:
         for s in steps:
-            print(s['id'], s['kind'], ' '.join(s.get('tests') or s.get('suites') or s.get('commands') or [s.get('script', '')]))
+            live = f"(live: {s['live']})" if s.get('live') else ''
+            print(s['id'], s['kind'], ' '.join(s.get('tests') or s.get('suites') or s.get('commands') or [s.get('script', '')]), live)
         return 0
     historical = Path(a.historical_migration).resolve() if a.historical_migration else None
     preflight(out, steps, historical)
     out.mkdir(parents=True)
-    ctx = {'historical': historical, 'results': {}, 'copy': None}
+    ctx = {'historical': historical, 'results': {}, 'copy': None, 'live': a.live, 'graph_dir': a.graph_dir, 'graph_manifest': a.graph_manifest}
+    source = source_fingerprint()
+    changed = False
     started = time.monotonic()
+
+    def snapshot():
+        summary = summarize(a.profile, steps, ctx['results'])
+        summary.update(source=source, live=a.live, sourceChanged=changed)
+        if changed:
+            summary['status'] = 'FAIL'
+        return summary
+
     for s in steps:
         print(f"[{s['id']}] running", flush=True)
-        ctx['results'][s['id']] = run_step(s, out, ctx)
-        print(f"[{s['id']}] {ctx['results'][s['id']]['status']} {ctx['results'][s['id']].get('reason', '')}", flush=True)
-        write_summary(out, summarize(a.profile, steps, ctx['results']))
-    summary = summarize(a.profile, steps, ctx['results'])
+        if not changed and source_fingerprint()['sha256'] != source['sha256']:
+            changed = True
+        result = {'status': 'BLOCKED', 'reason': 'source changed during the run'} if changed else (live_gate(s, ctx) or run_step(s, out, ctx))
+        ctx['results'][s['id']] = result
+        print(f"[{s['id']}] {result['status']} {result.get('reason', '')}", flush=True)
+        write_summary(out, snapshot())
+    if source_fingerprint()['sha256'] != source['sha256']:
+        changed = True
+    summary = snapshot()
     summary['seconds'] = round(time.monotonic() - started, 1)
     summary['copySeconds'] = ctx.get('copy_seconds')
     write_summary(out, summary)

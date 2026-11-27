@@ -3,7 +3,7 @@
 Bảng phân loại tĩnh 66 file `.cjs` được Git theo dõi (cập nhật 27/11/2026). Đây là mô tả cách chạy và phạm vi, không ghi kết quả đạt/không đạt; kết quả từng lượt chạy lưu ngoài Git. Xem [ma trận phủ](coverage-matrix.md).
 
 Quy ước:
-- **Runner hiện hành**: `scripts/coordination/c14-core/run-browser.py`, gọi qua `run-suite.py` (profile `ts1-browser-proofs`). Dùng pool fixture MySQL `kltn-c14-core-*` (cổng 33676), backend 8300, Vite 5300, mỗi proof một schema browser mới; chế độ bật bằng cờ của runner.
+- **Runner hiện hành**: `scripts/coordination/c14-core/run-browser.py`, gọi qua `run-suite.py` (profile `core`, `ts1-browser-proofs`). Dùng pool fixture MySQL `kltn-c14-core-*` (cổng 33676), backend 8300, Vite 5300, mỗi proof một schema browser mới; chế độ bật bằng cờ của runner.
 - **Runner lịch sử**: runner riêng của từng giai đoạn (fixture, cổng 529x/538x hoặc biến môi trường riêng). Theo AGENTS.md chỉ dùng để phát lại lịch sử, không mặc định tạo fixture mới; file được giữ nguyên.
 - **Không chạy tự động**: script nhắm `127.0.0.1:8080`/`localhost:5173` (môi trường phát triển của người dùng, có thể là DB website) hoặc cần nhà cung cấp AI chạy thật.
 
@@ -31,11 +31,10 @@ Mobile (375×812) chưa thuộc phạm vi proof route; chờ quyết định ph�
 
 | Script | Cần | Ghi chú |
 |---|---|---|
-| `scripts/operations/verify-ai-chat.cjs`, `verify-ai-chat-session.cjs` | `--ai-chat`, Qwen cục bộ | Profile live-ai (quyết định mở) |
-| `scripts/operations/verify-itinerary.cjs` | `--itinerary`, Qwen + OSRM (qua `run-routing-proof.py`) | Profile live-ai/routing |
+| `scripts/operations/verify-ai-chat.cjs`, `verify-ai-chat-session.cjs` | `--ai-chat`, Qwen cục bộ | Profile `live-ai`, chỉ chạy với `--live` (quyết định mở) |
+| `scripts/operations/verify-itinerary.cjs` | Qwen + OSRM (qua `run-routing-proof.py`) | Profile `routing`, chỉ chạy với `--live` |
 | `scripts/operations/verify-qwen-assistant.cjs` | Qwen cục bộ | Runner chưa có cờ cho proof này |
-| `scripts/operations/verify-ai-assistant.cjs` | Gợi ý xe bật (`app.ai-recommendation-enabled`) | Runner chỉ bật gợi ý cùng `--ai-chat`; cần chế độ riêng nếu muốn chạy |
-| `scripts/operations/verify-ai3-locations.cjs` | OSRM | Profile routing |
+| `scripts/operations/verify-ai3-locations.cjs` | OSRM | Profile `routing`, chỉ chạy với `--live` |
 | `scripts/coordination/ai4/verify-live.cjs` | Ollama + OSRM, runner ai4 | Live |
 
 ## 3. Helper và kiểm thử đơn vị (chạy bằng `node`, không cần dịch vụ)
@@ -58,6 +57,7 @@ Mobile (375×812) chưa thuộc phạm vi proof route; chờ quyết định ph�
 | C8–C10 | `c8-account-assignment-browser/verify-c8b-browser.cjs`, `c9-vehicle-catalog/verify-c9-browser.cjs`, `c10a-ui-browser/verify-c10a-browser.cjs`, `c10b-ui-browser/verify-c10b-browser.cjs` | `run-c8b-browser.ps1`, `run-c9-browser.ps1`, `run-c10a-browser.ps1` |
 | C11–C13, giao diện | `c11-final-browser`, `c11-location`, `c12-dashboard`, `c13-profile`, `c13-sessions`, `auth-ui-review`, `logout-register`, `password-feedback`, `profile-timeout`, `urban-brandbar` (`verify-browser.cjs`) | `run-browser.py` riêng của từng thư mục (cổng 5297–5299) |
 | OTO (`rehearse_trip_search.py`, cổng 5382) | `verify-oto2-browser`, `verify-vehicle-search-form`, `verify-vehicle-compare`, `verify-vehicle-favorites`, `verify-vehicle-list-layout`, `verify-rental-guide`, `verify-rental-presentation`, `verify-ui-readability`, `verify-auth-storage`, `verify-auth-tabs`, `verify-calendar-rental`, `verify-handover-groups`, `verify-staff-queue` | `scripts/operations/rehearse_trip_search.py` (dùng fixture c14-core đã dừng) |
+| Trợ lý dạng form (AI2) | `scripts/operations/verify-ai-assistant.cjs` | Không còn runner phù hợp: giao diện form gợi ý xe trong hộp Trợ lý đã được thay bằng chat (`AssistantChat`); API gợi ý được `RecommendationHttpTest` phủ |
 | OTO catalog (cổng 5381/5315) | `verify-oto1-browser.cjs`, `verify-catalog-ui.cjs` | `rehearse_catalog.py`, hướng dẫn `CATALOG-IMPORT.md` |
 
 ## 5. Script vận hành/thủ công (không chạy tự động)

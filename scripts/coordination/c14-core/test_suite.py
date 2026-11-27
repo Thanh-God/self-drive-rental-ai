@@ -130,16 +130,156 @@ class PreflightTest(unittest.TestCase):
 
     def test_maven_wrapper_is_called_by_absolute_path(self):
         # F0 regression: 'cmd /c mvnw.cmd' was not found from the working directory.
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(1, 0.1)) as call:
+        # TS1-F regression: the step clears the report folders, so the test points them at a temporary copy and never
+        # touches backend/target (an earlier version deleted the reports of a Maven build running at the same time).
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(1, 0.1)) as call,              mock.patch.object(rs, 'REPORT_DIRS', [Path(d) / 'surefire-reports', Path(d) / 'failsafe-reports']),              mock.patch.object(rs.shutil, 'rmtree', wraps=rs.shutil.rmtree) as rmtree:
+            (Path(d) / 'surefire-reports').mkdir()
             rs.run_step({'id': 'h', 'kind': 'maven-test', 'tests': ['EmailVerificationHttpTest']}, Path(d), {})
+            self.assertTrue(all(Path(c[0][0]).is_relative_to(d) for c in rmtree.call_args_list))
         wrapper = Path(call.call_args[0][0][2])
         self.assertTrue(wrapper.is_absolute() and wrapper.name == 'mvnw.cmd' and wrapper.is_file())
+
+    def test_verify_counts_failsafe_reports_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            sure, safe = Path(d) / 'surefire-reports', Path(d) / 'failsafe-reports'
+            sure.mkdir(); safe.mkdir(); (sure / 'stale.txt').write_text('old run')
+            def build(*_args, **_kw):
+                sure.mkdir(); safe.mkdir()  # the step cleared both folders before the build
+                xml(sure, 'UnitTest', tests=3); xml(safe, 'LiveIT', tests=2, errors=1)
+                return (0, 1.0)
+            with mock.patch.object(rs, 'REPORT_DIRS', [sure, safe]), mock.patch.object(rs, 'call', side_effect=build):
+                r = rs.run_step({'id': 'v', 'kind': 'maven-verify'}, Path(d), {})
+        self.assertEqual((r['counts']['tests'], r['counts']['errors'], r['status']), (5, 1, 'FAIL'))
 
     def test_child_env_drops_database_and_mail_secrets(self):
         with mock.patch.dict(rs.os.environ, {k: 'x' for k in rs.SCRUB}):
             env = rs.child_env()
         self.assertFalse(set(rs.SCRUB) & set(env))
         self.assertEqual(env['JAVA_HOME'], str(rs.JAVA_HOME))
+
+
+LIVE_SUITES = rs.load_mysql_runner().LIVE_QWEN_SUITES
+
+
+class LiveTest(unittest.TestCase):
+    """TS1-F: live steps are explicit, gated by --live and never start a service."""
+
+    def test_live_declarations_must_match_what_the_step_runs(self):
+        live_native = {'id': 'n', 'kind': 'native', 'suites': [LIVE_SUITES[0]]}
+        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
+            rs.validate_manifest(manifest(live_native), 'p', SUITES, LIVE_SUITES)
+        rs.validate_manifest(manifest({**live_native, 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
+        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
+            rs.validate_manifest(manifest({'id': 'n', 'kind': 'native', 'suites': [SUITES[0]], 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
+        base = {'id': 'n', 'kind': 'native', 'suites': [SUITES[0]]}
+        chat = {'id': 'b', 'kind': 'browser', 'script': 'scripts/operations/verify-ai-chat.cjs', 'flags': ['--ai-chat'], 'needs': 'n'}
+        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
+            rs.validate_manifest(manifest(base, chat), 'p', SUITES, LIVE_SUITES)
+        rs.validate_manifest(manifest(base, {**chat, 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
+        with self.assertRaisesRegex(AssertionError, 'Unknown live'):
+            rs.validate_manifest(manifest({**base, 'live': 'gemini'}), 'p', SUITES, LIVE_SUITES)
+        # The itinerary proof needs the OSRM that only the routing runner starts.
+        with self.assertRaisesRegex(AssertionError, 'flag'):
+            rs.validate_manifest(manifest(base, {'id': 'b', 'kind': 'browser', 'script': 'scripts/operations/verify-itinerary.cjs', 'flags': ['--itinerary'], 'needs': 'n'}), 'p', SUITES, LIVE_SUITES)
+        routing = {'id': 'r', 'kind': 'routing', 'needs': 'n'}
+        with self.assertRaisesRegex(AssertionError, 'live: routing'):
+            rs.validate_manifest(manifest(base, routing), 'p', SUITES, LIVE_SUITES)
+        rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': 'qwen', 'script': 'scripts/operations/verify-itinerary.cjs'}), 'p', SUITES, LIVE_SUITES)
+        with self.assertRaisesRegex(AssertionError, 'Only routing'):
+            rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES, LIVE_SUITES)
+
+    def test_live_steps_are_not_run_without_opt_in(self):
+        for need in ('qwen', 'routing'):
+            r = rs.live_gate({'id': 'x', 'live': need}, {'live': False})
+            self.assertEqual(r['status'], 'NOT RUN')
+        self.assertIsNone(rs.live_gate({'id': 'x'}, {'live': False}))
+
+    def test_opted_in_qwen_is_blocked_when_ollama_is_down_and_nothing_is_started(self):
+        with mock.patch.object(rs, 'OLLAMA', ('127.0.0.1', 1)), mock.patch.object(rs.subprocess, 'run') as run, mock.patch.object(rs.subprocess, 'Popen') as popen:
+            r = rs.live_gate({'id': 'x', 'live': 'qwen'}, {'live': True})
+        self.assertEqual(r['status'], 'BLOCKED')
+        self.assertIn('never starts', r['reason'])
+        run.assert_not_called(); popen.assert_not_called()
+        with mock.patch.object(rs, 'OLLAMA', ('127.0.0.1', 1)):
+            r = rs.live_gate({'id': 'r', 'live': 'routing', 'itineraryScope': 'qwen'}, {'live': True})
+        self.assertIn('Ollama', r['reason'], 'itinerary with live Qwen checks Ollama first')
+
+    def test_opted_in_routing_needs_registered_graph_under_runtime(self):
+        self.assertEqual(rs.live_gate({'id': 'r', 'live': 'routing'}, {'live': True})['status'], 'BLOCKED')
+        with tempfile.TemporaryDirectory() as d:
+            graph = Path(d); (graph / 'm.json').write_text('{}')
+            r = rs.live_gate({'id': 'r', 'live': 'routing'}, {'live': True, 'graph_dir': str(graph), 'graph_manifest': str(graph / 'm.json')})
+        self.assertEqual(r['status'], 'BLOCKED')
+        self.assertIn('.runtime', r['reason'])
+
+    def test_not_run_live_step_keeps_the_profile_from_passing(self):
+        steps = [{'id': 'a', 'kind': 'frontend'}, {'id': 'b', 'kind': 'native', 'live': 'qwen'}]
+        s = rs.summarize('p', steps, {'a': {'status': 'PASS'}, 'b': {'status': 'NOT RUN', 'reason': 'x'}})
+        self.assertEqual((s['status'], s['missing']), ('FAIL', ['b']))
+
+    def test_routing_step_calls_the_routing_runner_with_graph_and_itinerary_opt_in(self):
+        step = {'id': 'r', 'kind': 'routing', 'live': 'routing', 'needs': 'n', 'itineraryScope': 'qwen', 'script': 'scripts/operations/verify-itinerary.cjs'}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(0, 1.0)) as call:
+            out = Path(d)
+            ctx = {'results': {'n': {'status': 'PASS'}}, 'copy': out / 'copy', 'graph_dir': d, 'graph_manifest': d}
+            r = rs.run_step(step, out, ctx)
+        cmd, env = call.call_args[0][0], call.call_args[0][3]
+        self.assertTrue(cmd[3].endswith('run-routing-proof.py'))
+        for flag in ('--reuse-evidence', '--graph-dir', '--graph-manifest', '--itinerary-live', '--browser-script'):
+            self.assertIn(flag, cmd)
+        self.assertEqual(cmd[cmd.index('--itinerary-scope') + 1], 'qwen')
+        self.assertEqual(env['KDRIVE_AI_LIVE_ITINERARY'], 'true')
+        self.assertEqual(r['status'], 'FAIL', 'exit 0 without a report is not a pass')
+        with mock.patch.object(rs, 'call') as call:
+            r = rs.run_step(step, Path('.'), {'results': {'n': {'status': 'FAIL'}}})
+        self.assertEqual(r['status'], 'BLOCKED'); call.assert_not_called()
+
+    def test_live_native_step_gets_the_flow_opt_in_only_when_live(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(1, 0.1)) as call:
+            ctx = {'copy': Path(d), 'results': {}}
+            rs.run_step({'id': 'n', 'kind': 'native', 'suites': [LIVE_SUITES[0]], 'live': 'qwen'}, Path(d), ctx)
+            self.assertEqual(call.call_args[0][3]['KDRIVE_AI_LIVE_FLOW'], 'true')
+            rs.run_step({'id': 'm', 'kind': 'native', 'suites': [SUITES[0]]}, Path(d), ctx)
+            self.assertNotIn('KDRIVE_AI_LIVE_FLOW', call.call_args[0][3])
+
+
+class SourceTest(unittest.TestCase):
+    """TS1-F: a source change during the run blocks the remaining steps and fails the profile."""
+
+    def test_fingerprint_follows_content_and_ignores_pycache(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d); (repo / 'scripts/__pycache__').mkdir(parents=True)
+            (repo / 'scripts/a.py').write_text('x')
+            first = rs.source_fingerprint(repo)
+            (repo / 'scripts/__pycache__/a.pyc').write_bytes(b'cache')
+            self.assertEqual(rs.source_fingerprint(repo)['sha256'], first['sha256'])
+            (repo / 'scripts/a.py').write_text('y')
+            self.assertNotEqual(rs.source_fingerprint(repo)['sha256'], first['sha256'])
+            self.assertEqual(first['files'], 1)
+
+    def test_change_between_steps_blocks_the_rest(self):
+        prints = {'n': 0}
+        def fingerprint(*_):
+            prints['n'] += 1
+            return {'head': 'h', 'sha256': 'a' if prints['n'] <= 2 else 'b', 'files': 1}
+        manifest_file = rs.REPO / '.runtime' / 'ts1-f-source-test-manifest.json'
+        out = rs.REPO / '.runtime' / 'ts1-f-source-test-never-kept'
+        data = manifest({'id': 'h1', 'kind': 'maven-test', 'tests': ['A']}, {'id': 'h2', 'kind': 'maven-test', 'tests': ['B']})
+        try:
+            manifest_file.write_text(json.dumps(data))
+            with mock.patch.object(rs, 'source_fingerprint', side_effect=fingerprint), mock.patch.object(rs, 'preflight'), \
+                 mock.patch.object(rs, 'run_step', return_value={'status': 'PASS'}) as step, mock.patch('builtins.print'):
+                code = rs.main(['--profile', 'p', '--evidence', str(out), '--manifest', str(manifest_file)])
+            summary = json.loads((out / 'SUMMARY.json').read_text(encoding='utf-8'))
+        finally:
+            manifest_file.unlink(missing_ok=True)
+            if out.exists():
+                import shutil; shutil.rmtree(out)
+        self.assertEqual(code, 1)
+        self.assertEqual(step.call_count, 1)
+        self.assertEqual([r['status'] for r in summary['steps']], ['PASS', 'BLOCKED'])
+        self.assertTrue(summary['sourceChanged'])
+        self.assertEqual(summary['status'], 'FAIL')
 
 
 if __name__ == '__main__':
