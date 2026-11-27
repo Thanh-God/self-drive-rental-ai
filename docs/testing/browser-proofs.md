@@ -1,6 +1,6 @@
 # Phân loại script browser (`.cjs`)
 
-Bảng phân loại tĩnh 65 file `.cjs` được Git theo dõi (cập nhật 27/11/2026). Đây là mô tả cách chạy và phạm vi, không ghi kết quả đạt/không đạt; kết quả từng lượt chạy lưu ngoài Git. Xem [ma trận phủ](coverage-matrix.md).
+Bảng phân loại tĩnh 66 file `.cjs` được Git theo dõi (cập nhật 27/11/2026). Đây là mô tả cách chạy và phạm vi, không ghi kết quả đạt/không đạt; kết quả từng lượt chạy lưu ngoài Git. Xem [ma trận phủ](coverage-matrix.md).
 
 Quy ước:
 - **Runner hiện hành**: `scripts/coordination/c14-core/run-browser.py`, gọi qua `run-suite.py` (profile `ts1-browser-proofs`). Dùng pool fixture MySQL `kltn-c14-core-*` (cổng 33676), backend 8300, Vite 5300, mỗi proof một schema browser mới; chế độ bật bằng cờ của runner.
@@ -8,6 +8,8 @@ Quy ước:
 - **Không chạy tự động**: script nhắm `127.0.0.1:8080`/`localhost:5173` (môi trường phát triển của người dùng, có thể là DB website) hoặc cần nhà cung cấp AI chạy thật.
 
 ## 1. Proof chạy được trên runner hiện hành (deterministic)
+
+Mobile (375×812) chưa thuộc phạm vi proof route; chờ quyết định phạm vi mobile.
 
 | Script | Cờ runner | Phạm vi chính |
 |---|---|---|
@@ -23,6 +25,7 @@ Quy ước:
 | `scripts/operations/verify-return-policy.cjs` | `--qr-manual --return-policy` | Chính sách nhận trả cùng chi nhánh |
 | `scripts/operations/verify-return-late.cjs` | `--qr-manual --return-policy` | Trả muộn, thu khoản vượt hạn |
 | `scripts/operations/verify-rent-refund-noshow.cjs` | `--rental-balance` | Tiền thuê còn lại, hoàn, no-show |
+| `scripts/operations/verify-role-routes.cjs` | — | Route từng vai trò (desktop 1440×1000): guard chéo vai trò, deep link qua đăng nhập, đơn của khách khác/chi nhánh khác không lộ, đăng xuất + Back, token bị thu hồi/hỏng, đổi tài khoản |
 
 ## 2. Proof trên runner hiện hành nhưng cần nhà cung cấp hoặc chế độ chưa có
 

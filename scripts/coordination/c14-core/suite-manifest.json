@@ -170,6 +170,13 @@
             "--rental-balance"
           ],
           "needs": "native-base"
+        },
+        {
+          "id": "browser-role-routes",
+          "kind": "browser",
+          "script": "scripts/operations/verify-role-routes.cjs",
+          "flags": [],
+          "needs": "native-base"
         }
       ]
     }
