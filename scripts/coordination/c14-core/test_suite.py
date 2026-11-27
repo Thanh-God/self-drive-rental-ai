@@ -1,5 +1,5 @@
 """Guard tests for run-suite.py (TS1-F0). Run: python -X utf8 scripts/coordination/c14-core/test_suite.py"""
-import importlib.util, json, sys, tempfile, unittest
+import importlib.util, json, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -195,23 +195,48 @@ class PreflightTest(unittest.TestCase):
             self.assertIn(grandchild, record['tree'])
             self.assertEqual((record['remaining'], record['killed']), ([], True))
             self.assertNotIn(grandchild, rs.process_table())
-        finally:  # never leave the grandchild holding the log, even when an assertion failed
+        finally:
+            # F-G11: the test cleans up after itself even when taskkill or the process table is refused: TerminateProcess
+            # the grandchild (its pid is read here, also when call() failed), then remove the folder without hiding errors.
+            if grandchild is None and pid_file.is_file():
+                grandchild = int(pid_file.read_text())
             if grandchild:
-                rs.subprocess.run(['taskkill', '/F', '/PID', str(grandchild)], capture_output=True)
-            rs.shutil.rmtree(d, ignore_errors=True)
+                rs.terminate(grandchild)
+            for attempt in range(20):
+                try:
+                    rs.shutil.rmtree(d)
+                    break
+                except OSError:
+                    if attempt == 19:
+                        raise
+                    time.sleep(0.5)
+
+    def test_terminate_ends_a_real_process_without_taskkill(self):
+        # F-G11: the fallback used when taskkill is refused works through TerminateProcess alone.
+        p = rs.subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])
+        try:
+            self.assertTrue(rs.terminate(p.pid))
+            self.assertIsNotNone(p.wait(timeout=10))
+        finally:
+            if p.poll() is None:
+                p.kill(); p.wait(timeout=10)
+        self.assertFalse(rs.terminate(p.pid + 4000003))  # no such process
 
     def test_a_tree_that_survives_or_cannot_be_listed_is_not_reported_killed(self):
         proc = mock.Mock(pid=10)
         failed = mock.Mock(returncode=1, stderr='Access is denied.')
         # Grandchild 12 survives taskkill and the single retry.
         with mock.patch.object(rs, 'process_table', side_effect=[{10: 1, 11: 10, 12: 11}, {12: 11}, {12: 11}]), \
-             mock.patch.object(rs.subprocess, 'run', return_value=failed):
+             mock.patch.object(rs.subprocess, 'run', return_value=failed), mock.patch.object(rs, 'terminate', return_value=False) as terminate:
             r = rs.kill_tree(proc)
         self.assertEqual((r['taskkillExit'], r['tree'], r['remaining'], r['killed']), (1, [10, 11, 12], [12], False))
+        terminate.assert_called_once_with(12)  # F-G11: a refused taskkill falls back to TerminateProcess
         self.assertIn('denied', r['taskkillStderr'])
         # The process table cannot be read: unknown, never killed.
-        with mock.patch.object(rs, 'process_table', return_value=None), mock.patch.object(rs.subprocess, 'run', return_value=failed):
+        with mock.patch.object(rs, 'process_table', return_value=None), mock.patch.object(rs.subprocess, 'run', return_value=failed), \
+             mock.patch.object(rs, 'terminate') as terminate:
             r = rs.kill_tree(proc)
+        terminate.assert_not_called()
         self.assertEqual((r['tree'], r['remaining'], r['killed']), (None, None, False))
         # A child re-parented away is still found from the list taken before the kill, then killed one by one.
         with mock.patch.object(rs, 'process_table', side_effect=[{10: 1, 11: 10}, {11: 999}, {}]), \

@@ -302,6 +302,15 @@ def descendants(pid, table):
     return found
 
 
+def terminate(pid):
+    """TerminateProcess through os.kill: the fallback when taskkill is refused. False when the process cannot be ended."""
+    try:
+        os.kill(pid, 15)
+        return True
+    except OSError:
+        return False
+
+
 def kill_tree(proc):
     """TS1-G F-G10: kill the tree and read back the result; 'killed' is true only when every process of the tree that was
     listed before the kill is gone afterwards. A failed listing or a survivor is recorded, never reported as killed."""
@@ -311,11 +320,16 @@ def kill_tree(proc):
     try:
         proc.wait(timeout=60)
     except subprocess.TimeoutExpired:
-        proc.kill()
+        proc.kill()  # TerminateProcess; needs no taskkill
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
     after = process_table() if tree is not None else None
     survivors = None if after is None else [pid for pid in tree if pid in after]
     for pid in survivors or []:  # children re-parented before taskkill reached them
-        subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True, creationflags=FLAGS)
+        if subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True, creationflags=FLAGS).returncode:
+            terminate(pid)
     if survivors:
         after = process_table()
         survivors = None if after is None else [pid for pid in tree if pid in after]
