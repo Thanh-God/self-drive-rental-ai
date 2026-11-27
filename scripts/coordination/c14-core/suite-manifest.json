@@ -45,6 +45,25 @@
           ]
         }
       ]
+    },
+    "ts1-journeys": {
+      "description": "TS1-C role journeys (registration to invoice, one-way and incident, cancellations, no-show) on H2 and natively on the MySQL pool fixture.",
+      "steps": [
+        {
+          "id": "h2-journeys",
+          "kind": "maven-test",
+          "tests": [
+            "RoleJourneyHttpTest"
+          ]
+        },
+        {
+          "id": "native-journeys",
+          "kind": "native",
+          "suites": [
+            "RoleJourneyHttpTest"
+          ]
+        }
+      ]
     }
   }
 }
