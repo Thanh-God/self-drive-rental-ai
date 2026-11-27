@@ -60,13 +60,22 @@ async function main() {
     wait = page.waitForResponse(r => r.url().endsWith('/me/license') && r.request().method() === 'PUT');
     await page.getByRole('button', { name: 'Lưu thông tin GPLX', exact: true }).click();
     check('Licence declaration allowed while unverified', (await wait).status(), 200);
+    // R2: both licence photos too, so that the email is the only thing left blocking the request.
+    const imagePage = await browser.newPage(); await imagePage.setContent('<p>GPLX GIẢ LẬP — KHÔNG PHẢI GIẤY TỜ THẬT</p>'); const image = await imagePage.screenshot(); await imagePage.close();
+    for (const label of ['Ảnh mặt trước', 'Ảnh mặt sau']) await page.getByLabel(label, { exact: true }).setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: image });
+    wait = page.waitForResponse(r => r.url().endsWith('/me/license/photos') && r.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Lưu hai mặt ảnh GPLX', exact: true }).click();
+    check('Licence photos allowed while unverified', (await wait).status(), 200);
     const day = new Date(Date.now() + 3 * 86400000 + 7 * 3600000).toISOString().slice(0, 10), end = new Date(Date.now() + 5 * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
     await page.goto(base + `/user/bookings/new?vehicleId=v1&start=${day}&end=${end}&pickupBranchId=dn&returnBranchId=dn`);
     wait = page.waitForResponse(r => r.url().endsWith('/bookings/quote'));
     await page.getByRole('button', { name: 'Kiểm tra lịch & báo giá', exact: true }).click();
     check('Quote allowed while unverified', (await wait).status(), 200);
     check('Notice to verify before requesting', await page.getByText('trước khi gửi yêu cầu thuê hoặc vào luồng cọc').count() > 0, true);
-    check('Request button disabled', await page.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true }).isDisabled(), true);
+    await page.locator('.license-readiness[data-state="PENDING_REVIEW"]').waitFor();
+    check('Licence ready, photos waiting for staff review', await page.locator('.license-readiness').getAttribute('data-state'), 'PENDING_REVIEW');
+    await page.getByRole('checkbox', { name: 'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.', exact: true }).check();
+    check('Request button disabled by the email alone', await page.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true }).isDisabled(), true);
     check('Assistant hidden while unverified', await page.getByRole('button', { name: 'Mở Trợ lý KDrive', exact: true }).count(), 0);
     await page.screenshot({ path: path.join(out, 'unverified-booking-blocked.png'), fullPage: true });
     const input = { vehicleId: 'v1', pickupBranchId: 'dn', returnBranchId: 'dn', expectedTotal: 1300000, pickupDate: day, returnDate: end };
@@ -86,8 +95,33 @@ async function main() {
     await page.getByRole('alert').filter({ hasText: 'Mã xác thực không đúng' }).waitFor();
     check('Wrong attempt persisted', sql(`select email_otp_attempts from users where email='${email}'`), '1');
 
-    // 4. The right code verifies the account; the banner and the blocks go away.
-    await page.getByLabel('Mã xác thực', { exact: true }).fill(issued[0].code);
+    // R3: reopening the code page resumes the wait from when the server sent the code instead of restarting it.
+    await page.reload(); await page.getByRole('heading', { name: 'Xác thực email', exact: true }).waitFor();
+    const waiting = page.getByRole('button', { name: /^Gửi lại sau \d+s$/ }); await waiting.waitFor();
+    const left = Number((await waiting.innerText()).match(/(\d+)s/)[1]);
+    check('Reload resumes the wait', left > 0 && left <= 60 && await waiting.isDisabled(), true);
+    // Once the wait has passed on the server clock, resend is open as soon as the page opens.
+    sql(`update users set email_otp_sent_at=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 2 MINUTE) where email='${email}'`);
+    await page.reload(); await page.getByRole('heading', { name: 'Xác thực email', exact: true }).waitFor();
+    const resendNow = page.getByRole('button', { name: 'Gửi lại mã', exact: true });
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Gửi lại mã' && !b.disabled));
+    check('Resend open once the wait has passed', await resendNow.isEnabled(), true);
+    wait = page.waitForResponse(r => r.url().endsWith('/auth/email/resend'));
+    await resendNow.click(); check('Resend status', (await wait).status(), 204);
+    await page.getByText('Đã gửi mã mới').waitFor();
+    const reissued = await waitForCodes(2), fresh = reissued[1].code;
+    check('Second code issued', reissued.length, 2);
+    check('Wait restarts after a resend', await page.getByRole('button', { name: /^Gửi lại sau \d+s$/ }).isDisabled(), true);
+    check('New code resets the wrong attempts', sql(`select email_otp_attempts from users where email='${email}'`), '0');
+    if (fresh !== issued[0].code) {
+      await page.getByLabel('Mã xác thực', { exact: true }).fill(issued[0].code);
+      wait = page.waitForResponse(r => r.url().endsWith('/auth/email/verify'));
+      await page.getByRole('button', { name: 'Xác thực email', exact: true }).click();
+      check('Old code refused after resend', (await wait).status(), 400);
+    }
+
+    // 4. The right (new) code verifies the account; the banner and the blocks go away.
+    await page.getByLabel('Mã xác thực', { exact: true }).fill(fresh);
     wait = page.waitForResponse(r => r.url().endsWith('/auth/email/verify'));
     await page.getByRole('button', { name: 'Xác thực email', exact: true }).click();
     const verified = await wait; check('Verify status', verified.status(), 200);
@@ -95,18 +129,24 @@ async function main() {
     await page.waitForURL('**/user/bookings');
     check('Stored as verified, code cleared', sql(`select concat(isnull(email_verified_at),':',isnull(email_otp_hash),':',email_otp_attempts) from users where email='${email}'`), '0:1:0');
     check('Banner gone', await page.getByRole('alert').filter({ hasText: 'Email chưa được xác thực' }).count(), 0);
-    check('Verifying again after success changes nothing', (await req(token, '/auth/email/verify', 'POST', { code: issued[0].code })).status, 200);
+    check('Verifying again after success changes nothing', (await req(token, '/auth/email/verify', 'POST', { code: fresh })).status, 200);
     check('Still verified, no code stored', sql(`select concat(isnull(email_verified_at),':',isnull(email_otp_hash)) from users where email='${email}'`), '0:1');
     check('Resend refused once verified', (await req(token, '/auth/email/resend', 'POST')).status, 409);
     await page.goto(base + `/user/bookings/new?vehicleId=v1&start=${day}&end=${end}&pickupBranchId=dn&returnBranchId=dn`);
     wait = page.waitForResponse(r => r.url().endsWith('/bookings/quote'));
     await page.getByRole('button', { name: 'Kiểm tra lịch & báo giá', exact: true }).click(); await wait;
     check('Verification notice gone', await page.getByText('trước khi gửi yêu cầu thuê hoặc vào luồng cọc').count(), 0);
-    for (const [name, endpoint, method, body] of [['Booking create', '/bookings', 'POST', input], ['Itinerary list', '/itineraries', 'GET']]) {
-      const r = await req(token, endpoint, method, body);
-      check(name + ' no longer blocked by email', r.status !== 403 || (r.body && r.body.code) !== 'EMAIL_NOT_VERIFIED', true);
-    }
+    // R2: the same request, through the form, now goes all the way to a stored booking.
+    await page.getByRole('checkbox', { name: 'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.', exact: true }).check();
+    const send = page.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true });
+    check('Request button enabled once verified', await send.isEnabled(), true);
     await page.screenshot({ path: path.join(out, 'verified-booking-form.png'), fullPage: true });
+    wait = page.waitForResponse(r => r.url().endsWith('/bookings') && r.request().method() === 'POST');
+    await send.click(); const created = await wait; check('Request created through the form', created.status(), 201);
+    const bookingId = (await created.json()).id; await page.waitForURL('**/user/bookings/' + bookingId);
+    check('One booking, owned by the new account', sql(`select concat(count(*),':',sum(b.user_id=u.id)) from bookings b join users u on u.email='${email}'`), '1:1');
+    check('Itinerary list open once verified', (await req(token, '/itineraries')).status, 200);
+    await page.screenshot({ path: path.join(out, 'verified-booking-created.png'), fullPage: true });
 
     // 5. The seeded customer (before V17) is never asked to verify.
     const seed = await req(null, '/auth/login', 'POST', { email: 'user@example.test', password: 'BranchBookingTestOnly123!' });
