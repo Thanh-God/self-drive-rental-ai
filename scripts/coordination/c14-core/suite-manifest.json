@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "profiles": {
+    "f0-smoke": {
+      "description": "TS1-F0 chain trial: one H2 suite, the same suite natively on the MySQL pool fixture, one browser proof on it.",
+      "steps": [
+        {"id": "h2-email", "kind": "maven-test", "tests": ["EmailVerificationHttpTest"]},
+        {"id": "native-email", "kind": "native", "suites": ["EmailVerificationHttpTest"]},
+        {"id": "browser-email-otp", "kind": "browser", "script": "scripts/operations/verify-email-otp.cjs", "flags": [], "needs": "native-email"}
+      ]
+    }
+  }
+}

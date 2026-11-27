@@ -192,3 +192,18 @@ Live AI desktop proofs (local Qwen; never in the default runs):
 - Itinerary preview, save, saved list and detail, with the guest, other-customer, stale (409) and infeasible cases: run through the routing runner, which starts the registered OSRM fixture and passes `--itinerary` to `run-browser.py`: `KDRIVE_AI_LIVE_ITINERARY=true python scripts/coordination/ai3/run-routing-proof.py ... --itinerary-live --itinerary-scope qwen --browser-script scripts/operations/verify-itinerary.cjs`. `run-browser.py --itinerary` refuses to start without that opt-in or without OSRM on 127.0.0.1:5000. Visit hours and durations in this proof are synthetic test facts.
 
 Email OTP (EV1): the browser backend always runs with `app.mail.mode=dev-log` and a random per-run `app.email-otp-secret`; the backend refuses to start without a mail mode. For the sign-up proof select `--suites EmailVerificationHttpTest MySqlMigrationTest` natively, then `run-browser.py --browser-script scripts/operations/verify-email-otp.cjs`. The proof reads the code from the owned backend log (dev-log only, address masked); it never sends email.
+
+## Suite runner (TS1)
+
+`run-suite.py` runs one profile of `suite-manifest.json` in order and writes `SUMMARY.json` and `SUMMARY.md` in a new evidence directory under `.runtime`:
+
+```
+python -X utf8 scripts/coordination/c14-core/run-suite.py --profile f0-smoke --evidence .runtime/<run>/suite --historical-migration .runtime/<verified>/historical-migration
+python -X utf8 scripts/coordination/c14-core/run-suite.py --profile f0-smoke --evidence .runtime/<run>/suite --dry-run
+```
+
+- Step kinds: `maven-test` (H2, `-Dtest=`), `maven-verify`, `frontend` (`test`, `lint`, `build`, `build-demo`), `native` (calls `run-mysql.py` with the listed suites; before the first native step the runner makes `backend-copy`, copies the tracked `scripts/ai` files and the historical migrations beside it, and packages the JAR with `-DskipTests`), `browser` (calls `run-browser.py` on the JAR and native evidence of the step named in `needs`; `flags` are the existing proof modes).
+- Preflight refuses an existing or non-`.runtime` evidence directory, a missing JDK 21 (`KDRIVE_JDK21`), unknown kinds/flags/frontend commands, native suites not registered in `run-mysql.py`, browser scripts outside `scripts/`, and, when MySQL or browser steps are present, a missing registry, no Docker or busy ports 33676/8300/5300. `DB_URL`, `DB_USER`, `DB_PASSWORD`, `MAIL_MODE`, `EMAIL_OTP_SECRET` and `KDRIVE_TEST_DB_URL` are removed from child environments.
+- A step passes only with exit 0 and its evidence: a non-empty surefire report with no failure/error and no skipped method outside `allowSkipped`, a native `result.json` of `PASS C14 native scoped`, or browser assertions plus a cleanup record. A failed, blocked (prerequisite failed) or never-run step makes the profile fail; the summary lists expected, executed and missing steps.
+- Proof modes stay locked by script name in `run-browser.py`; a new script that needs QR, return, rental-balance or AI modes needs its own guard change.
+- Guard tests: `python -X utf8 scripts/coordination/c14-core/test_suite.py`.
