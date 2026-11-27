@@ -46,7 +46,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
     "app.jwt-secret=endpoint-matrix-test-only-secret-at-least-32-bytes",
     "app.email-otp-secret=endpoint-matrix-otp-only-secret-at-least-32-bytes",
     "app.mail.mode=dev-log", "app.seed-enabled=true", "app.seed-password=MatrixFixtureOnly123!",
-    "app.deposit-enabled=false", "app.return-policy-enabled=true",
+    "app.deposit-enabled=true", "app.deposit-method=DEMO_QR_MANUAL", "app.return-policy-enabled=true",
     "app.ai-recommendation-enabled=false", "app.qwen-parser-enabled=false",
     "app.gemini-parser-enabled=false", "app.ai-routing-enabled=false",
     "app.payment-reconcile-ms=86400000",
@@ -261,7 +261,7 @@ class EndpointAuthorizationMatrixTest {
             String prefix = who == Who.U0 ? "u0-" : "";
             var pending = booking(actors.get(who), "PENDING", "dn", "hn");
             pending.depositRequired = true; pending.depositAmount = 390000;
-            pending.depositMethod = "DEMO_QR_MANUAL"; pending.depositMode = "DEMO";
+            pending.depositMethod = "DEMO_QR_MANUAL"; // depositMode stays null until money is received (FULL/PARTIAL/EXCESS)
             pending.depositPolicy = "demo-qr-manual-30-v2";
             pending.depositApprovedAt = now; pending.depositApprovedBy = actors.get(Who.SP).id;
             pending.originalHoldUntil = now.plusSeconds(7200); pending.paymentDueAt = now.plusSeconds(1800);
@@ -484,8 +484,11 @@ class EndpointAuthorizationMatrixTest {
         // A new persisted actor and current token for EVERY write case, including denied cases.
         Account a = account(c.who == Who.ANON || c.who == Who.BAD ? Who.U1 : c.who);
         if (c.row.id.equals("API-094") && a.role.equals("USER")) license(a, false);
-        if (c.row.id.equals("API-051") && c.who == Who.U0)
-            jdbc.update("update users set email_otp_sent_at=? where id=?", java.sql.Timestamp.from(Instant.now().minusSeconds(120)), a.id);
+        if (c.row.id.equals("API-051") && c.who == Who.U0) {
+            // Through the entity, not a JDBC Timestamp: a local-time Timestamp would be read back as UTC (+7 h) and look recent.
+            var pending = accounts.findById(a.id).orElseThrow();
+            pending.emailOtpSentAt = Instant.now().minusSeconds(120); accounts.saveAndFlush(pending);
+        }
         a = accounts.findById(a.id).orElseThrow();
         String registeredEmail = "matrix-new-" + UUID.randomUUID() + "@example.test";
         Map<String, Object> body = switch (c.row.id) {
