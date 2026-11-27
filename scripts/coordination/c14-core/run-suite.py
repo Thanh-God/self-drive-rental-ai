@@ -267,17 +267,60 @@ def call(cmd, cwd, log, env=None, timeout=DEFAULT_TIMEOUT):
         try:
             code = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            kill_tree(proc)
+            record = kill_tree(proc)
+            kill_record(log).write_text(json.dumps(record, indent=2), encoding='utf-8')
             code = 124
     return code, round(time.monotonic() - start, 1)
 
 
+def kill_record(log):
+    return Path(log).with_name(Path(log).name + '.kill.json')
+
+
+def process_table():
+    """pid -> parent pid of every running process; None when the table cannot be read."""
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-Command',
+                            'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress'],
+                           capture_output=True, text=True, creationflags=FLAGS, timeout=60)
+        rows = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    if rows is None:
+        return None
+    rows = rows if isinstance(rows, list) else [rows]
+    return {row['ProcessId']: row['ParentProcessId'] for row in rows}
+
+
+def descendants(pid, table):
+    found, todo = [], [pid]
+    while todo:
+        parent = todo.pop()
+        children = [c for c, pp in table.items() if pp == parent and c not in found and c != pid]
+        found += children
+        todo += children
+    return found
+
+
 def kill_tree(proc):
-    subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], capture_output=True, creationflags=FLAGS)
+    """TS1-G F-G10: kill the tree and read back the result; 'killed' is true only when every process of the tree that was
+    listed before the kill is gone afterwards. A failed listing or a survivor is recorded, never reported as killed."""
+    before = process_table()
+    tree = None if before is None else [proc.pid, *descendants(proc.pid, before)]
+    r = subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], capture_output=True, text=True, creationflags=FLAGS)
     try:
         proc.wait(timeout=60)
     except subprocess.TimeoutExpired:
         proc.kill()
+    after = process_table() if tree is not None else None
+    survivors = None if after is None else [pid for pid in tree if pid in after]
+    for pid in survivors or []:  # children re-parented before taskkill reached them
+        subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True, creationflags=FLAGS)
+    if survivors:
+        after = process_table()
+        survivors = None if after is None else [pid for pid in tree if pid in after]
+    return {'taskkillExit': r.returncode, 'taskkillStderr': (r.stderr or '').strip()[:500], 'tree': tree,
+            'remaining': survivors, 'killed': tree is not None and survivors == []}
 
 
 def fixture_running(name):
@@ -285,7 +328,7 @@ def fixture_running(name):
     return r.returncode == 0 and r.stdout.strip() == 'true'
 
 
-def guarded(step, out, run):
+def guarded(step, out, log, run):
     """Runs a step that may start the pool fixture. A killed runner cannot reach its own cleanup, so after a timeout the
     suite stops the registered fixture only when it was not running before this step started (the step owned it)."""
     name = json.loads(MYSQL_REGISTRY.read_text(encoding='utf-8-sig'))['name'] if MYSQL_REGISTRY.is_file() else None
@@ -296,8 +339,10 @@ def guarded(step, out, run):
         if name and not before and fixture_running(name):
             subprocess.run(['docker', 'stop', name], capture_output=True, creationflags=FLAGS, timeout=120)
             stopped = not fixture_running(name)
+        kill = json.loads(kill_record(log).read_text(encoding='utf-8')) if kill_record(log).is_file() else None
         (out / f"{step['id']}-timeout-cleanup.json").write_text(json.dumps(
-            {'timeoutSeconds': step_timeout(step), 'processTreeKilled': True, 'fixture': name, 'runningBefore': before, 'fixtureStoppedBySuite': stopped}, indent=2), encoding='utf-8')
+            {'timeoutSeconds': step_timeout(step), 'processTreeKilled': bool(kill and kill.get('killed')), 'kill': kill,
+             'fixture': name, 'runningBefore': before, 'fixtureStoppedBySuite': stopped}, indent=2), encoding='utf-8')
     return code, seconds
 
 
@@ -363,7 +408,7 @@ def run_step(s, out, ctx):
         env = child_env()
         if s.get('live') == 'qwen':
             env['KDRIVE_AI_LIVE_FLOW'] = 'true'
-        code, seconds = guarded(s, out, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native),
+        code, seconds = guarded(s, out, log, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native),
                                                       '--suites', *s['suites']], REPO, log, env, step_timeout(s)))
         counts = surefire_counts(native) if native.exists() else None
         result = json.loads((native / 'result.json').read_text()) if (native / 'result.json').exists() else {}
@@ -376,7 +421,7 @@ def run_step(s, out, ctx):
         if needed.get('status') != 'PASS':
             return {'status': 'BLOCKED', 'reason': f"needs {s['needs']} PASS", 'evidence': ''}
         target = out / s['id']
-        code, seconds = guarded(s, out, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-browser.py'), '--backend-root', str(ctx['copy']), '--backend-evidence',
+        code, seconds = guarded(s, out, log, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-browser.py'), '--backend-root', str(ctx['copy']), '--backend-evidence',
                                                       str(out / s['needs']), '--evidence', str(target), '--browser-script', str(REPO / s['script']), *s.get('flags', [])],
                                                      REPO, log, None, step_timeout(s)))
         artifacts = {}
@@ -400,7 +445,7 @@ def run_step(s, out, ctx):
             env['KDRIVE_AI_LIVE_ITINERARY'] = 'true'
         if s.get('script'):
             cmd += ['--browser-script', str(REPO / s['script'])]
-        code, seconds = guarded(s, out, lambda: call(cmd, REPO, log, env, step_timeout(s)))
+        code, seconds = guarded(s, out, log, lambda: call(cmd, REPO, log, env, step_timeout(s)))
         counts = report_counts(target) if target.exists() else None
         status, reason = judge({**s, 'kind': 'native'}, code, counts)
         return {'status': status, 'reason': reason, 'seconds': seconds, 'counts': counts, 'evidence': s['id']}

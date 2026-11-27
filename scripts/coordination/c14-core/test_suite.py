@@ -8,6 +8,10 @@ spec = importlib.util.spec_from_file_location('run_suite', HERE / 'run-suite.py'
 rs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rs)
 SUITES = rs.load_mysql_runner().SUITES
+# TS1-G F-G09: unit tests never read the local pool registry, so guarded steps make no real Docker call; tests that
+# need a fixture name give a temporary registry.
+rs.MYSQL_REGISTRY = Path(tempfile.gettempdir()) / 'ts1-unit-no-registry-never-created.json'
+assert not rs.MYSQL_REGISTRY.exists()
 
 
 def manifest(*steps):
@@ -177,32 +181,71 @@ class PreflightTest(unittest.TestCase):
 
     def test_timeout_kills_the_whole_process_tree(self):
         # TS1-G regression: a native step timed out and left Maven and the surefire JVM (grandchildren) running.
-        with tempfile.TemporaryDirectory() as d:
-            pid_file = Path(d) / 'grandchild.pid'
-            child = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)']);"
-                     f"open(r'{pid_file}','w').write(str(p.pid)); time.sleep(120)")
-            code, seconds = rs.call([sys.executable, '-c', child], d, Path(d) / 'x.log', dict(rs.os.environ), timeout=3)
+        # F-G10: the record is read back from the process table, not assumed.
+        d = tempfile.mkdtemp()
+        pid_file, grandchild = Path(d) / 'grandchild.pid', None
+        child = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)']);"
+                 f"open(r'{pid_file}','w').write(str(p.pid)); time.sleep(120)")
+        try:
+            code, seconds = rs.call([sys.executable, '-c', child], d, Path(d) / 'x.log', dict(rs.os.environ), timeout=5)
+            grandchild = int(pid_file.read_text())
+            record = json.loads(rs.kill_record(Path(d) / 'x.log').read_text(encoding='utf-8'))
             self.assertEqual(code, 124)
-            self.assertLess(seconds, 60)
-            grandchild = pid_file.read_text()
-            alive = rs.subprocess.run(['tasklist', '/FI', f'PID eq {grandchild}', '/NH'], capture_output=True, text=True).stdout
-            self.assertNotIn(grandchild, alive)
+            self.assertLess(seconds, 90)
+            self.assertIn(grandchild, record['tree'])
+            self.assertEqual((record['remaining'], record['killed']), ([], True))
+            self.assertNotIn(grandchild, rs.process_table())
+        finally:  # never leave the grandchild holding the log, even when an assertion failed
+            if grandchild:
+                rs.subprocess.run(['taskkill', '/F', '/PID', str(grandchild)], capture_output=True)
+            rs.shutil.rmtree(d, ignore_errors=True)
+
+    def test_a_tree_that_survives_or_cannot_be_listed_is_not_reported_killed(self):
+        proc = mock.Mock(pid=10)
+        failed = mock.Mock(returncode=1, stderr='Access is denied.')
+        # Grandchild 12 survives taskkill and the single retry.
+        with mock.patch.object(rs, 'process_table', side_effect=[{10: 1, 11: 10, 12: 11}, {12: 11}, {12: 11}]), \
+             mock.patch.object(rs.subprocess, 'run', return_value=failed):
+            r = rs.kill_tree(proc)
+        self.assertEqual((r['taskkillExit'], r['tree'], r['remaining'], r['killed']), (1, [10, 11, 12], [12], False))
+        self.assertIn('denied', r['taskkillStderr'])
+        # The process table cannot be read: unknown, never killed.
+        with mock.patch.object(rs, 'process_table', return_value=None), mock.patch.object(rs.subprocess, 'run', return_value=failed):
+            r = rs.kill_tree(proc)
+        self.assertEqual((r['tree'], r['remaining'], r['killed']), (None, None, False))
+        # A child re-parented away is still found from the list taken before the kill, then killed one by one.
+        with mock.patch.object(rs, 'process_table', side_effect=[{10: 1, 11: 10}, {11: 999}, {}]), \
+             mock.patch.object(rs.subprocess, 'run', return_value=mock.Mock(returncode=0, stderr='')) as run:
+            r = rs.kill_tree(proc)
+        self.assertEqual((r['remaining'], r['killed']), ([], True))
+        self.assertIn(['taskkill', '/F', '/PID', '11'], [c[0][0] for c in run.call_args_list])
 
     def test_timeout_stops_the_fixture_only_when_the_step_started_it(self):
         step = {'id': 'n', 'kind': 'native', 'timeoutSeconds': 60}
-        for before, expect_stop in ((False, True), (True, False)):
+        for before, killed, expect_stop in ((False, True, True), (True, False, False)):
             states = iter([before, True, False])
-            with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'fixture_running', side_effect=lambda _: next(states)), \
-                 mock.patch.object(rs.subprocess, 'run') as run:
-                code, _ = rs.guarded(step, Path(d), lambda: (124, 60.0))
+            with tempfile.TemporaryDirectory() as d:
+                registry, log = Path(d) / 'mysql-core.json', Path(d) / 'n.log'
+                registry.write_text(json.dumps({'name': 'kltn-c14-core-test'}), encoding='utf-8')
+                rs.kill_record(log).write_text(json.dumps({'killed': killed, 'remaining': [] if killed else [5]}), encoding='utf-8')
+                with mock.patch.object(rs, 'MYSQL_REGISTRY', registry), mock.patch.object(rs, 'fixture_running', side_effect=lambda _: next(states)), \
+                     mock.patch.object(rs.subprocess, 'run') as run:
+                    code, _ = rs.guarded(step, Path(d), log, lambda: (124, 60.0))
                 record = json.loads((Path(d) / 'n-timeout-cleanup.json').read_text(encoding='utf-8'))
             self.assertEqual(code, 124)
-            self.assertEqual(any(c[0][0][:2] == ['docker', 'stop'] for c in run.call_args_list), expect_stop, before)
-            self.assertEqual((record['runningBefore'], record['processTreeKilled'], record['timeoutSeconds']), (before, True, 60))
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'fixture_running', return_value=False), mock.patch.object(rs.subprocess, 'run') as run:
-            self.assertEqual(rs.guarded(step, Path(d), lambda: (1, 5.0)), (1, 5.0))
-            self.assertFalse((Path(d) / 'n-timeout-cleanup.json').exists())
+            self.assertEqual([c[0][0] for c in run.call_args_list if c[0][0][:2] == ['docker', 'stop']],
+                             [['docker', 'stop', 'kltn-c14-core-test']] if expect_stop else [], before)
+            self.assertEqual((record['runningBefore'], record['processTreeKilled'], record['timeoutSeconds']), (before, killed, 60))
+        # No registry: nothing is inspected or stopped; no kill record: the tree is not reported killed.
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs.subprocess, 'run') as run:
+            rs.guarded(step, Path(d), Path(d) / 'n.log', lambda: (124, 60.0))
+            record = json.loads((Path(d) / 'n-timeout-cleanup.json').read_text(encoding='utf-8'))
             run.assert_not_called()
+        self.assertEqual((record['fixture'], record['processTreeKilled']), (None, False))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'fixture_running') as running, mock.patch.object(rs.subprocess, 'run') as run:
+            self.assertEqual(rs.guarded(step, Path(d), Path(d) / 'n.log', lambda: (1, 5.0)), (1, 5.0))
+            self.assertFalse((Path(d) / 'n-timeout-cleanup.json').exists())
+            run.assert_not_called(); running.assert_not_called()
 
     def test_step_timeout_is_declared_and_bounded(self):
         base = {'id': 'n', 'kind': 'native', 'suites': [SUITES[0]]}
