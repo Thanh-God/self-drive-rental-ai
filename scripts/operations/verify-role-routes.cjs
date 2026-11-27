@@ -1,17 +1,25 @@
 // TS1-E (27/11/2026): role routes on the real API and an isolated MySQL schema (c14-core runner only), desktop 1440x1000.
-// Every route of each role opens; cross-role routes go to /unauthorized; guests go to /login and come back to a deep link in
+// The listed routes of each role open; the listed cross-role routes go to /unauthorized; guests go to /login and come back to a deep link in
 // their own area (/user/... for USER, /staff or /admin for Staff/Admin), otherwise to their home; another customer's or
 // another branch's booking does not leak; logout + Back, a token revoked by logout, a broken stored token and switching accounts in one browser end the old session.
 // Expected behaviour: routes/AppRoutes.jsx + ProtectedRoute, utils/roles.js (destinationForRole), AuthContext session check,
 // backend 404 for readers without access (EndpointAuthorizationMatrixTest), logout revokes the token (tokenVersion).
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');
 const {chromium}=require(process.env.C11_PLAYWRIGHT),out=process.env.C11_EVIDENCE;
-const base='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1',checks=[],pageErrors=[],consoleErrors=[];
+const base='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1',checks=[],pageErrors=[],consoleErrors=[],refusals=[];
+let bookingId=null;
 const f=JSON.parse(fs.readFileSync(path.join(process.env.C11_BACKEND_EVIDENCE,'fixture.json'),'utf8'));
 const config=fs.readFileSync(path.join(out,'application.private.properties'),'utf8');
 const password=config.match(/^spring.datasource.password=(.*)$/m)[1],schema=config.match(/jdbc:mysql:\/\/[^/]+\/([^?]+)/)[1];
 assert.equal(f.port,33676);assert.match(f.name,/^kltn-c14-core-/);assert.match(schema,/^kdrive_c14_browser_[a-f0-9]+$/);
 const SEED='BranchBookingTestOnly123!',UNAUTHORIZED='Không có quyền truy cập',NOT_FOUND='Không tìm thấy trang';
+// TS1-G F-G03: only the refusals this proof provokes on purpose are tolerated, by page, status and API path; any other
+// 4xx/5xx response or console error fails the proof. {id} is the fixture booking.
+const PROVOKED={'other':[[404,'/api/v1/bookings/{id}'],[404,'/api/v1/bookings/{id}/review']],'staff-hn':[[404,'/api/v1/bookings/{id}']],'broken':[[401,'/api/v1/auth/me']]};
+// The page calls the API through the Vite proxy (base) and the proof calls it directly (api): both count.
+const isApi=url=>[base,api].some(o=>url.startsWith(o))&&new URL(url).pathname.startsWith('/api/v1/');
+const apiPath=url=>{const u=new URL(url);return bookingId?u.pathname.split(bookingId).join('{id}'):u.pathname;};
+const provoked=(label,status,p)=>(PROVOKED[label]||[]).some(([s,q])=>s===status&&q===p);
 function check(name,actual,expected){assert.deepEqual(actual,expected,name);checks.push({name,actual,expected});fs.writeFileSync(path.join(out,'browser-assertions.json'),JSON.stringify(checks,null,2));}
 function sql(q){try{return cp.execFileSync('docker',['exec','-e','MYSQL_PWD='+password,f.name,'mysql','-uroot','--default-character-set=utf8mb4','--batch','--raw','-N',schema,'-e',q],{encoding:'utf8',windowsHide:true,timeout:15000}).trim();}catch{throw Error('Fixture SQL failed; private arguments omitted');}}
 async function req(t,url,method='GET',body){const r=await fetch(api+url,{method,headers:{'content-type':'application/json',...(t?{authorization:'Bearer '+t}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const text=await r.text();return {status:r.status,body:text?JSON.parse(text):null};}
@@ -21,8 +29,14 @@ const viDate=n=>new Date(Date.now()+7*3600000+n*86400000).toISOString().slice(0,
 async function newPage(browser,label){
  const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();page.setDefaultTimeout(15000);
  page.on('pageerror',e=>pageErrors.push(label+': '+e.message));
- // Refusals the proof provokes on purpose (401/403/404) are logged by Chromium as resource errors; anything else is kept.
- page.on('console',m=>{if(m.type()==='error'&&!/status of (401|403|404)/.test(m.text()))consoleErrors.push(label+': '+m.text());});
+ page.on('response',r=>{if(r.status()>=400&&isApi(r.url()))refusals.push({label,status:r.status(),method:r.request().method(),path:apiPath(r.url())});});
+ // Chromium logs a refused request as "Failed to load resource: ... status of N" at the request URL; only provoked ones pass.
+ page.on('console',m=>{
+  if(m.type()!=='error')return;
+  const status=/status of (\d{3})/.exec(m.text()),at=m.location().url;
+  if(status&&at&&isApi(at)&&provoked(label,Number(status[1]),apiPath(at)))return;
+  consoleErrors.push(label+': '+m.text()+(at?' @ '+apiPath(at):''));
+ });
  return page;
 }
 /** Opens a path and waits until the route settled; returns the final path and the first h1. */
@@ -65,7 +79,7 @@ async function main(){
   const input={vehicleId:'v1',pickupBranchId:'dn',returnBranchId:'dn',pickupDate:viDate(10),returnDate:viDate(12)};
   const quote=await req(user,'/bookings/quote','POST',input);check('Fixture quote',quote.status,200);
   const created=await req(user,'/bookings','POST',{...input,expectedTotal:quote.body.total});check('Fixture booking',created.status,201);
-  const id=created.body.id;check('Fixture booking stored',sql(`SELECT concat(status,':',pickup_branch_id) FROM bookings WHERE id='${id}'`),'PENDING:dn');
+  const id=created.body.id;bookingId=id;check('Fixture booking stored',sql(`SELECT concat(status,':',pickup_branch_id) FROM bookings WHERE id='${id}'`),'PENDING:dn');
   const before=sql('SELECT count(*) FROM bookings');
 
   // ---- Guest
@@ -149,7 +163,11 @@ async function main(){
   await a.screenshot({path:path.join(out,'admin-not-found.png'),fullPage:true});
   check('No page errors',pageErrors,[]);
   check('No unexpected console errors',consoleErrors,[]);
- }finally{await browser.close();fs.writeFileSync(path.join(out,'console.json'),JSON.stringify({pageErrors,consoleErrors},null,2));}
+  // The allowlist is exact: another status, path or page is not provoked; and each provoked refusal did happen.
+  check('Allowlist rejects what the proof does not provoke',[provoked('user',404,'/api/v1/bookings/{id}'),provoked('other',500,'/api/v1/bookings/{id}'),provoked('other',404,'/api/v1/bookings'),provoked('broken',401,'/api/v1/bookings')],[false,false,false,false]);
+  check('API refusals are only the provoked ones',refusals.filter(r=>!provoked(r.label,r.status,r.path)),[]);
+  check('Each provoked refusal happened',Object.entries(PROVOKED).flatMap(([l,rs])=>rs.map(([st,p])=>refusals.some(r=>r.label===l&&r.status===st&&r.path===p))),Object.values(PROVOKED).flat().map(()=>true));
+ }finally{await browser.close();fs.writeFileSync(path.join(out,'console.json'),JSON.stringify({pageErrors,consoleErrors,refusals},null,2));}
  console.log('PASS role routes '+checks.length+' assertions');
 }
 main().catch(e=>{console.error(e);process.exit(1);});

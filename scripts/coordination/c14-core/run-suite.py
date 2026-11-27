@@ -29,7 +29,10 @@ OSRM_REGISTRY = REPO / '.runtime/docker-fixtures/osrm.json'
 # Maven report folders the runner clears before a Maven step and reads after it.
 REPORT_DIRS = [REPO / 'backend/target/surefire-reports', REPO / 'backend/target/failsafe-reports']
 # Inputs whose change during a run would make the evidence describe a different source.
-SOURCE_ROOTS = ['backend/src', 'backend/pom.xml', 'frontend/src', 'frontend/package.json', 'frontend/package-lock.json', 'frontend/vite.config.js', 'scripts']
+SOURCE_ROOTS = ['backend/src', 'backend/pom.xml', 'backend/.mvn', 'frontend/src', 'frontend/public', 'frontend/index.html', 'frontend/package.json',
+                'frontend/package-lock.json', 'frontend/vite.config.js', 'frontend/eslint.config.js', 'frontend/jsconfig.json', 'scripts']
+# Data mode each frontend command runs with; pinned so a VITE_DATA_MODE left in the shell cannot turn the API build into demo.
+FRONTEND_MODES = {'test': 'api', 'lint': 'api', 'build': 'api', 'build-demo': 'demo'}
 FRONTEND = {'test': ['npm', 'test'], 'lint': ['npm', 'run', 'lint'], 'build': ['npm', 'run', 'build'], 'build-demo': ['npm', 'run', 'build']}
 # --itinerary is left out on purpose: that proof needs the OSRM the routing runner starts (kind 'routing').
 BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--ai-chat', '--rental-balance'}
@@ -123,13 +126,21 @@ def judge(step, exit_code, counts=None, artifacts=None):
         checks = (artifacts or {}).get('assertions') or []
         if not checks:
             return 'FAIL', 'no browser assertions'
-        if not (artifacts or {}).get('cleanup'):
+        # The proof asserts as it goes; the summary re-checks the record so a broken proof or report cannot pass.
+        wrong = [c.get('name', '?') if isinstance(c, dict) else '?' for c in checks
+                 if not isinstance(c, dict) or 'actual' not in c or 'expected' not in c or c['actual'] != c['expected']]
+        if wrong:
+            return 'FAIL', 'assertion record not actual == expected: ' + ', '.join(map(str, wrong[:3]))
+        cleanup = (artifacts or {}).get('cleanup')
+        if not cleanup:
             return 'FAIL', 'no cleanup record'
+        if cleanup.get('ownedProcessesStopped') is not True or cleanup.get('fixtureStopped') is not True:
+            return 'FAIL', 'cleanup record shows a process or the fixture still running'
     return 'PASS', ''
 
 
 def source_fingerprint(repo=None):
-    """sha256 over the relative path and bytes of every file under SOURCE_ROOTS, plus the git HEAD."""
+    """sha256 over the relative path and bytes of every file under SOURCE_ROOTS, and the git HEAD; runs compare both (same_source)."""
     repo = Path(repo or REPO)
     digest, count = hashlib.sha256(), 0
     for root in SOURCE_ROOTS:
@@ -145,6 +156,11 @@ def source_fingerprint(repo=None):
             count += 1
     head = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True, text=True, creationflags=FLAGS).stdout.strip()
     return {'head': head, 'sha256': digest.hexdigest(), 'files': count}
+
+
+def same_source(now, before):
+    """A run describes one source: the same file bytes and the same HEAD."""
+    return now['sha256'] == before['sha256'] and now['head'] == before['head']
 
 
 def live_gate(step, opts):
@@ -285,15 +301,17 @@ def run_step(s, out, ctx):
         return {'status': status, 'reason': reason, 'seconds': seconds, 'counts': counts, 'evidence': log.name}
     if s['kind'] == 'frontend':
         total, results = 0.0, []
+        modes = {c: FRONTEND_MODES[c] for c in s['commands']}
+        (out / f"{s['id']}-modes.json").write_text(json.dumps(modes, indent=2), encoding='utf-8')
         for c in s['commands']:
             env = child_env()
-            env['VITE_DATA_MODE'] = 'demo' if c == 'build-demo' else env.get('VITE_DATA_MODE', 'api')
+            env['VITE_DATA_MODE'] = modes[c]
             code, seconds = call(['cmd', '/c', *FRONTEND[c]], REPO / 'frontend', out / f"{s['id']}-{c}.log", env)
             total += seconds
             results.append(code)
             if code:
-                return {'status': 'FAIL', 'reason': f'{c} exit {code}', 'seconds': round(total, 1), 'evidence': f"{s['id']}-{c}.log"}
-        return {'status': 'PASS', 'reason': '', 'seconds': round(total, 1), 'evidence': f"{s['id']}-*.log"}
+                return {'status': 'FAIL', 'reason': f'{c} exit {code}', 'seconds': round(total, 1), 'modes': modes, 'evidence': f"{s['id']}-{c}.log"}
+        return {'status': 'PASS', 'reason': '', 'seconds': round(total, 1), 'modes': modes, 'evidence': f"{s['id']}-*.log"}
     if s['kind'] == 'native':
         if ctx.get('copy') is None:
             copy, code, seconds = prepare_copy(out, ctx['historical'])
@@ -384,13 +402,13 @@ def main(argv=None):
 
     for s in steps:
         print(f"[{s['id']}] running", flush=True)
-        if not changed and source_fingerprint()['sha256'] != source['sha256']:
+        if not changed and not same_source(source_fingerprint(), source):
             changed = True
         result = {'status': 'BLOCKED', 'reason': 'source changed during the run'} if changed else (live_gate(s, ctx) or run_step(s, out, ctx))
         ctx['results'][s['id']] = result
         print(f"[{s['id']}] {result['status']} {result.get('reason', '')}", flush=True)
         write_summary(out, snapshot())
-    if source_fingerprint()['sha256'] != source['sha256']:
+    if not same_source(source_fingerprint(), source):
         changed = True
     summary = snapshot()
     summary['seconds'] = round(time.monotonic() - started, 1)

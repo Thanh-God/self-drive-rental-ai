@@ -68,10 +68,24 @@ class JudgeTest(unittest.TestCase):
 
     def test_browser_needs_assertions_and_cleanup(self):
         step = {'kind': 'browser'}
-        self.assertEqual(rs.judge(step, 0, artifacts={'assertions': [{'name': 'x'}], 'cleanup': {'fixtureStopped': True}})[0], 'PASS')
-        self.assertEqual(rs.judge(step, 0, artifacts={'assertions': [], 'cleanup': {'fixtureStopped': True}})[0], 'FAIL')
-        self.assertEqual(rs.judge(step, 0, artifacts={'assertions': [{'name': 'x'}]})[0], 'FAIL')
+        good = {'assertions': [{'name': 'x', 'actual': [1, 'a'], 'expected': [1, 'a']}],
+                'cleanup': {'ownedProcessesStopped': True, 'fixtureStopped': True}}
+        self.assertEqual(rs.judge(step, 0, artifacts=good)[0], 'PASS')
+        self.assertEqual(rs.judge(step, 0, artifacts={**good, 'assertions': []})[0], 'FAIL')
+        self.assertEqual(rs.judge(step, 0, artifacts={'assertions': good['assertions']})[0], 'FAIL')
         self.assertEqual(rs.judge(step, 0, artifacts=None)[0], 'FAIL')
+
+    def test_browser_record_must_match_and_cleanup_must_be_complete(self):
+        # TS1-G F-G06: a report with a failing or incomplete assertion record, or an unfinished cleanup, does not pass.
+        step = {'kind': 'browser'}
+        good = {'assertions': [{'name': 'x', 'actual': True, 'expected': True}],
+                'cleanup': {'ownedProcessesStopped': True, 'fixtureStopped': True}}
+        for bad in ({**good, 'assertions': [{'name': 'x', 'actual': False, 'expected': True}]},
+                    {**good, 'assertions': [{'name': 'x', 'actual': True}]},
+                    {**good, 'assertions': ['x']},
+                    {**good, 'cleanup': {'ownedProcessesStopped': False, 'fixtureStopped': True}},
+                    {**good, 'cleanup': {'ownedProcessesStopped': True}}):
+            self.assertEqual(rs.judge(step, 0, artifacts=bad)[0], 'FAIL', bad)
 
 
 class SummaryTest(unittest.TestCase):
@@ -150,6 +164,16 @@ class PreflightTest(unittest.TestCase):
             with mock.patch.object(rs, 'REPORT_DIRS', [sure, safe]), mock.patch.object(rs, 'call', side_effect=build):
                 r = rs.run_step({'id': 'v', 'kind': 'maven-verify'}, Path(d), {})
         self.assertEqual((r['counts']['tests'], r['counts']['errors'], r['status']), (5, 1, 'FAIL'))
+
+    def test_frontend_modes_are_pinned_and_recorded_whatever_the_shell_says(self):
+        # TS1-G F-G01: a VITE_DATA_MODE left in the shell must not turn the API test/lint/build into demo.
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(rs.os.environ, {'VITE_DATA_MODE': 'demo'}), \
+             mock.patch.object(rs, 'call', return_value=(0, 0.1)) as call:
+            r = rs.run_step({'id': 'f', 'kind': 'frontend', 'commands': ['test', 'lint', 'build', 'build-demo']}, Path(d), {})
+            recorded = json.loads((Path(d) / 'f-modes.json').read_text(encoding='utf-8'))
+        self.assertEqual([c[0][3]['VITE_DATA_MODE'] for c in call.call_args_list], ['api', 'api', 'api', 'demo'])
+        self.assertEqual(recorded, {'test': 'api', 'lint': 'api', 'build': 'api', 'build-demo': 'demo'})
+        self.assertEqual((r['status'], r['modes']), ('PASS', recorded))
 
     def test_child_env_drops_database_and_mail_secrets(self):
         with mock.patch.dict(rs.os.environ, {k: 'x' for k in rs.SCRUB}):
@@ -263,11 +287,36 @@ class SourceTest(unittest.TestCase):
             self.assertNotEqual(rs.source_fingerprint(repo)['sha256'], first['sha256'])
             self.assertEqual(first['files'], 1)
 
+    def test_head_is_part_of_the_source(self):
+        # TS1-G F-G02: the same bytes under another commit are not the same source.
+        self.assertTrue(rs.same_source({'head': 'a', 'sha256': 'x'}, {'head': 'a', 'sha256': 'x'}))
+        self.assertFalse(rs.same_source({'head': 'b', 'sha256': 'x'}, {'head': 'a', 'sha256': 'x'}))
+        self.assertFalse(rs.same_source({'head': 'a', 'sha256': 'y'}, {'head': 'a', 'sha256': 'x'}))
+
+    def test_fingerprint_covers_frontend_build_and_lint_inputs(self):
+        # TS1-G F-G02: index.html, the lint config and public assets change what lint/build check.
+        for root in ('frontend/index.html', 'frontend/eslint.config.js', 'frontend/jsconfig.json', 'frontend/public',
+                     'frontend/vite.config.js', 'backend/.mvn'):
+            self.assertIn(root, rs.SOURCE_ROOTS)
+            self.assertTrue((rs.REPO / root).exists(), root)
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d); (repo / 'frontend').mkdir()
+            (repo / 'frontend/index.html').write_text('<title>a</title>')
+            first = rs.source_fingerprint(repo)['sha256']
+            (repo / 'frontend/index.html').write_text('<title>b</title>')
+            self.assertNotEqual(rs.source_fingerprint(repo)['sha256'], first)
+
+    def test_head_change_between_steps_blocks_the_rest(self):
+        self.change_between_steps(lambda n: {'head': 'h' if n <= 2 else 'other', 'sha256': 'a', 'files': 1})
+
     def test_change_between_steps_blocks_the_rest(self):
+        self.change_between_steps(lambda n: {'head': 'h', 'sha256': 'a' if n <= 2 else 'b', 'files': 1})
+
+    def change_between_steps(self, at):
         prints = {'n': 0}
         def fingerprint(*_):
             prints['n'] += 1
-            return {'head': 'h', 'sha256': 'a' if prints['n'] <= 2 else 'b', 'files': 1}
+            return at(prints['n'])
         manifest_file = rs.REPO / '.runtime' / 'ts1-f-source-test-manifest.json'
         out = rs.REPO / '.runtime' / 'ts1-f-source-test-never-kept'
         data = manifest({'id': 'h1', 'kind': 'maven-test', 'tests': ['A']}, {'id': 'h2', 'kind': 'maven-test', 'tests': ['B']})

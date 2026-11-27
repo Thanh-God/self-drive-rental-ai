@@ -33,7 +33,7 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-04 | Đăng nhập, phiên, hồ sơ, đổi mật khẩu (UC-U01) | ANON, U1, SP, ADMIN | Token sai/hết hạn/thu hồi, logout và đổi mật khẩu vô hiệu token cũ, tài khoản bị khóa | AuthSecurityHttpServerTest; browser verify-auth-storage, verify-auth-tabs | Ca tài khoản bị khóa giữa phiên ở tầng browser |
 | SC-05 | Khai báo GPLX + ảnh hai mặt (UC-U08, UC-S06) | U0, U1, SP, SR, ADMIN | Scheme VN_PRE_2025/VN_2025, hạng/hộp số/số chỗ, hạn đến hết thuê; ảnh sai MIME/quá cỡ; đổi ảnh đặt lại kết quả duyệt; ảnh chỉ SP xem được (SR/ADMIN/owner bị từ chối) | LicensePhotoHttpTest, RentalIntegrationTest; browser verify-license-photos | Ma trận quyền xem ảnh theo đủ 8 tác nhân |
 | SC-06 | Báo giá, kiểm tra khả dụng, tạo đơn (UC-U02, U03) | U0, U1, U2, staff, ADMIN | Tính ngày theo lịch VN, VND nguyên đồng, PENDING giữ tối đa 2 giờ không vượt giờ nhận; chỉ USER tạo đơn; quote cũ/sai tổng bị từ chối | CalendarRentalTermsTest, ScheduleProtection*, BookingQueueOrderTest, ConcurrencyAndRaceTest; browser verify-calendar-rental, verify-schedule-warnings | Ca tạo đơn hộ người khác (userId giả) |
-| SC-07 | Cọc giữ chỗ QR sandbox | U1, SP, ADMIN | PENDING → SP duyệt ảnh → `deposit/approve` → khách xem QR/báo chuyển → SP `deposit/verify` → đủ tiền mới tự CONFIRMED và phát hành đúng một hợp đồng; thiếu/thừa/muộn/gửi lặp; xác nhận thủ công đơn cọc bị 400 | DepositHttpTest, QrDemoHttpTest, DepositPolicyTest, QrReconciliation*; browser verify-booking-deposit, verify-qr-deposit | HTTP test cho `deposit/approve` (hiện chỉ gọi service); đơn không cọc và đơn cũ tách ca |
+| SC-07 | Cọc giữ chỗ QR sandbox | U1, SP, ADMIN | PENDING → SP duyệt ảnh → `deposit/approve` → khách xem QR/báo chuyển → SP `deposit/verify` → đủ tiền mới tự CONFIRMED và phát hành đúng một hợp đồng; thiếu/thừa/muộn/gửi lặp; xác nhận thủ công đơn cọc bị 400 | DepositHttpTest, QrDemoHttpTest, DepositPolicyTest, QrReconciliation*; browser verify-booking-deposit, verify-qr-deposit | Đơn không cọc và đơn cũ tách ca (HTTP `deposit/approve` đã có ở EndpointAuthorizationMatrixTest, RoleJourneyHttpTest) |
 | SC-08 | Hợp đồng và khách đồng ý (UC-S01) | U1, U2, SP, ADMIN | Chỉ chủ đơn đồng ý; lặp lại giữ acceptedAt; chưa đồng ý chặn giao xe; hợp đồng cũ; cạnh tranh hủy/giao/đồng ý | ContractAcceptanceHttpTest, ContractAcceptanceRaceTest, ContractContentHttpTest | Browser proof cho trang `/user/bookings/:id/contract` |
 | SC-09 | Ghi nhận tiền thuê còn lại, đảo, hoàn | U1, SP, SR, ADMIN | Ghi nhận thủ công trước bàn giao; đảo; hoàn từng phần không vượt số đã thu; không ghi tiền lần hai khi tải lại | RentalBalanceHttpTest, RentalBalanceDepositHttpTest, RentalBalanceRefundHttpTest, ContractRentalBalanceFlowHttpTest; browser verify-rent-refund-noshow | — |
 | SC-10 | Xử lý đơn, giao xe (UC-S01, S02) | SP, SR, SX, ADMIN | SP xác nhận/giao tại chi nhánh nhận; km/nhiên liệu bắt buộc; ADMIN không giao/nhận | RentalIntegrationTest, HandoverReadingsHttpTest, BranchClosureBookingTest; browser verify-staff-queue, verify-handover-groups | — |
@@ -48,11 +48,21 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-19 | Chi nhánh, tuyến (UC-A06, A10) | ADMIN, staff | Đóng chi nhánh/tuyến với đơn đang có, status/version | BranchStatusHttpServerTest, BranchClosureBookingTest, RentalBranchCatalogTest | Browser proof cho trang `/admin/branches` |
 | SC-20 | Địa điểm tham quan (UC-A03) | ADMIN, U1 | Danh mục, metadata, không thêm DELETE khi chưa có contract | LocationIntegrationTest, LocationCategoryIntegrationTest, CustomerLocationCatalogTest; browser verify-ai3-locations | — |
 | SC-21 | Báo cáo vận hành (UC-A05) | ADMIN, staff | Mốc giờ VN, số tiền từ dữ liệu thực | OperationalReportIntegrationTest, OperationalReportMySqlTest | Browser proof cho dashboard ADMIN |
-| SC-22 | Thanh toán/hoàn tiền phía ADMIN | ADMIN, SP, U1 | Danh sách/tìm khoản, đối soát, quyết định/xử lý/hoàn tất hoàn tiền tự động và thủ công | QrDemoHttpTest, DepositHttpTest, adminRefundLifecycle.test.js; browser verify-qr-deposit | HTTP test cho `admin/payments/{id}/reconcile`, `admin/refunds/{id}/reconcile`, `admin/refunds/{id}/decide-manual` |
+| SC-22 | Thanh toán/hoàn tiền phía ADMIN | ADMIN, SP, U1 | Danh sách/tìm khoản, đối soát, quyết định/xử lý/hoàn tất hoàn tiền tự động và thủ công | QrDemoHttpTest, DepositHttpTest, adminRefundLifecycle.test.js; browser verify-qr-deposit | Đối soát VNPAY thật (sandbox chưa cấu hình: matrix chỉ chứng minh 409/không đổi trạng thái) |
 | SC-23 | Gợi ý xe, phân tích tiêu chí (UC-G04) | ANON, U0, U1 | Quyền, quota, flag tắt, lỗi provider; không bịa giá/lịch/ID; không giữ chỗ | RecommendationHttpTest, AiDailyQuotaHttpTest | Lớp live (Qwen) là opt-in |
 | SC-24 | Chat trợ lý | U0, U1, ADMIN | Quota, 400/429/503, câu trả lời theo luật không cần model, khoảng trống tri thức chỉ ADMIN xem | AiChatHttpTest, AiChatSearchHttpTest, AiChatMinimalSearchHttpTest; browser verify-ai-chat, verify-ai-chat-session, verify-ai-assistant | Lớp live là opt-in |
 | SC-25 | Lập/lưu hành trình (UC-U07) | U0, U1, U2 | Preview cũ, lưu chủ động, cô lập chủ sở hữu, đọc snapshot khi provider tắt | ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest, LocationRouteHttpServerTest; browser verify-itinerary | Routing OSRM và Qwen live là profile riêng |
-| SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs | Ca âm mỗi khu vực `/user`, `/staff`, `/admin` cho từng vai trò |
+| SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs, verify-role-routes | Route có tham số con (`/contract`, `/invoice`, `/user/itineraries/:id`, `/staff/handover/:id`, `/staff/return/:id`) chỉ kiểm qua proof nghiệp vụ, chưa kiểm guard; giao diện di động |
+
+### 2.1. Test bổ sung trong đợt TS1 theo dòng
+
+Ba lớp test mới phủ chéo nhiều dòng; cột "Phạm vi" nói rõ test chứng minh gì để không đọc "route mở được" thành "luồng nghiệp vụ đúng". Tất cả chạy ở desktop; giao diện di động (375×812) chưa có proof (quyết định mở 1).
+
+| Test | Tầng | Dòng | Phạm vi |
+|---|---|---|---|
+| `EndpointAuthorizationMatrixTest` | Backend HTTP (MockMvc, H2) | SC-03 → SC-25 (mọi endpoint) | Inventory runtime đúng 105 endpoint, mỗi endpoint một ca; mã trả về cho 9 tác nhân (ANON, token hỏng, U0, U1, U2, SP, SR, SX, ADMIN); ca từ chối không đổi trạng thái; ca đọc không lộ dữ liệu. Có `deposit/approve` (API-065), `admin/payments/{id}/reconcile` (API-018), `admin/refunds/{id}/decide-manual` (API-022), `admin/refunds/{id}/reconcile` (API-025) |
+| `RoleJourneyHttpTest` | Backend HTTP (H2) | SC-03, SC-05 → SC-15, SC-17, SC-22 | Năm hành trình nhiều vai trò: cùng chi nhánh từ đăng ký đến trả muộn, hóa đơn, review được duyệt; một chiều trả ở chi nhánh khác kèm sự cố; hủy sớm hoàn cọc; hủy dưới 24 giờ qua chi nhánh; no-show có cọc QR |
+| `verify-role-routes.cjs` | Browser, backend + MySQL fixture | SC-04, SC-26 | Các route được liệt kê trong script của từng vai trò mở được (không rơi vào trang 403/404/đăng nhập), route chéo vai trò về `/unauthorized`, Guest về `/login` và deep link sau đăng nhập, đơn của khách khác/chi nhánh khác trả 404 không hiện dữ liệu, logout + Back, token bị thu hồi, token hỏng, đổi tài khoản. Không kiểm nội dung chức năng của từng trang |
 
 ## 3. Route frontend theo vai trò
 
@@ -68,7 +78,7 @@ Chặn ở frontend chỉ là trải nghiệm; quyền thật luôn được ki�
 
 ## 4. Inventory API (105 endpoint)
 
-Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADMIN). Quyền chi tiết theo chủ sở hữu, chi nhánh và trạng thái nằm ở tầng service và được kiểm trong test phân quyền; cột này không thay thế bảng kỳ vọng đó.
+Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADMIN). Mọi dòng dưới đây đều có ca trong `EndpointAuthorizationMatrixTest` (mục 2.1); cột "Test backend" chỉ liệt kê thêm test nghiệp vụ, trừ bốn dòng mà matrix là test HTTP duy nhất. Quyền chi tiết theo chủ sở hữu, chi nhánh và trạng thái nằm ở tầng service và được kiểm trong test phân quyền; cột này không thay thế bảng kỳ vọng đó.
 
 | ID | Method | Đường dẫn (/api/v1) | Controller | Cổng bảo mật | Test backend | Test frontend | Browser proof | Khoảng trống sơ bộ |
 |---|---|---|---|---|---|---|---|---|
@@ -89,14 +99,14 @@ Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADM
 | API-015 | GET | `/admin/locations/{id}` | LocationController | ADMIN | ItineraryStorageIntegrationTest | locationsManagement.test | — | chưa có browser proof |
 | API-016 | PUT | `/admin/locations/{id}` | LocationController | ADMIN | ItineraryStorageIntegrationTest | locationsManagement.test | — | chưa có browser proof |
 | API-017 | GET | `/admin/payments` | DepositController | ADMIN | DepositHttpTest, QrDemoHttpTest | adminRefundLifecycle.test | verify-booking-deposit, verify-qr-deposit | — |
-| API-018 | POST | `/admin/payments/{id}/reconcile` | DepositController | ADMIN | — | — | — | chưa thấy test HTTP backend gọi đường dẫn; chưa có browser proof |
+| API-018 | POST | `/admin/payments/{id}/reconcile` | DepositController | ADMIN | EndpointAuthorizationMatrixTest | — | — | chưa có browser proof |
 | API-019 | POST | `/admin/refunds/create-manual` | DepositController | ADMIN | QrDemoHttpTest | — | — | chưa có browser proof |
 | API-020 | POST | `/admin/refunds/{id}/complete-manual` | DepositController | ADMIN | QrDemoHttpTest | — | verify-qr-deposit | — |
 | API-021 | POST | `/admin/refunds/{id}/decide` | DepositController | ADMIN | QrDemoHttpTest | — | verify-booking-deposit, verify-qr-deposit | — |
-| API-022 | POST | `/admin/refunds/{id}/decide-manual` | DepositController | ADMIN | — | — | — | chưa thấy test HTTP backend gọi đường dẫn; chưa có browser proof |
+| API-022 | POST | `/admin/refunds/{id}/decide-manual` | DepositController | ADMIN | EndpointAuthorizationMatrixTest | — | — | chưa có browser proof |
 | API-023 | POST | `/admin/refunds/{id}/process` | DepositController | ADMIN | QrDemoHttpTest | — | — | chưa có browser proof |
 | API-024 | POST | `/admin/refunds/{id}/process-manual` | DepositController | ADMIN | QrDemoHttpTest | adminRefundLifecycle.test | verify-qr-deposit | — |
-| API-025 | POST | `/admin/refunds/{id}/reconcile` | DepositController | ADMIN | — | — | — | chưa thấy test HTTP backend gọi đường dẫn; chưa có browser proof |
+| API-025 | POST | `/admin/refunds/{id}/reconcile` | DepositController | ADMIN | EndpointAuthorizationMatrixTest | — | — | chưa có browser proof |
 | API-026 | GET | `/admin/reports/operations` | OperationalReportController | ADMIN | OperationalReportIntegrationTest, OperationalReportMySqlTest | — | verify-browser | — |
 | API-027 | GET | `/admin/reviews` | ReviewController | ADMIN | ReviewHttpIntegrationTest | reviewState.test, roles.test | map-reviews-booking-vehicle, moderate-desktop-reviews, test-moderate-desktop-reviews, verify-admin-c (+1) | — |
 | API-028 | PATCH | `/admin/reviews/{id}` | ReviewController | ADMIN | ReviewHttpIntegrationTest | reviewState.test | moderate-desktop-reviews, test-moderate-desktop-reviews | — |
@@ -136,7 +146,7 @@ Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADM
 | API-062 | GET | `/bookings/{id}/contract` | RentalWorkflowController | Đăng nhập | ContractAcceptanceHttpTest, ContractContentHttpTest, QrDemoHttpTest, RentalIntegrationTest (+1) | ContractAcceptance.test, ContractDocument.test, assistant.test, bookingProgress.test | verify-browser, verify-calendar-rental, verify-qr-deposit, verify-rental-guide (+2) | — |
 | API-063 | POST | `/bookings/{id}/contract/accept` | RentalWorkflowController | Đăng nhập | ContractAcceptanceHttpTest | ContractAcceptance.test | verify-browser, verify-return-policy | — |
 | API-064 | GET | `/bookings/{id}/deposit` | DepositController | Đăng nhập | ContractRentalBalanceFlowHttpTest, EmailVerificationHttpTest, QrDemoHttpTest, ReturnPolicyHttpTest (+1) | ContractAcceptance.test, NoShowForm.test, bookingQueue.test, qrReceiptLifecycle.test (+1) | verify-qr-deposit | — |
-| API-065 | POST | `/bookings/{id}/deposit/approve` | DepositController | Đăng nhập | — | — | verify-booking-deposit, verify-qr-deposit, verify-return-policy | chưa thấy test HTTP backend gọi đường dẫn |
+| API-065 | POST | `/bookings/{id}/deposit/approve` | DepositController | Đăng nhập | EndpointAuthorizationMatrixTest, RoleJourneyHttpTest | — | verify-booking-deposit, verify-qr-deposit, verify-return-policy | — |
 | API-066 | GET | `/bookings/{id}/deposit/qr` | DepositController | Đăng nhập | EmailVerificationHttpTest, QrDemoHttpTest | userQrDeposit.test | verify-qr-deposit | — |
 | API-067 | GET | `/bookings/{id}/deposit/qr-payload` | DepositController | Đăng nhập | EmailVerificationHttpTest, QrDemoHttpTest | userQrDeposit.test | verify-qr-deposit | — |
 | API-068 | POST | `/bookings/{id}/deposit/report` | DepositController | Đăng nhập | EmailVerificationHttpTest, QrDemoHttpTest, ReturnPolicyHttpTest | userQrDeposit.test | verify-qr-deposit, verify-return-policy | — |
@@ -182,14 +192,7 @@ Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADM
 
 ## 5. Khoảng trống đã xác nhận bằng đọc code
 
-Bốn endpoint chưa có test HTTP nào gọi tới:
-
-| Endpoint | Hiện trạng | Cần bổ sung |
-|---|---|---|
-| `POST /bookings/{id}/deposit/approve` | Test chỉ gọi `DepositWorkflow.approve` trực tiếp; browser verify-booking-deposit và verify-qr-deposit đi qua UI | Test HTTP: SP 200, SR/SX/ADMIN/chủ đơn bị từ chối, version cũ 409 |
-| `POST /admin/payments/{id}/reconcile` | Chưa thấy test ở tầng nào | Ca chính + ca âm (không phải ADMIN, khoản không tồn tại) |
-| `POST /admin/refunds/{id}/reconcile` | Chưa thấy test ở tầng nào | Như trên |
-| `POST /admin/refunds/{id}/decide-manual` | Chưa thấy test ở tầng nào; `create-manual`, `process-manual`, `complete-manual` đã có | Ca quyết định yêu cầu hoàn thủ công, version cũ, số tiền vượt |
+Bốn endpoint trước đây chưa có test HTTP (`POST /bookings/{id}/deposit/approve`, `/admin/payments/{id}/reconcile`, `/admin/refunds/{id}/reconcile`, `/admin/refunds/{id}/decide-manual`) nay có ca trong `EndpointAuthorizationMatrixTest`; `deposit/approve` còn được gọi trong `RoleJourneyHttpTest`. Hai endpoint đối soát VNPAY chỉ chứng minh ADMIN tới được service và nhận 409 khi sandbox chưa cấu hình; đối soát với cổng thật nằm ngoài phạm vi.
 
 Điểm cần điều tra (chưa kết luận là lỗi): `SecurityConfig` cho CORS các method GET/POST/PUT/PATCH/OPTIONS, không có DELETE, trong khi có ba endpoint DELETE của ADMIN. Khi frontend gọi qua proxy cùng origin thì CORS không áp dụng; chỉ ảnh hưởng nếu triển khai khác origin. Cần một ca preflight để phân định.
 
@@ -197,14 +200,14 @@ Bốn endpoint chưa có test HTTP nào gọi tới:
 
 | Hồ sơ | Gồm | Bắt buộc khi nghiệm thu |
 |---|---|---|
-| core | Backend `verify` (H2), frontend test/lint/build api + demo, MySQL native các suite core, browser proof core | Có |
-| payment-return | Browser proof cọc QR, trả xe theo chính sách, tiền thuê còn lại (mỗi proof có chế độ runner riêng) | Có |
+| core | Backend `verify` (H2), frontend test/lint/build api + demo, MySQL native các suite không live và không routing, mọi browser proof xác định | Có |
+| qr-return-balance | MySQL native các suite tiền, browser proof cọc QR, trả xe theo chính sách/trả muộn, tiền thuê còn lại và no-show (mỗi proof có chế độ runner riêng) | Có |
 | routing | Tuyến đường với OSRM fixture | Theo quyết định mở |
 | live-ai | Qwen cục bộ cho chat, gợi ý, hành trình | Theo quyết định mở; không chạy thì ghi NOT RUN, không tính đạt |
 
 Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa dữ liệu) thuộc hồ sơ core. SMTP thật và cổng thanh toán thật nằm ngoài phạm vi; chế độ dev-log và QR sandbox không chứng minh hai phần này.
 
-Phân loại 65 script browser `.cjs` (proof chạy được trên runner hiện hành, proof cần nhà cung cấp, helper, runner lịch sử, script vận hành) và profile `ts1-browser-proofs`: xem [browser-proofs.md](browser-proofs.md).
+Phân loại 66 script browser `.cjs` (proof chạy được trên runner hiện hành, proof cần nhà cung cấp, helper, runner lịch sử, script vận hành) và profile `ts1-browser-proofs`: xem [browser-proofs.md](browser-proofs.md).
 
 ## 7. Quyết định còn mở
 
