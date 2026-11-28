@@ -202,8 +202,8 @@ Bốn endpoint trước đây chưa có test HTTP (`POST /bookings/{id}/deposit/
 |---|---|---|
 | core | Backend `verify` (H2), frontend test/lint/build api + demo, MySQL native các suite không live và không routing, mọi browser proof xác định | Có |
 | qr-return-balance | MySQL native các suite tiền, browser proof cọc QR, trả xe theo chính sách/trả muộn, tiền thuê còn lại và no-show (mỗi proof có chế độ runner riêng) | Có |
-| routing | Tuyến đường với OSRM fixture | Theo quyết định mở |
-| live-ai | Qwen cục bộ cho chat, gợi ý, hành trình | Theo quyết định mở; không chạy thì ghi NOT RUN, không tính đạt |
+| routing | Tuyến đường với OSRM fixture đã đăng ký, hành trình với Qwen | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
+| live-ai | Qwen cục bộ cho chat, gợi ý | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
 
 Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa dữ liệu) thuộc hồ sơ core. SMTP thật và cổng thanh toán thật nằm ngoài phạm vi; chế độ dev-log và QR sandbox không chứng minh hai phần này.
 
@@ -213,8 +213,9 @@ Phân loại 66 script browser `.cjs` (proof chạy được trên runner hiện
 
 Đã chốt (27/11/2026): không kiểm thử giao diện di động (375×812). Mọi browser proof chạy ở desktop; kết quả không được dùng để khẳng định giao diện di động đạt.
 
+Đã chốt (28/11/2026): hồ sơ `routing` và `live-ai` là opt-in, không bắt buộc khi nghiệm thu, vì cần Ollama do người dùng bật, OSRM fixture đã đăng ký và graph cục bộ. Khi các dịch vụ này có sẵn thì chạy với `--live`; khi không chạy, kết quả ghi NOT RUN và không được dùng để khẳng định lớp live đạt.
+
 Còn mở:
 
 1. Cách xử lý script browser lịch sử không còn khớp giao diện: đánh dấu legacy (giữ file) hay sửa lại. Hiện các script chạy bằng runner lịch sử chỉ được ghi trong [browser-proofs.md](browser-proofs.md) mục 4, file giữ nguyên.
-2. Hồ sơ `routing` và `live-ai` có bắt buộc trong nghiệm thu hay ghi NOT RUN.
-3. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do. Đã chốt phần MySQL (27/11/2026): mỗi method được bỏ qua trên H2 phải chạy trên MySQL trong cùng hồ sơ hoặc có lý do ghi trong manifest; tranh chấp cập nhật tuyến chạy trong `core`, các probe tự bảo vệ của bộ test và báo cáo AI không chạy trong `core`.
+2. Danh sách test được phép bỏ qua (skip) theo tên phương thức và lý do. Đã chốt phần MySQL (27/11/2026): mỗi method được bỏ qua trên H2 phải chạy trên MySQL trong cùng hồ sơ hoặc có lý do ghi trong manifest; tranh chấp cập nhật tuyến chạy trong `core`, các probe tự bảo vệ của bộ test và báo cáo AI không chạy trong `core`.

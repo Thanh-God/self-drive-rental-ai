@@ -131,6 +131,13 @@ async function main(){
   await page.screenshot({path:path.join(out,'itinerary-infeasible-1440.png'),fullPage:true});
 
   // Negative: another customer can neither open nor list the first customer's itinerary.
+  // TS1-LIVE F-L01: since EV1 an unverified account gets 403 EMAIL_NOT_VERIFIED before the ownership check, so the
+  // ownership case needs a verified stranger (same pattern as TS1-D in verify-qr-deposit.cjs). The dev-log sender writes
+  // the code to backend.log of this run; the code itself is never recorded as evidence.
+  check('Unverified stranger blocked before ownership',(await call('GET','/itineraries/'+saved.id,reg.body.token)).status,403);
+  let otp=null;for(let i=0;i<50&&!otp;i++){const all=[...fs.readFileSync(path.join(out,'backend.log'),'utf8').matchAll(/OTP email chỉ thử nghiệm \(dev-log\), recipient=\S+ code=(\d{6})/g)];otp=all.length?all[all.length-1][1]:null;if(!otp)await new Promise(r=>setTimeout(r,200));}
+  assert.ok(otp,'No OTP line in backend log');
+  check('Second customer verifies email',(await call('POST','/auth/email/verify',reg.body.token,{code:otp})).status,200);
   await clear();await login(otherEmail,otherPassword);
   const detailResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/itineraries/'+saved.id));
   await page.goto(origin+'/user/itineraries/'+saved.id);
