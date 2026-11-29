@@ -1,6 +1,6 @@
 # Phân loại script browser (`.cjs`)
 
-Bảng phân loại tĩnh 66 file `.cjs` được Git theo dõi (cập nhật 27/11/2026). Đây là mô tả cách chạy và phạm vi, không ghi kết quả đạt/không đạt; kết quả từng lượt chạy lưu ngoài Git. Xem [ma trận phủ](coverage-matrix.md).
+Bảng phân loại tĩnh 67 file `.cjs` được Git theo dõi (cập nhật 29/11/2026). Đây là mô tả cách chạy và phạm vi, không ghi kết quả đạt/không đạt; kết quả từng lượt chạy lưu ngoài Git. Xem [ma trận phủ](coverage-matrix.md).
 
 Quy ước:
 - **Runner hiện hành**: `scripts/coordination/c14-core/run-browser.py`, gọi qua `run-suite.py` (profile `core`, `ts1-browser-proofs`). Dùng pool fixture MySQL `kltn-c14-core-*` (cổng 33676), backend 8300, Vite 5300, mỗi proof một schema browser mới; chế độ bật bằng cờ của runner.
@@ -20,6 +20,7 @@ Giao diện di động (375×812) nằm ngoài phạm vi kiểm thử (đã ch�
 | `scripts/operations/verify-email-otp.cjs` | — | Đăng ký, OTP, chặn chức năng khi chưa xác thực |
 | `scripts/operations/verify-license-photos.cjs` | — | Ảnh GPLX hai mặt, Staff duyệt |
 | `scripts/operations/verify-schedule-warnings.cjs` | — | Cảnh báo lịch xe |
+| `scripts/operations/verify-branch-routes.cjs` | — | Chuyến một chiều dn↔hn, dn↔Huế, dn↔Hội An (Admin tạo chi nhánh/tuyến/Staff trên schema riêng): Staff chi nhánh nhận xác nhận/giao, Staff chi nhánh trả nhận/hoàn tất, xe chuyển sang chi nhánh trả, hóa đơn có phí tuyến; tuyến chưa cấu hình/đã tắt, xe không ở chi nhánh nhận, Staff sai chi nhánh bị từ chối không ghi dữ liệu |
 | `scripts/operations/verify-booking-deposit.cjs` | `--synthetic-deposit` | Cọc thanh toán mô phỏng |
 | `scripts/operations/verify-qr-deposit.cjs` | `--qr-manual` | Cọc QR DEMO, xác minh, hoàn |
 | `scripts/operations/verify-return-policy.cjs` | `--qr-manual --return-policy` | Chính sách nhận trả cùng chi nhánh |

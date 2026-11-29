@@ -125,6 +125,13 @@
           "needs": "native-base"
         },
         {
+          "id": "browser-branch-routes",
+          "kind": "browser",
+          "script": "scripts/operations/verify-branch-routes.cjs",
+          "flags": [],
+          "needs": "native-base"
+        },
+        {
           "id": "browser-booking-deposit",
           "kind": "browser",
           "script": "scripts/operations/verify-booking-deposit.cjs",
@@ -358,6 +365,13 @@
           "needs": "native-core"
         },
         {
+          "id": "browser-branch-routes",
+          "kind": "browser",
+          "script": "scripts/operations/verify-branch-routes.cjs",
+          "flags": [],
+          "needs": "native-core"
+        },
+        {
           "id": "browser-booking-deposit",
           "kind": "browser",
           "script": "scripts/operations/verify-booking-deposit.cjs",
@@ -546,6 +560,25 @@
           "needs": "native-base",
           "itineraryScope": "all",
           "script": "scripts/operations/verify-itinerary.cjs"
+        }
+      ]
+    },
+    "ts1-routes": {
+      "description": "TS1-ROUTES one-way trips between different pickup and return branches (dn↔hn, dn↔Huế, dn↔Hội An), unconfigured/disabled routes and wrong-branch Staff, on a fresh browser schema.",
+      "steps": [
+        {
+          "id": "native-base",
+          "kind": "native",
+          "suites": [
+            "EmailVerificationHttpTest"
+          ]
+        },
+        {
+          "id": "browser-branch-routes",
+          "kind": "browser",
+          "script": "scripts/operations/verify-branch-routes.cjs",
+          "flags": [],
+          "needs": "native-base"
         }
       ]
     }
