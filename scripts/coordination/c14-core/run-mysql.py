@@ -36,7 +36,7 @@ def validate_reuse(fixture, inspection, pinned=None):
     mounts=inspection['Mounts']
     assert len(mounts)==1 and mounts[0]['Type']=='volume' and mounts[0]['Name']==fixture['volume'] and mounts[0]['Destination']=='/var/lib/mysql', 'Fixture mount drift'
     if pinned:assert inspection['Image']==pinned['imageId'], 'Pinned fixture image drift'
-SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','VehicleSearchTest','ConcurrencyAndRaceTest','BranchClosureBookingTest','BranchStatusHttpServerTest',
+SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBookingHttpTest','VehicleSearchTest','ConcurrencyAndRaceTest','BranchClosureBookingTest','BranchStatusHttpServerTest',
           'OperationalReportIntegrationTest','OperationalReportMySqlTest','RentalIntegrationTest',
           'CancelBoundaryTest','MySqlMigrationTest','LocationCategoryIntegrationTest','LocationIntegrationTest',
           'VehicleCatalogHttpServerTest','VehicleAmenityHttpServerTest','VehicleImageHttpServerTest',
@@ -266,7 +266,7 @@ def main():
             xml=build/f'target/surefire-reports/TEST-com.carrental.{suite}.xml';report=ET.parse(xml).getroot()
             counts=[int(report.get(k,'0')) for k in ['tests','failures','errors','skipped']]
             assert counts[0]>0 and counts[1:]==[0,0,0],(suite,counts)
-            if suite=='ConcurrencyAndRaceTest':assert counts[0]==8
+            if suite=='ConcurrencyAndRaceTest':assert counts[0]==9
             if suite==ITINERARY_LIVE_SUITE:assert counts[0]==len(itinerary_methods(args.routing_mode,args.itinerary_scope))
             if suite=='MySqlMigrationTest':assert_migration_suite_complete(build,counts)
             shutil.copy2(xml,out/xml.name)
