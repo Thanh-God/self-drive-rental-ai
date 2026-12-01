@@ -105,7 +105,7 @@ Health: `http://127.0.0.1:8080/api/v1/health`; qua proxy: `http://127.0.0.1:5173
 python scripts/operations/start-local-full.py
 ```
 
-Trên Windows có thể bấm đúp `scripts/start-local-full.cmd`. Script đọc `backend/.env.local` và bật sẵn `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `QWEN_PARSER_ENABLED=true`, `AI_RECOMMENDATION_ENABLED=true`, `RENTAL_BALANCE_ENABLED=true`, `RETURN_POLICY_ENABLED=true` (chỉ áp cho đơn tạo mới), `MAIL_MODE=dev-log` (mã OTP xác minh email ghi vào log backend, không gửi email thật). Thứ tự ưu tiên: biến trong terminal, rồi `.env.local`, rồi mặc định của script; muốn tắt một tính năng thì đặt cờ đó `=false` trong `.env.local`. `application.yml` giữ mặc định tắt.
+Trên Windows có thể bấm đúp `scripts/start-local-full.cmd`. Script đọc `backend/.env.local` và bật sẵn `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `QWEN_PARSER_ENABLED=true`, `AI_RECOMMENDATION_ENABLED=true`, `RENTAL_BALANCE_ENABLED=true`, `RETURN_POLICY_ENABLED=true` (chỉ áp cho đơn tạo mới), `MAIL_MODE=dev-log` (mã OTP xác minh email ghi vào log backend, không gửi email thật). Chọn gửi email thật bằng `--mail smtp` theo [hướng dẫn xác minh email](docs/modules/email-verification.md). Tùy chọn `--mail` quyết định chế độ gửi. Với các cờ còn lại, thứ tự ưu tiên: biến trong terminal, rồi `.env.local`, rồi mặc định của script; muốn tắt một tính năng thì đặt cờ đó `=false` trong `.env.local`. `application.yml` giữ mặc định tắt.
 
 Trình tự chạy:
 
