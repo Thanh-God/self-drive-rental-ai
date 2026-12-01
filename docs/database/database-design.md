@@ -8,7 +8,7 @@ Không sửa migration đã áp dụng trong môi trường dùng chung. Kiểm 
 
 ## 1. Danh sách bảng và trạng thái sử dụng
 
-**Hiện hành (cập nhật 26/11/2026, sau V17):** 29 bảng nghiệp vụ + `flyway_schema_history` = **30/30 bảng**, 51 FK; V17 chỉ thêm cột xác thực email vào `users` (xem mục V17 cuối tài liệu); V16 thêm `contracts.accepted_at` cho phép rỗng (thời điểm khách bấm Đồng ý hợp đồng; hợp đồng cũ để rỗng); V15 thêm `fuel_level` (0–8 vạch) và `odometer_km` (≥ 0) cho phép rỗng vào `vehicle_handover_records`, có CHECK phạm vi và cùng có/cùng rỗng; các mục theo từng migration bên dưới là lịch sử tại thời điểm đó. Baseline V1–V5: **25 bảng nghiệp vụ** + **1 bảng kỹ thuật** (`flyway_schema_history`) = 26 bảng. V6 mở rộng cọc sandbox lên **28 bảng nghiệp vụ + history = 29 bảng**; chi tiết ở cuối tài liệu.
+**Hiện hành (cập nhật 01/12/2026, sau V18):** 29 bảng nghiệp vụ + `flyway_schema_history` = **30/30 bảng**, 51 FK; V18 thêm cột thông báo vi phạm vào `incident_cases` (xem mục V18 cuối tài liệu); V17 chỉ thêm cột xác thực email vào `users` (xem mục V17 cuối tài liệu); V16 thêm `contracts.accepted_at` cho phép rỗng (thời điểm khách bấm Đồng ý hợp đồng; hợp đồng cũ để rỗng); V15 thêm `fuel_level` (0–8 vạch) và `odometer_km` (≥ 0) cho phép rỗng vào `vehicle_handover_records`, có CHECK phạm vi và cùng có/cùng rỗng; các mục theo từng migration bên dưới là lịch sử tại thời điểm đó. Baseline V1–V5: **25 bảng nghiệp vụ** + **1 bảng kỹ thuật** (`flyway_schema_history`) = 26 bảng. V6 mở rộng cọc sandbox lên **28 bảng nghiệp vụ + history = 29 bảng**; chi tiết ở cuối tài liệu.
 Trong đó:
 - **15 bảng** có code nghiệp vụ đọc/ghi (Implementation thực tế qua Entity hoặc Sql qua JdbcTemplate).
 - **2 bảng** chỉ dùng để seed/đọc catalog.
@@ -35,7 +35,7 @@ Trong đó:
 | invoices | V1 | id (VARCHAR) | booking_id | UNIQUE(booking_id), CHECK(total>=0) | Hóa đơn | invoice | Có (JdbcTemplate) | Đã dùng |
 | invoice_items | V1 | id (VARCHAR) | invoice_id | CHECK(quantity, unit_price, amount) | Chi tiết hóa đơn | invoice | Có (JdbcTemplate) | Đã dùng |
 | reviews | V1 | id (VARCHAR) | booking_id, moderated_by | UNIQUE(booking_id), CHECK(rating 1-5) | Đánh giá | review | Có (JdbcTemplate) | Đã dùng |
-| incident_cases | V1 | id (VARCHAR) | booking_id, reported_by | CHECK(kind, status, amount>=0) | Hồ sơ sự cố | operation | Có | Đã dùng |
+| incident_cases | V1, V18 | id (VARCHAR) | booking_id, reported_by | CHECK(kind, status, amount>=0) | Hồ sơ sự cố | operation | Có | Đã dùng |
 | incident_events | V1 | id (VARCHAR) | case_id, actor_id | V2 đề xuất thêm cột; trạng thái áp dụng chưa xác minh | Nhật ký sự cố | operation | Có (JdbcTemplate) | Đã dùng |
 | location_categories | V1 | id (VARCHAR) | - | UNIQUE(name) | Phân loại địa điểm | location | Không | Chỉ schema |
 | locations | V1/V4 | id (VARCHAR) | category_id | CHECK(lat, long); visit_metadata TEXT nullable | Địa điểm và metadata tham quan có kiểu | location | Có | Admin CRUD, USER đọc ACTIVE |
@@ -167,3 +167,7 @@ V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê cò
 | `email_otp_sent_at` | TIMESTAMP(6) NULL | Lần gửi gần nhất, dùng cho thời gian chờ gửi lại 60 giây |
 
 Đã xác thực = `NOT email_verification_required OR email_verified_at IS NOT NULL`, tính từ DB; không backfill mốc xác thực cho dữ liệu cũ. Contract: [xác thực email](../modules/email-verification.md).
+
+## V18 — Thông báo vi phạm
+
+[V18](../../backend/src/main/resources/db/migration/V18__violation_notices.sql) thêm vào `incident_cases`: `notice_number`, `issuing_authority`, `violation_act`, `fine_amount` (BIGINT), `fine_due_date` (DATE), `fine_payment_status`, `fine_payment_evidence`, `email_sent_at` (TIMESTAMP(6)). Hồ sơ cũ giữ tất cả cột mới null. CHECK yêu cầu thông báo chỉ thuộc VIOLATION, đủ trường, tiền dương, trạng thái UNPAID/CUSTOMER_PAID/COMPANY_PAID; đã nộp phải có căn cứ. Không thêm bảng hoặc FK: vẫn 30 bảng gồm Flyway history, 51 FK. [Luồng nghiệp vụ và API](../modules/violation-notices.md). Hibernate tiếp tục validate; V1–V17 không đổi.
