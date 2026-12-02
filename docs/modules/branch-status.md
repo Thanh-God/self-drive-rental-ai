@@ -22,3 +22,7 @@ Quote và create đều dùng BookingRoute DTO (pickupName,returnName,fee) từ 
 ## Giao diện Admin
 
 Admin đóng/mở nhận đơn mới tại màn hình Chi nhánh/Tuyến. Form gửi status/expectedVersion của bản đã đọc; trạng thái chờ ngăn gửi lặp. Lỗi400 giữ dữ liệu;409 yêu cầu tải bản mới trước khi thử lại. Tên, địa chỉ và trạng thái hiện hành luôn được đọc từ API.
+
+## Tọa độ chi nhánh
+
+Admin nhập vĩ độ/kinh độ thật của chi nhánh (cả hai hoặc không, tối đa 7 chữ số thập phân, có kiểm phiên bản) ở trang quản lý chi nhánh. Tọa độ chỉ dùng cho [gợi ý lộ trình](trip-route.md); chi nhánh chưa có tọa độ thì gợi ý trả 409.

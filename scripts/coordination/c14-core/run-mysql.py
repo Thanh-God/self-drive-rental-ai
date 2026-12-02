@@ -45,7 +45,7 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
           'LicensePhotoHttpTest','ReturnPolicyHttpTest','ReturnReceiptHttpTest','ReturnSettlementHttpTest','DepositHttpTest','QrDemoHttpTest','RecommendationHttpTest','LocationRouteHttpServerTest','ItineraryStorageIntegrationTest','LocationPilotImporterMySqlTest',
           'AssistantReviewQuoteFlowHttpTest','AssistantReviewQuoteLiveIT','ItineraryLivePreviewIT',
           'AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest','AiChatLiveIT',
-          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest']
+          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest']
 
 # Live local-Qwen suites never run by default and need an explicit caller opt-in.
 LIVE_QWEN_SUITES = ['AssistantReviewQuoteLiveIT','AiChatLiveIT']
