@@ -9,6 +9,18 @@ from urllib.error import HTTPError, URLError
 REPO = Path(__file__).resolve().parents[2]
 FLAGS = subprocess.CREATE_NO_WINDOW
 
+def synthetic_png():
+    """1x1 PNG used as both synthetic licence photo sides (fixture only)."""
+    import struct, zlib
+    chunk=lambda kind,data:struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00\x80\x80\x80'))+chunk(b'IEND',b'')
+
+def multipart(fields, files):
+    boundary=uuid.uuid4().hex;parts=[]
+    for name,value in fields.items():parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
+    for name,data in files.items():parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{name}.png"\r\nContent-Type: image/png\r\n\r\n'.encode()+data+b'\r\n')
+    return b''.join(parts)+f'--{boundary}--\r\n'.encode(),'multipart/form-data; boundary='+boundary
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--native-evidence',required=True,type=Path)
@@ -49,14 +61,18 @@ def main():
     (out/'inputs-before.json').write_text(json.dumps(before,indent=2))
     seed=uuid.uuid4().hex+'A1!';schema='kdrive_c14_browser_'+uuid.uuid4().hex[:8]
     config=out/'backend.private.properties'
-    config.write_text(f'server.port=8382\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret={uuid.uuid4().hex}{uuid.uuid4().hex}\napp.seed-enabled=true\napp.seed-password={seed}\napp.cors-origin=http://127.0.0.1:5382\n')
+    config.write_text(f'server.port=8382\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret={uuid.uuid4().hex}{uuid.uuid4().hex}\napp.seed-enabled=true\napp.seed-password={seed}\napp.cors-origin=http://127.0.0.1:5382\napp.mail.mode=dev-log\napp.email-otp-secret={uuid.uuid4().hex}{uuid.uuid4().hex}\napp.license-photo-directory={(out/"private-license-photos").as_posix()}\n')
     processes=[];handles=[];owned=False
     def sql(query):return run(['docker','exec','-i','-e','MYSQL_PWD='+password,fixture['name'],'mysql','-uroot','--batch','-N'],input=query.encode()).stdout
     def http(method,path,body=None,token=None):
         headers={'Content-Type':'application/json'}
         if token:headers['Authorization']='Bearer '+token
         req=Request('http://127.0.0.1:8382/api/v1'+path,method=method,headers=headers,data=None if body is None else json.dumps(body).encode())
-        with urlopen(req,timeout=10) as response:return json.loads(response.read())
+        try:
+            with urlopen(req,timeout=10) as response:return json.loads(response.read())
+        except HTTPError as error:
+            # Keep the type (readiness retries on HTTPError); add the API message so a refused fixture step is diagnosable.
+            error.msg=f'{method} {path}: {error.read().decode("utf-8","replace")[:300]}';raise
     def spawn(command,label,cwd):
         handle=(out/(label+'.log')).open('wb');handles.append(handle)
         process=subprocess.Popen(command,cwd=cwd,env=env,stdout=handle,stderr=handle,creationflags=FLAGS);processes.append(process);return process
@@ -75,7 +91,14 @@ def main():
             try:login=http('POST','/auth/login',{'email':'user@example.test','password':seed});break
             except (HTTPError,URLError,TimeoutError,ConnectionError):time.sleep(1)
         else:raise RuntimeError('Backend readiness timeout')
-        http('PUT','/me/license',{'licenseNumber':'OTO2-FIXTURE','scheme':'VN_2025','licenseClass':'B','expiresOn':'2035-12-31','automaticOnly':False,'version':0},login['token'])
+        licence=http('PUT','/me/license',{'licenseNumber':'OTO2-FIXTURE','scheme':'VN_2025','licenseClass':'B','expiresOn':'2035-12-31','automaticOnly':False,'version':0},login['token'])
+        if args.browser_script=='verify-staff-queue.cjs':
+            # Booking requests need both licence photo sides (licence-photo rule); synthetic PNGs, this fixture schema only.
+            body,content_type=multipart({},{'front':synthetic_png(),'back':synthetic_png()})
+            photo=Request(f'http://127.0.0.1:8382/api/v1/me/license/photos?version={licence["version"]}',method='PUT',data=body,
+                          headers={'Content-Type':content_type,'Authorization':'Bearer '+login['token']})
+            with urlopen(photo,timeout=10) as response:
+                if response.status!=200:raise RuntimeError('Synthetic licence photos refused')
         queue_fixture=None
         if args.browser_script=='verify-staff-queue.cjs':
             # List-only historical fixtures on this freshly created guarded schema.
