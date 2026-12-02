@@ -1,5 +1,5 @@
 """Guard tests for run-suite.py (TS1-F0). Run: python -X utf8 scripts/coordination/c14-core/test_suite.py"""
-import importlib.util, json, sys, tempfile, time, unittest
+import importlib.util, json, re, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -25,6 +25,28 @@ def xml(path, name, tests=2, failures=0, errors=0, skipped=0, skipped_case=None)
 
 
 class ManifestTest(unittest.TestCase):
+    def test_rt_r0_incident_suites_are_registered_selected_and_valid(self):
+        runner = rs.load_mysql_runner()
+        requested = ['ViolationNoticeHttpTest', 'CompensationClaimHttpTest']
+        for suite, count in zip(requested, [5, 7]):
+            self.assertEqual(SUITES.count(suite), 1)
+            self.assertIn(suite, runner.select_suites(None, {}))
+            source = (rs.REPO / f'backend/src/test/java/com/carrental/{suite}.java').read_text(encoding='utf-8')
+            self.assertEqual(len(re.findall(r'^\s*@Test\b', source, re.MULTILINE)), count)
+        self.assertEqual(runner.select_suites(requested, {}), requested)
+        self.assertTrue(rs.validate_manifest(manifest({'id': 'r0', 'kind': 'native', 'suites': requested}), 'p', SUITES))
+        with self.assertRaisesRegex(AssertionError, 'registered'):
+            rs.validate_manifest(manifest({'id': 'r0', 'kind': 'native', 'suites': requested + ['ViolationNoticeHttpTypo']}), 'p', SUITES)
+
+    def test_rt_r0_migration_requires_all_17_current_methods(self):
+        runner = rs.load_mysql_runner()
+        backend = rs.REPO / 'backend'
+        self.assertEqual(runner.declared_tests(backend, 'MySqlMigrationTest'), 17)
+        runner.assert_migration_suite_complete(backend, [17, 0, 0, 0])
+        for incomplete in (10, 16, 18):
+            with self.assertRaisesRegex(AssertionError, 'of 17 declared tests'):
+                runner.assert_migration_suite_complete(backend, [incomplete, 0, 0, 0])
+
     def test_shipped_manifest_profiles_are_valid(self):
         data = json.loads(rs.MANIFEST.read_text(encoding='utf-8'))
         for name in data['profiles']:

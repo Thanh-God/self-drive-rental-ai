@@ -40,7 +40,7 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
           'OperationalReportIntegrationTest','OperationalReportMySqlTest','RentalIntegrationTest',
           'CancelBoundaryTest','MySqlMigrationTest','LocationCategoryIntegrationTest','LocationIntegrationTest',
           'VehicleCatalogHttpServerTest','VehicleAmenityHttpServerTest','VehicleImageHttpServerTest',
-          'AccountAssignmentHttpServerTest','IncidentReportIntegrationTest','IncidentReportHttpServerTest',
+          'AccountAssignmentHttpServerTest','IncidentReportIntegrationTest','IncidentReportHttpServerTest','ViolationNoticeHttpTest','CompensationClaimHttpTest',
           'ReviewIntegrationTest','ReviewHttpIntegrationTest','BackendRegressionTest','VehicleAdminHttpServerTest',
           'LicensePhotoHttpTest','ReturnPolicyHttpTest','ReturnReceiptHttpTest','ReturnSettlementHttpTest','DepositHttpTest','QrDemoHttpTest','RecommendationHttpTest','LocationRouteHttpServerTest','ItineraryStorageIntegrationTest','LocationPilotImporterMySqlTest',
           'AssistantReviewQuoteFlowHttpTest','AssistantReviewQuoteLiveIT','ItineraryLivePreviewIT',

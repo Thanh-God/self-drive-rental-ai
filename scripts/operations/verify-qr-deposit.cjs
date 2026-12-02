@@ -167,6 +167,24 @@ async function main() {
       if(seconds!==undefined) check('Transfer time case seconds '+ref,new Date(t).getUTCSeconds(),seconds);
       await operator.getByLabel('Tài khoản nguồn (giả lập)',{exact:true}).fill('DEMO-PAYER');
       await operator.getByLabel('Đã đối chiếu đúng đơn, nội dung, bên nhận DEMO và số tiền',{exact:true}).check();
+      // TS1-RECEIPTOK negative: real backend 400, before the first successful receipt.
+      if(ref==='BROWSER-A') {
+        const beforeRejected=sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))');
+        await timeInput.fill(inputForm(vnLocal(Math.floor(approvedAt/1000)*1000-1000)));
+        await operator.getByRole('button',{name:'Xác minh và ghi nhận',exact:true}).click();
+        const rejected=operator.waitForResponse(r=>r.url().endsWith('/deposit/verify')&&r.request().method()==='POST');
+        await operator.getByRole('button',{name:'Xác nhận ghi nhận DEMO',exact:true}).click();
+        const rejectedResponse=await rejected;
+        check('Invalid transfer time rejected',rejectedResponse.status(),400);
+        check('Invalid transfer time cause',(await rejectedResponse.json()).message,'Thời điểm chuyển không hợp lệ.');
+        await operator.getByText('Thời điểm chuyển không hợp lệ.',{exact:true}).waitFor();
+        check('400 keeps receipt form',await operator.getByRole('region',{name:'Ghi nhận cọc QR DEMO',exact:true}).isVisible(),true);
+        check('400 shows no receipt success',await operator.getByRole('status',{name:'Kết quả ghi nhận cọc',exact:true}).count(),0);
+        check('400 shows no success heading',await operator.getByText('Ghi nhận cọc thành công',{exact:true}).count(),0);
+        check('400 preserves ledger contracts history',sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))'),beforeRejected);
+        await operator.screenshot({path:path.join(out,'staff-receipt-rejected.png'),fullPage:true});
+        await timeInput.fill(inputForm(vnLocal(t)));
+      }
       const response=operator.waitForResponse(r=>r.url().endsWith('/deposit/verify'));response.catch(()=>{});
       await operator.getByRole('button',{name:'Xác minh và ghi nhận',exact:true}).click();
       const readback=operator.waitForResponse(r=>r.url().endsWith('/bookings/'+target+'/deposit') && r.request().method()==='GET');readback.catch(()=>{});
@@ -200,6 +218,14 @@ async function main() {
     await operator.getByRole('region',{name:'Chi tiết đối soát cọc QR',exact:true}).getByText('Tổng đã nhận (lịch sử)',{exact:true}).waitFor();
     check('Read retry preserves ledger/contracts/history',sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))'),beforeRead);
     await verify('BROWSER-B',300000,id,{seconds:37,notBefore:transferTimes['BROWSER-A']});
+    // Check in the same mounted page, before queueStage navigates away and clears local receipt state.
+    check('Receipt success booking confirmed',(await req(user,'/bookings/'+id)).body.booking.status,'CONFIRMED');
+    await operator.getByRole('region',{name:'Ghi nhận cọc QR DEMO',exact:true}).waitFor({state:'detached'});
+    const receiptResult=operator.getByRole('status',{name:'Kết quả ghi nhận cọc',exact:true});
+    await receiptResult.waitFor({state:'visible'});
+    check('Confirmed receipt heading visible',await receiptResult.getByText('Ghi nhận cọc thành công',{exact:true}).isVisible(),true);
+    check('Confirmed receipt keeps amount reference and result',(await receiptResult.innerText()).replace(/\s+/g,' ').includes('Đã ghi nhận khoản DEMO 300.000 ₫ · Tham chiếu BROWSER-B. Đơn đã xác nhận.'),true);
+    await operator.screenshot({path:path.join(out,'staff-receipt-confirmed-success.png'),fullPage:true});
     await queueStage('APPLIED','Đã ghi nhận cọc vào đơn');
     await customer.goto(base+'/user/bookings/'+id);await userStatus.getByText('Tình trạng cọc: Đã ghi nhận cọc vào đơn',{exact:true}).waitFor();
     check('Confirmed USER sees no QR transfer prompt',await customer.getByRole('button',{name:'Hiển thị mã QR cọc',exact:true}).count(),0);

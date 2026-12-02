@@ -150,10 +150,10 @@ async function main(){
   check('Q4 uses one question',remaining(t1),left-1);left=remaining(t1);
   check('Tìm chuyến mới offered during a search',await dialog().getByRole('button',{name:'Tìm chuyến mới',exact:true}).isVisible(),true);
   // D2: each answer to the field the backend asked for is handled without the model and without the allowance.
-  const reply={returnDate:'Ngày '+dates[1].vn+'.',returnBranchId:'Trả tại '+DN+'.',pickupBranchId:'Nhận tại '+DN+'.',
-   pickupDate:'Ngày '+dates[0].vn+'.',passengers:'4 người.',budgetVndTotal:'Tổng ngân sách 3 triệu.'};
+  const reply={returnDate:'Ngày '+dates[1].vn+'.',pickupBranchId:'Nhận tại '+DN+'.',pickupDate:'Ngày '+dates[0].vn+'.'};
+  check('Q4 only return date missing',t1.missing,['returnDate']);
   let turn=t1,fieldTurns=0;
-  while(turn.intent==='ASK_MISSING'&&fieldTurns<6){
+  while(turn.intent==='ASK_MISSING'&&fieldTurns<3){
    const asked=turn.criteria&&turn.criteria.askedField;
    check('Field turn '+fieldTurns+' names the asked field',typeof asked==='string'&&asked in reply,true);
    turn=await ask('Q5.'+fieldTurns+' answer '+asked,reply[asked]);fieldTurns++;
@@ -163,8 +163,11 @@ async function main(){
   }
   const t3=turn;
   check('Q5 searched',t3.intent,'SEARCH_VEHICLES');check('Q5 has cards',t3.cards.length>=1,true);
-  check('Q5 trip as asked',[t3.criteria.pickupDate,t3.criteria.returnDate,t3.criteria.passengers,t3.criteria.budgetVndTotal],[dates[0].iso,dates[1].iso,4,3000000]);
-  check('Q5 totals within budget',t3.cards.every(c=>c.total<=3000000&&c.total===c.rentalTotal+c.oneWayFee),true);
+  check('Q5 finishes after return date',fieldTurns,1);
+  check('Q5 no missing fields',t3.missing,[]);
+  check('Q5 no next field',t3.criteria.askedField,null);
+  check('Q5 trip as asked',[t3.criteria.pickupDate,t3.criteria.returnDate,t3.criteria.pickupBranchId,t3.criteria.returnBranchId,t3.criteria.passengers,t3.criteria.budgetVndTotal],[dates[0].iso,dates[1].iso,'dn','dn',null,null]);
+  check('Q5 totals from backend',t3.cards.every(c=>Number.isSafeInteger(c.total)&&c.total>0&&c.total===c.rentalTotal+c.oneWayFee),true);
   await dialog().locator('.assistant-chat-cards article').first().waitFor();
   check('Cards rendered',await dialog().locator('.assistant-chat-cards article').count(),t3.cards.length);
   for(const width of [1280,1440]){
@@ -250,6 +253,66 @@ async function main(){
   const chosen=await page.request.post(api+'/ai/chat',{headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:{message:'Đơn chờ xác nhận được giữ bao lâu?',choice:'K-B04'}});
   const chosenBody=await chosen.json();
   check('D3 chosen entry answered at 0',{status:chosen.status(),intent:chosenBody.intent,source:chosenBody.citations?.[0]?.id,remaining:chosenBody.quota?.remaining},{status:200,intent:'ANSWER',source:'K-B04',remaining:0});
+  // TS7 uses a separate verified fixture USER: three charged turns at most, never borrowing
+  // the exhausted main account's allowance. Same register/dev-log verification flow as the QR proof.
+  {
+   const email=`rt.r0.chat.${require('node:crypto').randomUUID()}@example.test`;
+   const logStart=fs.readFileSync(path.join(out,'backend.log'),'utf8').length;
+   const registration=await page.request.post(api+'/auth/register',{data:{email,fullName:'Khách thử chat R0',password:'R0-'+require('node:crypto').randomBytes(12).toString('hex')}});
+   check('TS7 fixture registration',registration.status(),201);
+   const headers={Authorization:'Bearer '+(await registration.json()).token};
+   let otp=null;
+   for(let i=0;i<50&&!otp;i++){
+    const entries=[...fs.readFileSync(path.join(out,'backend.log'),'utf8').slice(logStart).matchAll(/OTP email chỉ thử nghiệm \(dev-log\), recipient=(\S+) code=(\d{6})/g)];
+    otp=entries.filter(e=>e[1]===email[0]+'***'+email.slice(email.indexOf('@'))).at(-1)?.[2];
+    if(!otp)await new Promise(resolve=>setTimeout(resolve,200));
+   }
+   assert.ok(otp,'TS7 fixture OTP missing (code withheld)');
+   check('TS7 fixture verified',(await page.request.post(api+'/auth/email/verify',{headers,data:{code:otp}})).status(),200);
+   const quotaResponse=await page.request.get(api+'/ai/quota',{headers});
+   check('TS7 initial quota HTTP',quotaResponse.status(),200);
+   const initialQuota=await quotaResponse.json();
+   check('TS7 fresh allowance',[initialQuota.used,initialQuota.remaining],[0,6]);
+   let used=0;
+   async function fixtureAsk(label,message){
+    check(label+' within six-turn allowance',used<6,true);
+    const start=Date.now();
+    const response=await page.request.post(api+'/ai/chat',{headers,data:{message},timeout:ANSWER_TIMEOUT});
+    check(label+' HTTP',response.status(),200);
+    const body=await response.json();used++;
+    check(label+' quota',[body.quota.used,body.quota.remaining],[used,6-used]);
+    timings.push({label,ms:Date.now()-start,intent:body.intent,used,remaining:body.quota.remaining});
+    return body;
+   }
+   const prices=await fixtureAsk('TS7 budget only','Tôi có 3 triệu');
+   check('TS7 budget returns catalog',prices.intent,'SEARCH_VEHICLES');
+   check('TS7 only three required fields missing',prices.missing,['pickupDate','returnDate','pickupBranchId']);
+   check('TS7 budget not invented',[prices.criteria.budgetVndTotal,prices.criteria.budgetPeriod,prices.criteria.passengers],[3000000,'TOTAL',null]);
+   check('TS7 no invented trip',[prices.criteria.pickupDate,prices.criteria.returnDate,prices.criteria.pickupBranchId,prices.criteria.returnBranchId],[null,null,null,null]);
+   check('TS7 actual catalog cards present',prices.cards.length>0,true);
+   for(const card of prices.cards){
+    const vehicleResponse=await page.request.get(api+'/vehicles/'+encodeURIComponent(card.vehicleId),{headers});
+    check('TS7 catalog vehicle read '+card.vehicleId,vehicleResponse.status(),200);
+    const vehicle=await vehicleResponse.json();
+    check('TS7 catalog price from vehicle '+card.vehicleId,[card.vehicleName,card.dailyPrice,card.total,card.rentalTotal,card.oneWayFee,card.reasonCodes],[vehicle.name,vehicle.dailyPrice,vehicle.dailyPrice,vehicle.dailyPrice,0,['CATALOG_PRICE']]);
+    check('TS7 catalog affordability '+card.vehicleId,card.dailyPrice>0&&card.dailyPrice<=3000000&&card.affordableDays===Math.floor(3000000/card.dailyPrice),true);
+   }
+   const trip='Tìm xe nhận và trả tại '+DN+' từ '+dates[0].vn+' đến '+dates[1].vn;
+   const budget=await fixtureAsk('TS7 trip budget',trip+', tổng ngân sách 3 triệu.');
+   check('TS7 budget trip searched',[budget.intent,budget.missing],['SEARCH_VEHICLES',[]]);
+   check('TS7 explicit total budget',[budget.criteria.budgetVndTotal,budget.criteria.budgetPeriod],[3000000,'TOTAL']);
+   check('TS7 budget trip kept',[budget.criteria.pickupDate,budget.criteria.returnDate,budget.criteria.pickupBranchId,budget.criteria.returnBranchId,budget.criteria.passengers],[dates[0].iso,dates[1].iso,'dn','dn',null]);
+   check('TS7 budget trip has cards',budget.cards.length>0,true);
+   check('TS7 budget totals and reason codes',budget.cards.every(c=>Number.isSafeInteger(c.total)&&c.total>0&&c.total<=3000000&&c.oneWayFee===0&&c.total===c.rentalTotal+c.oneWayFee&&c.reasonCodes.includes('WITHIN_TOTAL_BUDGET')),true);
+   const empty=await fixtureAsk('TS7 no seats',trip+', 9 người.');
+   check('TS7 no seats criteria',[empty.criteria.pickupDate,empty.criteria.returnDate,empty.criteria.pickupBranchId,empty.criteria.returnBranchId,empty.criteria.passengers,empty.criteria.budgetVndTotal],[dates[0].iso,dates[1].iso,'dn','dn',9,null]);
+   check('TS7 empty search',[empty.intent,empty.cards,empty.missing],['SEARCH_VEHICLES',[],[]]);
+   // ChatController has no top-level reason code for empty results. This prefix is composed
+   // by RecommendationService.recommendChat, not the model (AiChatSearchHttpTest TS7).
+   check('TS7 backend explains insufficient seats',empty.reply.startsWith('Xe trống không đủ chỗ cho 9 người.'),true);
+   check('TS7 three of six turns used',used,3);
+   check('Main account allowance remains exhausted',(await (await page.request.get(api+'/ai/quota',{headers:{Authorization:'Bearer '+token}})).json()).remaining,0);
+  }
   check('No other data writes',otherWrites,[]);
   check('No runtime errors',errors,[]);
   timings.push({label:'question 6 path',path:path6});

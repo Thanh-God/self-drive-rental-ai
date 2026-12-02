@@ -85,7 +85,8 @@ async function main() {
     r=await responseFor(user,'/api/v1/me/license/photos','PUT',()=>user.getByRole('button',{name:'Lưu hai mặt ảnh GPLX',exact:true}).click()); check('Synthetic photos saved',r.status(),200);
     await user.goto(base+`/user/bookings/new?vehicleId=v1&start=${today}&end=${day(2)}&pickupBranchId=dn&returnBranchId=dn`);
     async function quote() { const response=await responseFor(user,'/api/v1/bookings/quote','POST',()=>user.getByRole('button',{name:'Kiểm tra lịch & báo giá',exact:true}).click()); check('Quote API',response.status(),200); return response.json(); }
-    const q=await quote(); check('Policy version quoted',q.returnPolicy.version,'same-branch-return-v1');
+    const q=await quote(); check('Policy version quoted',q.returnPolicy.version,'return-v2');
+    check('Policy late rate quoted',q.returnPolicy.terms.lateRatePercent,110);
     const agree=user.getByLabel('Tôi đã đọc chính sách trả xe sớm/muộn.',{exact:true}); const price=user.getByLabel('Tôi xác nhận thời gian, chi nhánh và tổng báo giá.',{exact:true});
     await price.check(); check('Missing policy prevents send',await user.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).isDisabled(),true); await agree.check(); await quote(); check('Requote resets policy consent',await agree.isChecked(),false); await price.check(); await agree.check();
     r=await responseFor(user,'/api/v1/bookings','POST',()=>user.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).click()); check('UI create',r.status(),201); const created=await r.json(), id=created.id; await user.waitForURL('**/user/bookings/'+id);
