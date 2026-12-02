@@ -23,6 +23,15 @@ class RunnerGuards(unittest.TestCase):
             suite.unlink()
             with self.assertRaisesRegex(AssertionError,'Suite source missing'):runner.declared_tests(build,'MySqlMigrationTest')
 
+    def test_gemini_chat_provider_only_for_chat_proof(self):
+        module=load('run-browser');chat=Path('verify-ai-chat.cjs')
+        gemini=module.proof_settings(chat,ai_chat=True,chat_provider='gemini')
+        self.assertIn('app.ai-chat-provider=gemini\n',gemini)
+        self.assertNotIn('ai-chat-provider',module.proof_settings(chat,ai_chat=True))
+        self.assertNotIn('key',gemini.lower())
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),chat_provider='gemini')
+        with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,chat_provider='openai')
+
     def test_ai_chat_proof_is_explicit_and_exclusive(self):
         module=load('run-browser')
         chat=Path('verify-ai-chat.cjs')

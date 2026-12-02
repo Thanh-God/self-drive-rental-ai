@@ -5,6 +5,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {chromium}=require(process.env.C11_PLAYWRIGHT),out=process.env.C11_EVIDENCE;
 const origin='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1',PASSWORD='BranchBookingTestOnly123!',DN='Đà Nẵng · mẫu';
 const ANSWER_TIMEOUT=90000;
+// RT-G2: run-browser.py --ai-chat-provider gemini sets KDRIVE_CHAT_PACE_MS so every chat request waits before it
+// leaves (free tier: 15 requests a minute). The wait is outside the backend; responses are never altered.
+const PACE_MS=Number(process.env.KDRIVE_CHAT_PACE_MS||0);
+const pace=()=>new Promise(resolve=>setTimeout(resolve,PACE_MS));
 
 async function main(){
  const checks=[],timings=[],errors=[],consoleErrors=[],chatBodies=[],otherWrites=[],fixtureWrites=[];
@@ -12,6 +16,7 @@ async function main(){
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(15000);
+  if(PACE_MS>0)await page.route('**/api/v1/ai/chat',async route=>{await pace();await route.continue();});
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
   page.on('request',r=>{
    if(r.method()==='POST'&&r.url().endsWith('/api/v1/ai/chat'))chatBodies.push(r.postDataJSON());
@@ -276,7 +281,7 @@ async function main(){
    let used=0;
    async function fixtureAsk(label,message){
     check(label+' within six-turn allowance',used<6,true);
-    const start=Date.now();
+    await pace();const start=Date.now();
     const response=await page.request.post(api+'/ai/chat',{headers,data:{message},timeout:ANSWER_TIMEOUT});
     check(label+' HTTP',response.status(),200);
     const body=await response.json();used++;
