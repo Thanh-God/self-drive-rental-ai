@@ -383,9 +383,10 @@ async function main() {
     check('Other USER UI shows no deposit panel or QR',await stranger.getByRole('button',{name:'Hiển thị mã QR cọc',exact:true}).count()+await stranger.getByText('Cọc giữ chỗ',{exact:false}).count(),0);
     await stranger.screenshot({path:path.join(out,'other-user-denied.png'),fullPage:true});
 
-    // QR-G5.3b expiry and late money: booking C (vehicle v3, day+4..+5). The expired state is a LABELLED PAST-DATED SQL FIXTURE
+    // QR-G5.3b expiry and late money: booking C (vehicle v3, day+6..+7). The expired state is a LABELLED PAST-DATED SQL FIXTURE
     // on this isolated schema only (approval/deadlines shifted into the past); application and database clocks are untouched.
-    const day3=new Date(Date.now()+4*86400000+7*3600000).toISOString().slice(0,10), end3=new Date(Date.now()+5*86400000+7*3600000).toISOString().slice(0,10);
+    // RT-FIX-RECEIPT: TS5 allows one active booking per account; A (day+3..+5) is CONFIRMED, so C starts after it.
+    const day3=new Date(Date.now()+6*86400000+7*3600000).toISOString().slice(0,10), end3=new Date(Date.now()+7*86400000+7*3600000).toISOString().slice(0,10);
     await customer.goto(base+`/user/bookings/new?vehicleId=v3&start=${day3}&end=${end3}&pickupBranchId=dn&returnBranchId=dn`);
     wait=customer.waitForResponse(r=>r.url().endsWith('/bookings/quote'));await customer.getByRole('button',{name:'Kiểm tra lịch & báo giá',exact:true}).click();check('Fixture C quote',(await wait).status(),200);
     await customer.getByRole('checkbox',{name:'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.',exact:true}).check();wait=customer.waitForResponse(r=>r.url().endsWith('/bookings') && r.request().method()==='POST');await customer.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).click();
