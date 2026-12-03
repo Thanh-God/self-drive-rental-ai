@@ -44,11 +44,17 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  if synthetic:assert proof.name=='verify-booking-deposit.cjs','Synthetic payment requires the bounded deposit proof'
  return 'app.return-policy-enabled='+str(return_policy).lower()+'\napp.return-settlement-demo=true\n'
 
+def gemini_key_allowed(chat_provider, itinerary, key_file):
+ # G5: a Gemini key reaches the backend for the Gemini chat proof, or for the itinerary proof so the explanation
+ # block shows real Gemini wording; never for any other proof, and the Gemini chat proof always needs one.
+ if chat_provider=='gemini':return bool(key_file)
+ return itinerary or not key_file
+
 def main():
  p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default='qwen');p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
  proof=resolve_proof(a.browser_script)
  settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat,a.itinerary,a.rental_balance,a.ai_chat_provider)
- assert (a.ai_chat_provider=='gemini')==bool(a.gemini_key_env_file),'--gemini-key-env-file goes with --ai-chat-provider gemini only'
+ assert gemini_key_allowed(a.ai_chat_provider,a.itinerary,a.gemini_key_env_file),'--gemini-key-env-file goes with --ai-chat-provider gemini or --itinerary only'
  if a.itinerary:
   with socket.socket() as s:assert s.connect_ex(('127.0.0.1',5000))==0,'Itinerary proof needs the regional OSRM on 5000 (run through run-routing-proof.py)'
  native=Path(a.backend_evidence).resolve();build=Path(a.backend_root).resolve();out=Path(a.evidence).resolve()
@@ -67,6 +73,9 @@ def main():
  env=os.environ.copy()
  for key in list(env):
   if key.startswith(('SPRING_','VITE_','KDRIVE_TEST_','KDRIVE_MIGRATION_','GEMINI_','AI_CHAT_','KDRIVE_CHAT_')):env.pop(key)
+ if a.gemini_key_env_file and a.itinerary:
+  spec=importlib.util.spec_from_file_location('run_chat_live',REPO/'scripts/ai/evaluation/run_chat_live.py');live=importlib.util.module_from_spec(spec);spec.loader.exec_module(live)
+  env.update(GEMINI_API_KEY=live.gemini_key(a.gemini_key_env_file))
  if a.ai_chat_provider=='gemini':
   spec=importlib.util.spec_from_file_location('run_chat_live',REPO/'scripts/ai/evaluation/run_chat_live.py');live=importlib.util.module_from_spec(spec);spec.loader.exec_module(live)
   # 15 requests a minute on the free tier: the proof waits 9 s before each question it sends to the model.

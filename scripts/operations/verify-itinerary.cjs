@@ -77,6 +77,17 @@ async function main(){
   check('Preview plan source is the backend search',ok.planSource,'BACKEND_SEARCH');
   check('Preview names who chose the order',await page.getByText('Thứ tự do hệ thống tính',{exact:false}).count()>0,true);
   check('Preview writes nothing',await savedCount(user.body.token),before);
+  // G5: the explanation block says who wrote the wording; notes follow the schedule. GEMINI only with a key in the
+  // backend environment, otherwise the backend template (fallbackReason recorded in timings for the report).
+  const ex=ok.explanation;timings[timings.length-1].explanation=ex&&{source:ex.source,fallbackReason:ex.fallbackReason};
+  check('Preview explanation present',Boolean(ex)&&['GEMINI','TEMPLATE'].includes(ex.source),true);
+  check('Explanation notes follow the schedule',ex.stops.map(s=>s.locationId),ok.orderedLocationIds);
+  const block=page.getByTestId('itinerary-explanation');await block.waitFor();
+  check('Explanation block shows its source',await block.getAttribute('data-source'),ex.source);
+  check('Explanation label names the writer',(await page.getByTestId('explanation-label').innerText()).includes(ex.source==='GEMINI'?'do Gemini viết':'giải thích mẫu'),true);
+  check('Explanation block lists one note per stop',await block.locator('li').count(),ok.items.length);
+  check('Explanation block has no links',await block.locator('a').count(),0);
+  await block.screenshot({path:path.join(out,'itinerary-explanation-1440.png')});
   await page.screenshot({path:path.join(out,'itinerary-preview-1440.png'),fullPage:true});
 
   // 2. Save, then open the saved detail.
@@ -87,13 +98,15 @@ async function main(){
   const sr=await saveResponse;const saved=await sr.json();const sent=sr.request().postDataJSON();
   check('Save HTTP 201',sr.status(),201);
   check('Save sends the previewed order and fingerprint',[sent.orderedLocationIds,sent.fingerprint],[ok.orderedLocationIds,ok.fingerprint]);
+  check('Save sends and stores the typed title',[sent.title,saved.title],[title,title]);
   await page.getByText('Hành trình đã được lưu thành công!',{exact:true}).waitFor();
   check('Exactly one itinerary added',await savedCount(user.body.token),before+1);
   await page.getByRole('link',{name:'Xem hành trình đã lưu →',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/user/itineraries/'+saved.id);
   await page.locator('h3').first().waitFor();
   check('Detail shows the saved stops in order',(await page.locator('h3').allInnerTexts()).filter(t=>Object.values(names).includes(t)),ok.items.map(i=>i.locationName));
-  check('Detail shows the title',await page.getByText(title,{exact:false}).count()>0,true);
+  await page.getByRole('heading',{level:1}).filter({hasText:title}).first().waitFor({timeout:10000}).catch(()=>{});
+  check('Detail shows the title',await page.getByRole('heading',{level:1}).allInnerTexts(),[title]);
   await page.screenshot({path:path.join(out,'itinerary-detail-1440.png'),fullPage:true});
 
   // 3. Saved list.
@@ -128,6 +141,7 @@ async function main(){
   check('Short window NO_FEASIBLE_PLAN',tight.status,'NO_FEASIBLE_PLAN');
   await page.getByText('KHÔNG CÓ THỨ TỰ KHẢ THI',{exact:true}).waitFor();
   check('No save offered without a feasible plan',await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).count(),0);
+  check('No explanation without a feasible plan',[tight.explanation,await page.getByTestId('itinerary-explanation').count()],[null,0]);
   check('Infeasible preview writes nothing',await savedCount(user.body.token),countBeforeStale);
   await page.screenshot({path:path.join(out,'itinerary-infeasible-1440.png'),fullPage:true});
 

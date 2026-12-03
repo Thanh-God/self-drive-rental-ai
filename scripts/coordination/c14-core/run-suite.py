@@ -475,6 +475,9 @@ def run_step(s, out, ctx):
             cmd += ['--itinerary-live', '--itinerary-scope', s['itineraryScope']]
         if s.get('script'):
             cmd += ['--browser-script', str(REPO / s['script'])]
+        # G5: only the itinerary browser proof may carry a Gemini key file (explanation block in real Gemini wording).
+        if ctx.get('gemini_key_env_file') and Path(s.get('script', '')).name == 'verify-itinerary.cjs':
+            cmd += ['--gemini-key-env-file', str(Path(ctx['gemini_key_env_file']).resolve())]
         code, seconds = guarded(s, out, log, lambda: call(cmd, REPO, log, env, step_timeout(s)))
         counts = report_counts(target) if target.exists() else None
         status, reason = judge({**s, 'kind': 'native'}, code, counts)
@@ -492,6 +495,7 @@ def main(argv=None):
     p.add_argument('--live', action='store_true', help='Run live Qwen/routing steps against services that are already up')
     p.add_argument('--graph-dir', help='Registered regional OSRM graph directory (routing steps)')
     p.add_argument('--graph-manifest', help='Manifest of that graph (routing steps)')
+    p.add_argument('--gemini-key-env-file', help='G5: env file with GEMINI_API_KEY, passed to the itinerary browser proof only')
     a = p.parse_args(argv)
     manifest = json.loads(Path(a.manifest).read_text(encoding='utf-8'))
     mysql = load_mysql_runner()
@@ -505,7 +509,8 @@ def main(argv=None):
     historical = Path(a.historical_migration).resolve() if a.historical_migration else None
     preflight(out, steps, historical)
     out.mkdir(parents=True)
-    ctx = {'historical': historical, 'results': {}, 'copy': None, 'live': a.live, 'graph_dir': a.graph_dir, 'graph_manifest': a.graph_manifest}
+    ctx = {'historical': historical, 'results': {}, 'copy': None, 'live': a.live, 'graph_dir': a.graph_dir, 'graph_manifest': a.graph_manifest,
+           'gemini_key_env_file': a.gemini_key_env_file}
     source = source_fingerprint()
     changed = False
     started = time.monotonic()

@@ -429,6 +429,21 @@ class LiveTest(unittest.TestCase):
             r = rs.run_step(step, Path('.'), {'results': {'n': {'status': 'FAIL'}}})
         self.assertEqual(r['status'], 'BLOCKED'); call.assert_not_called()
 
+    def test_gemini_key_file_reaches_only_the_itinerary_routing_proof(self):
+        itinerary = {'id': 'r', 'kind': 'routing', 'live': 'routing', 'needs': 'n', 'itineraryScope': 'all', 'script': 'scripts/operations/verify-itinerary.cjs'}
+        locations = {'id': 'o', 'kind': 'routing', 'live': 'routing', 'needs': 'n', 'script': 'scripts/operations/verify-ai3-locations.cjs'}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(0, 1.0)) as call:
+            out = Path(d)
+            ctx = {'results': {'n': {'status': 'PASS'}}, 'copy': out / 'copy', 'graph_dir': d, 'graph_manifest': d,
+                   'gemini_key_env_file': str(out / 'k.env')}
+            rs.run_step(itinerary, out, ctx)
+            cmd = call.call_args[0][0]
+            self.assertEqual(cmd[cmd.index('--gemini-key-env-file') + 1], str((out / 'k.env').resolve()))
+            rs.run_step(locations, out, ctx)
+            self.assertNotIn('--gemini-key-env-file', call.call_args[0][0])
+            rs.run_step(itinerary, out, {**ctx, 'gemini_key_env_file': None})
+            self.assertNotIn('--gemini-key-env-file', call.call_args[0][0])
+
     def test_live_native_step_gets_the_flow_opt_in_only_when_live(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(1, 0.1)) as call:
             ctx = {'copy': Path(d), 'results': {}}

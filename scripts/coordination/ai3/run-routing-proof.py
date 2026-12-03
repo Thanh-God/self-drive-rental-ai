@@ -64,6 +64,8 @@ def main():
     parser.add_argument('--graph-dir', required=True)
     parser.add_argument('--graph-manifest', required=True)
     parser.add_argument('--browser-script', help='Optional repository proof run against the live regional graph')
+    parser.add_argument('--gemini-key-env-file',
+                        help='G5: env file whose GEMINI_API_KEY line reaches the backend of the itinerary browser proof only')
     parser.add_argument('--itinerary-live', action='store_true',
                         help='Also run ItineraryLivePreviewIT online (backend search on regional OSRM) and offline')
     parser.add_argument('--itinerary-scope', choices=['all', 'no-qwen'], default='all',
@@ -76,6 +78,8 @@ def main():
         assert args.itinerary_scope == 'all', '--itinerary-scope needs --itinerary-live'
     # The itinerary browser proof requires the explicitly selected regional OSRM itinerary suite.
     itinerary_browser = bool(args.browser_script) and Path(args.browser_script).name == 'verify-itinerary.cjs'
+    if args.gemini_key_env_file and not itinerary_browser:
+        raise SystemExit('--gemini-key-env-file is only for the itinerary browser proof')
     if itinerary_browser:
         assert args.itinerary_live, \
             'Itinerary browser proof requires --itinerary-live'
@@ -210,7 +214,8 @@ def main():
             run([os.sys.executable, str(REPO / 'scripts/coordination/c14-core/run-browser.py'),
                  '--backend-root', str(build), '--backend-evidence', str(previous),
                  '--evidence', str(out / 'browser'), '--browser-script', args.browser_script,
-                 *(['--itinerary'] if itinerary_browser else [])],
+                 *(['--itinerary'] if itinerary_browser else []),
+                 *(['--gemini-key-env-file', str(Path(args.gemini_key_env_file).resolve())] if args.gemini_key_env_file else [])],
                 log='browser-run.log', extra_env=browser_env)
         stop_owned()
         adverse('online')
