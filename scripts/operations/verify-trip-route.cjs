@@ -15,6 +15,9 @@ function metadata(closedDay){
  const evidence={url:SYNTHETIC,verifiedAt:'2026-11-01T00:00:00Z'};
  return {timezone:'Asia/Ho_Chi_Minh',weekly,exceptions:{},durationMinutes:60,hoursEvidence:evidence,durationEvidence:evidence};
 }
+const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+// RT-TRIPMAP: the status on arrival follows the 07:00–17:30 synthetic hours (closed on the trip weekday for 'early').
+const expectedOpen=(arrival,tripDate,closed)=>closed&&arrival.date===tripDate?'CLOSED':mins(arrival.time)<420?'OPENS_LATER':mins(arrival.time)<1050?'OPEN':'CLOSED';
 const haversineKm=(a,b)=>{const r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*6371.0088*Math.asin(Math.sqrt(h));};
 
 async function main(){
@@ -89,6 +92,7 @@ async function main(){
   await signIn('user@example.test');await page.goto(origin+'/user/bookings/'+booking.body.id);
   const panel=page.getByRole('region',{name:'Gợi ý lộ trình'});await panel.waitFor();
   const first=page.waitForResponse(r=>r.url().endsWith('/ai/trip-routes/suggest'),{timeout:ROUTE_TIMEOUT});
+  await panel.getByLabel(/Giờ khởi hành ngày nhận xe/).fill('09:00');
   await panel.getByRole('button',{name:'Xem gợi ý lộ trình cho chuyến này'}).click();
   const plan=await (await first).json();
   check('Booking suggestion VERIFIED',plan.status,'VERIFIED');
@@ -98,11 +102,28 @@ async function main(){
   for(const key of ['early','late']){const c=plan.candidates.find(x=>x.locationId===places[key].id);
    check(key+' detour verified by OSRM',c.detourStatus,'VERIFIED');check(key+' detour non-negative and small',c.detourMeters>=0&&c.detourMeters<20000,true);}
   check('Closed place is closed on the trip date',plan.candidates.find(c=>c.locationId===places.early.id).hoursOnDate.state,'CLOSED');
+  // RT-TRIPMAP: the booked pickup date with the departure time the customer typed (a booking keeps no clock time).
+  check('Departure is the booking pickup date',plan.departure.date,bookingDate);
+  check('Departure is the time the customer gave',plan.departure.time,'09:00');
+  check('No departure is assumed without a time',(await call('POST','/ai/trip-routes/suggest',user,{bookingId:booking.body.id})).body.departure,null);
+  for(const key of ['early','late']){const c=plan.candidates.find(x=>x.locationId===places[key].id);
+   check(key+' arrival after departure',c.arrival.date>plan.departure.date||mins(c.arrival.time)>=mins(plan.departure.time),true);
+   check(key+' arrival status matches the hours',c.arrival.availability,expectedOpen(c.arrival,bookingDate,key==='early'));
+   check(key+' weekly hours Monday→Sunday',Object.keys(c.weeklyHours),['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY']);
+   check(key+' hours source',c.hoursEvidence.url,SYNTHETIC);}
+  const late=plan.candidates.find(x=>x.locationId===places.late.id);
   await panel.locator('label strong',{hasText:places.early.name}).waitFor();
   check('Closed note shown',await panel.getByText('Đóng cửa ngày này — cân nhắc trước khi chọn',{exact:false}).count()>0,true);
   check('Far place not shown',await panel.getByText(places.far.name,{exact:true}).count(),0);
   check('Inactive place not shown',await panel.getByText(places.inactive.name,{exact:true}).count(),0);
   check('Route sketch drawn',await panel.locator('svg[aria-label="Sơ đồ tuyến đường"] polyline').count(),1);
+  check('Arrival shown for the late place',await panel.getByText('Nếu đi thẳng từ chi nhánh nhận: đến khoảng '+late.arrival.time,{exact:false}).count()>0,true);
+  const lateLabel=panel.locator(`div[data-location-id="${places.late.id}"]`);
+  await lateLabel.getByText('Giờ mở cửa cả tuần').click();
+  check('Weekend hours listed',await lateLabel.getByText('Thứ 7 (cuối tuần): Mở 07:00–17:30',{exact:true}).count()+await lateLabel.getByText('Chủ nhật (cuối tuần): Mở 07:00–17:30',{exact:true}).count(),2);
+  check('Hours source linked',await lateLabel.getByRole('link',{name:SYNTHETIC}).count(),1);
+  check('Opening the week does not tick the stop',await panel.getByRole('checkbox',{name:new RegExp(places.late.name)}).isChecked(),false);
+  check('No embedded Google map without a browser key',await panel.locator('iframe').count(),0);
   await page.screenshot({path:path.join(out,'trip-route-booking-candidates-1440.png'),fullPage:true});
 
   // 5. Choose both stops (late first): the route is recalculated in route order and the link carries both waypoints.
@@ -112,12 +133,19 @@ async function main(){
   const routed=await (await second).json();
   check('Stops re-routed VERIFIED',routed.status,'VERIFIED');check('Stops in route order',routed.stopIds,[places.early.id,places.late.id]);
   check('Route through stops is at least the main route',routed.distanceMeters>=routed.mainDistanceMeters*0.99,true);
+  check('Timetable has both stops in route order',routed.schedule.map(s=>s.locationId),[places.early.id,places.late.id]);
+  const abs=m=>(m.date>bookingDate?1440:0)+mins(m.time);
+  check('First stop leaves 60 curated minutes after arriving',abs(routed.schedule[0].leave)-abs(routed.schedule[0].arrival),60);
+  check('Second stop reached after leaving the first',abs(routed.schedule[1].arrival)>=abs(routed.schedule[0].leave),true);
+  check('Return branch reached after the last stop',abs(routed.destinationArrival)>=abs(routed.schedule[1].leave),true);
+  check('Timetable statuses match the hours',routed.schedule.map(s=>s.arrival.availability),[expectedOpen(routed.schedule[0].arrival,bookingDate,true),expectedOpen(routed.schedule[1].arrival,bookingDate,false)]);
   const link=await panel.getByRole('link',{name:'Mở trên Google Maps'}).getAttribute('href');
   const wp=new URL(link).searchParams.get('waypoints').split('|');
   const fmt=p=>p.map(v=>v.toFixed(7)).join(',');
   check('Waypoints in route order with stored coordinates',wp,[fmt(at(0.3)),fmt(at(0.7))]);
   check('Link opens in a new tab',await panel.getByRole('link',{name:'Mở trên Google Maps'}).getAttribute('target'),'_blank');
   await panel.getByText(/Qua 2 điểm đã chọn/).waitFor();
+  check('Timetable shown',await panel.getByRole('list',{name:'Lịch dự kiến các điểm đã chọn'}).locator('li').count(),2);
   await page.screenshot({path:path.join(out,'trip-route-booking-stops-1440.png'),fullPage:true});
 
   // 6. Itinerary page, manual mode: the Hà Nội sample branch has no coordinates -> explained refusal; dn -> test branch works.
@@ -127,9 +155,13 @@ async function main(){
   await form.getByRole('button',{name:'Xem gợi ý lộ trình'}).click();
   await manual.getByRole('alert').waitFor({timeout:ROUTE_TIMEOUT});check('Branch without coordinates is explained',/chưa có tọa độ/.test(await manual.getByRole('alert').innerText()),true);
   await form.getByLabel('Chi nhánh trả').selectOption(hue.body.id);
+  await form.getByLabel(/Giờ khởi hành/).fill('08:00');
   const third=page.waitForResponse(r=>r.url().endsWith('/ai/trip-routes/suggest'),{timeout:ROUTE_TIMEOUT});
   await form.getByRole('button',{name:'Xem gợi ý lộ trình'}).click();
-  check('Manual suggestion VERIFIED',(await (await third).json()).status,'VERIFIED');
+  const manualPlan=await (await third).json();
+  check('Manual suggestion VERIFIED',manualPlan.status,'VERIFIED');
+  check('Manual departure time sent',manualPlan.departure,{date:bookingDate,time:'08:00'});
+  await manual.getByText('Khởi hành 08:00',{exact:false}).waitFor();
   await manual.getByRole('link',{name:'Mở trên Google Maps'}).waitFor();
   await page.screenshot({path:path.join(out,'trip-route-itinerary-manual-1440.png'),fullPage:true});
 
