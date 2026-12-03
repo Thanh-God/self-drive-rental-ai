@@ -66,11 +66,12 @@ class RunnerGuards(unittest.TestCase):
         self.assertNotIn('rental-balance',module.proof_settings(Path('verify-browser.cjs')))
 
     def test_itinerary_proof_is_explicit_and_exclusive(self):
-        # P2-M2.5: live Qwen + OSRM are switched on only for the itinerary proof, and only on explicit request.
+        # Itinerary uses regional OSRM with the AI criteria parser disabled.
         module=load('run-browser')
         proof=Path('verify-itinerary.cjs')
         settings=module.proof_settings(proof,itinerary=True)
-        for line in ('app.qwen-parser-enabled=true','app.ai-routing-enabled=true','app.qwen-model=qwen3:8b','app.ai-criteria-provider=qwen'):self.assertIn(line,settings)
+        for line in ('app.qwen-parser-enabled=false','app.ai-routing-enabled=true','app.ai-criteria-provider=qwen'):self.assertIn(line,settings)
+        self.assertNotIn('qwen-model',settings)
         self.assertNotIn('ai-recommendation-enabled',settings)
         with self.assertRaises(AssertionError):module.proof_settings(proof)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),itinerary=True)
@@ -269,39 +270,57 @@ class RunnerGuards(unittest.TestCase):
             self.assertNotIn(suite,module.LIVE_QWEN_SUITES)
         self.assertEqual(['RentalBalanceHttpTest'],module.select_suites(['RentalBalanceHttpTest'],{}))
 
-    def test_itinerary_live_suite_needs_mode_and_online_opt_in(self):
+    def test_itinerary_live_suite_needs_mode_without_env_opt_in(self):
         module=load('run-mysql')
         self.assertIn('ItineraryLivePreviewIT',module.SUITES)
         self.assertNotIn('ItineraryLivePreviewIT',module.select_suites(None,{}))
         module.require_itinerary_live(['RecommendationHttpTest'],None,{})
-        for mode,environ in ((None,{}),('online',{}),('online',{'KDRIVE_AI_LIVE_ITINERARY':'1'}),('sideways',{})):
-            with self.assertRaises(AssertionError):module.require_itinerary_live(['ItineraryLivePreviewIT'],mode,environ)
-        module.require_itinerary_live(['ItineraryLivePreviewIT'],'offline',{})
-        module.require_itinerary_live(['ItineraryLivePreviewIT'],'online',{'KDRIVE_AI_LIVE_ITINERARY':'true'})
-        self.assertEqual(2,len(module.ITINERARY_LIVE_METHODS['online']));self.assertEqual(1,len(module.ITINERARY_LIVE_METHODS['offline']))
+        for mode in (None,'sideways'):
+            with self.assertRaisesRegex(AssertionError,'explicit --routing-mode'):
+                module.require_itinerary_live(['ItineraryLivePreviewIT'],mode,{})
+        expected={'online':['onlineBackendSearch_MatchesOracleOnRealGraphWithinBudget'],
+                  'offline':['offlineOsrmStopped_PreviewIsUnavailableNotInfeasible']}
+        self.assertEqual(expected,module.ITINERARY_LIVE_METHODS)
+        for mode in expected:
+            for scope in ('all','no-qwen'):
+                module.require_itinerary_live(['ItineraryLivePreviewIT'],mode,{},scope)
+                self.assertEqual(expected[mode],module.itinerary_methods(mode,scope))
 
-    def test_itinerary_scope_splits_qwen_from_provider_cases(self):
+    def test_itinerary_scope_rejects_removed_qwen(self):
         module=load('run-mysql')
-        self.assertEqual(['onlineForcedSearch_MatchesOracleOnRealGraphWithinBudget'],module.itinerary_methods('online','no-qwen'))
-        self.assertEqual([module.ITINERARY_QWEN_METHOD],module.itinerary_methods('online','qwen'))
-        self.assertEqual(module.ITINERARY_LIVE_METHODS['offline'],module.itinerary_methods('offline','no-qwen'))
-        self.assertEqual([],module.itinerary_methods('offline','qwen'))
-        module.require_itinerary_live(['ItineraryLivePreviewIT'],'online',{},'no-qwen')
-        with self.assertRaisesRegex(AssertionError,'KDRIVE_AI_LIVE_ITINERARY'):module.require_itinerary_live(['ItineraryLivePreviewIT'],'online',{},'qwen')
-        with self.assertRaisesRegex(AssertionError,'selects no method'):module.require_itinerary_live(['ItineraryLivePreviewIT'],'offline',{'KDRIVE_AI_LIVE_ITINERARY':'true'},'qwen')
-        with self.assertRaises(AssertionError):module.itinerary_methods('online','some')
+        for mode in ('online','offline'):
+            for scope in ('qwen','some'):
+                with self.assertRaisesRegex(AssertionError,'Unknown itinerary scope'):
+                    module.itinerary_methods(mode,scope)
 
     def test_itinerary_live_refusal_precedes_evidence_and_fixture(self):
         module=load('run-mysql')
         with tempfile.TemporaryDirectory(dir=ROOT/'.runtime') as directory:
             folder=Path(directory);out=folder/'evidence'
-            argv=['run-mysql.py','--backend-root',str(folder/'backend-copy'),'--evidence',str(out),'--suites','ItineraryLivePreviewIT','--routing-mode','online']
-            with patch.object(sys,'argv',argv),patch.dict(os.environ,{},clear=False),\
-                 patch.object(module,'fixture_source',side_effect=AssertionError('fixture must not be reached')) as source:
+            argv=['run-mysql.py','--backend-root',str(folder/'backend-copy'),'--evidence',str(out),'--suites','ItineraryLivePreviewIT']
+            with patch.dict(os.environ,{},clear=False), patch.object(module,'fixture_source',side_effect=AssertionError('reached fixture lookup')) as source:
                 os.environ.pop('KDRIVE_AI_LIVE_ITINERARY',None)
-                with self.assertRaisesRegex(AssertionError,'KDRIVE_AI_LIVE_ITINERARY'):module.main()
+                with patch.object(sys,'argv',argv):
+                    with self.assertRaisesRegex(AssertionError,'explicit --routing-mode'):module.main()
                 source.assert_not_called()
+                with patch.object(sys,'argv',argv+['--routing-mode','online','--itinerary-scope','qwen']):
+                    with self.assertRaises(SystemExit) as error:module.main()
+                    self.assertEqual(2,error.exception.code)
+                source.assert_not_called()
+                for scope in ('all','no-qwen'):
+                    with patch.object(sys,'argv',argv+['--routing-mode','online','--itinerary-scope',scope]):
+                        with self.assertRaisesRegex(AssertionError,'reached fixture lookup'):module.main()
+                self.assertEqual(2,source.call_count)
             self.assertFalse(out.exists())
+
+    def test_itinerary_browser_requires_osrm_without_env_opt_in(self):
+        module=load('run-browser')
+        argv=['run-browser.py','--backend-root','unused','--backend-evidence','unused','--evidence','unused','--browser-script',str(ROOT/'scripts/operations/verify-itinerary.cjs'),'--itinerary']
+        with patch.object(sys,'argv',argv),patch.dict(os.environ,{},clear=False),patch.object(module.socket,'socket') as socket:
+            os.environ.pop('KDRIVE_AI_LIVE_ITINERARY',None)
+            socket.return_value.__enter__.return_value.connect_ex.return_value=1
+            with self.assertRaisesRegex(AssertionError,'regional OSRM on 5000'):module.main()
+            socket.return_value.__enter__.return_value.connect_ex.assert_called_once_with(('127.0.0.1',5000))
 
     def test_live_qwen_refusal_precedes_evidence_and_fixture(self):
         module=load('run-mysql')

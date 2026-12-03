@@ -33,7 +33,7 @@ Giao diện di động (375×812) nằm ngoài phạm vi kiểm thử (đã ch�
 | Script | Cần | Ghi chú |
 |---|---|---|
 | `scripts/operations/verify-ai-chat.cjs`, `verify-ai-chat-session.cjs` | `--ai-chat`, Qwen cục bộ | Profile `live-ai`, chỉ chạy với `--live` (opt-in, không bắt buộc) |
-| `scripts/operations/verify-itinerary.cjs` | Qwen + OSRM (qua `run-routing-proof.py`) | Profile `routing`, chỉ chạy với `--live` |
+| `scripts/operations/verify-itinerary.cjs` | OSRM, thứ tự do backend tính (qua `run-routing-proof.py`) | Profile `routing`, chỉ chạy với `--live` |
 | `scripts/operations/verify-qwen-assistant.cjs` | Qwen cục bộ | Runner chưa có cờ cho proof này |
 | `scripts/operations/verify-ai3-locations.cjs` | OSRM | Profile `routing`, chỉ chạy với `--live` |
 | `scripts/coordination/ai4/verify-live.cjs` | Ollama + OSRM, runner ai4 | Live |

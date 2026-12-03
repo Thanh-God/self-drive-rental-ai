@@ -1,5 +1,5 @@
 // P2-M2.5 (G8) desktop proof of the itinerary flow: preview -> save -> saved list/detail, with negative cases.
-// Real JAR + Vite + MySQL (c14 runner) + local Qwen + regional OSRM; no response mocking. Run only through
+// Real JAR + Vite + MySQL (c14 runner) + regional OSRM (G3: no language model); no response mocking. Run only through
 // run-routing-proof.py --itinerary-live --browser-script scripts/operations/verify-itinerary.cjs, which starts the
 // registered OSRM fixture and passes --itinerary to run-browser.py. Locations are real pilot coordinates with
 // SYNTHETIC opening hours and durations (test facts, not verified visit data).
@@ -62,7 +62,7 @@ async function main(){
   await page.goto(origin+'/ai/itinerary');await page.waitForURL(u=>u.pathname==='/login');
   check('Guest is sent to login',new URL(page.url()).pathname,'/login');
 
-  // 1. Preview with real Qwen + OSRM.
+  // 1. Preview: backend search on real OSRM.
   await login('user@example.test',PASSWORD);await page.goto(origin+'/ai/itinerary');
   await page.locator(`option[value="${ids[0]}"]`).waitFor({state:'attached'});
   const before=await savedCount(user.body.token);
@@ -74,7 +74,8 @@ async function main(){
   await page.getByText('HÀNH TRÌNH KHẢ THI',{exact:true}).waitFor();
   const shown=await page.locator('h3').allInnerTexts();
   check('Preview shows every stop in order',ok.items.map(i=>i.locationName),shown.filter(t=>Object.values(names).includes(t)));
-  check('Preview names who chose the order',await page.getByText(ok.planSource==='QWEN'?'Thứ tự do trợ lý AI (Qwen) đề xuất':'hệ thống đã tự xét các thứ tự khác',{exact:false}).count()>0,true);
+  check('Preview plan source is the backend search',ok.planSource,'BACKEND_SEARCH');
+  check('Preview names who chose the order',await page.getByText('Thứ tự do hệ thống tính',{exact:false}).count()>0,true);
   check('Preview writes nothing',await savedCount(user.body.token),before);
   await page.screenshot({path:path.join(out,'itinerary-preview-1440.png'),fullPage:true});
 

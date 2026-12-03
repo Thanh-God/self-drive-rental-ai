@@ -83,7 +83,7 @@ def validate_manifest(manifest, profile, suites, live_suites=None):
         if s['kind'] == 'routing':
             assert s.get('live') == 'routing', 'Routing step needs live: routing'
             assert seen.get(s.get('needs')) == 'native', 'Routing step needs an earlier native step'
-            assert s.get('itineraryScope') in (None, 'all', 'no-qwen', 'qwen'), 'Unknown itinerary scope'
+            assert s.get('itineraryScope') in (None, 'all', 'no-qwen'), 'Unknown itinerary scope'
             if s.get('script'):
                 script = (REPO / s['script']).resolve()
                 assert script.is_relative_to(REPO / 'scripts') and script.suffix == '.cjs' and script.is_file(), 'Routing browser proof must be a repository script'
@@ -190,8 +190,8 @@ def live_gate(step, opts):
         return None
     if not opts.get('live'):
         return {'status': 'NOT RUN', 'reason': f'live {need} step needs --live (open decision: live AI/routing)'}
-    # An itinerary routing step with the live Qwen case needs Ollama as well as the graph.
-    if need == 'qwen' or step.get('itineraryScope') in ('all', 'qwen'):
+    # Only live Qwen steps need Ollama; itinerary search runs in the backend.
+    if need == 'qwen':
         with socket.socket() as sock:
             sock.settimeout(2)
             if sock.connect_ex(OLLAMA) != 0:
@@ -473,7 +473,6 @@ def run_step(s, out, ctx):
                '--graph-dir', str(Path(ctx['graph_dir']).resolve()), '--graph-manifest', str(Path(ctx['graph_manifest']).resolve())]
         if s.get('itineraryScope'):
             cmd += ['--itinerary-live', '--itinerary-scope', s['itineraryScope']]
-            env['KDRIVE_AI_LIVE_ITINERARY'] = 'true'
         if s.get('script'):
             cmd += ['--browser-script', str(REPO / s['script'])]
         code, seconds = guarded(s, out, log, lambda: call(cmd, REPO, log, env, step_timeout(s)))

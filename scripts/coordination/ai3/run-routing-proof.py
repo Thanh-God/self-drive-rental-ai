@@ -65,23 +65,20 @@ def main():
     parser.add_argument('--graph-manifest', required=True)
     parser.add_argument('--browser-script', help='Optional repository proof run against the live regional graph')
     parser.add_argument('--itinerary-live', action='store_true',
-                        help='Also run ItineraryLivePreviewIT online (live Qwen, KDRIVE_AI_LIVE_ITINERARY=true) and offline')
-    parser.add_argument('--itinerary-scope', choices=['all', 'no-qwen', 'qwen'], default='all',
-                        help='no-qwen: provider cases only; qwen: only the live Qwen case (online)')
+                        help='Also run ItineraryLivePreviewIT online (backend search on regional OSRM) and offline')
+    parser.add_argument('--itinerary-scope', choices=['all', 'no-qwen'], default='all',
+                        help='all: backend search and offline provider case; no-qwen: legacy alias for all')
     args = parser.parse_args()
     itinerary_counts = {'online': 0, 'offline': 0}
     if args.itinerary_live:
-        if args.itinerary_scope != 'no-qwen':
-            assert os.environ.get('KDRIVE_AI_LIVE_ITINERARY') == 'true', 'Itinerary live proof requires explicit KDRIVE_AI_LIVE_ITINERARY=true'
-        itinerary_counts = {'all': {'online': 2, 'offline': 1}, 'no-qwen': {'online': 1, 'offline': 1},
-                            'qwen': {'online': 1, 'offline': 0}}[args.itinerary_scope]
+        itinerary_counts = {'online': 1, 'offline': 1}
     else:
         assert args.itinerary_scope == 'all', '--itinerary-scope needs --itinerary-live'
-    # P2-M2.5: the itinerary browser proof calls live Qwen, so it needs the same explicit opt-in as the live suite.
+    # The itinerary browser proof requires the explicitly selected regional OSRM itinerary suite.
     itinerary_browser = bool(args.browser_script) and Path(args.browser_script).name == 'verify-itinerary.cjs'
     if itinerary_browser:
-        assert args.itinerary_live and os.environ.get('KDRIVE_AI_LIVE_ITINERARY') == 'true', \
-            'Itinerary browser proof requires --itinerary-live and KDRIVE_AI_LIVE_ITINERARY=true'
+        assert args.itinerary_live, \
+            'Itinerary browser proof requires --itinerary-live'
     out, build = Path(args.evidence).resolve(), Path(args.backend_root).resolve()
     graph, manifest_path = Path(args.graph_dir).resolve(), Path(args.graph_manifest).resolve()
     assert out.is_relative_to(REPO / '.runtime') and not out.exists(), 'New runtime evidence required'

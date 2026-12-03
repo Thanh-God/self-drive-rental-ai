@@ -51,7 +51,7 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-22 | Thanh toán/hoàn tiền phía ADMIN | ADMIN, SP, U1 | Danh sách/tìm khoản, đối soát, quyết định/xử lý/hoàn tất hoàn tiền tự động và thủ công | QrDemoHttpTest, DepositHttpTest, adminRefundLifecycle.test.js; browser verify-qr-deposit | Đối soát VNPAY thật (sandbox chưa cấu hình: matrix chỉ chứng minh 409/không đổi trạng thái) |
 | SC-23 | Gợi ý xe, phân tích tiêu chí (UC-G04) | ANON, U0, U1 | Quyền, quota, flag tắt, lỗi provider; không bịa giá/lịch/ID; không giữ chỗ | RecommendationHttpTest, AiDailyQuotaHttpTest | Lớp live (Qwen) là opt-in |
 | SC-24 | Chat trợ lý | U0, U1, ADMIN | Quota, 400/429/503, câu trả lời theo luật không cần model, khoảng trống tri thức chỉ ADMIN xem | AiChatHttpTest, AiChatSearchHttpTest, AiChatMinimalSearchHttpTest; browser verify-ai-chat, verify-ai-chat-session, verify-ai-assistant | Lớp live là opt-in |
-| SC-25 | Lập/lưu hành trình (UC-U07) | U0, U1, U2 | Preview cũ, lưu chủ động, cô lập chủ sở hữu, đọc snapshot khi provider tắt | ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest, LocationRouteHttpServerTest; browser verify-itinerary | Routing OSRM và Qwen live là profile riêng |
+| SC-25 | Lập/lưu hành trình (UC-U07) | U0, U1, U2 | Preview cũ, lưu chủ động, cô lập chủ sở hữu, đọc snapshot khi provider tắt | ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest, LocationRouteHttpServerTest; browser verify-itinerary | Routing OSRM live là profile riêng |
 | SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs, verify-role-routes | Route có tham số con (`/contract`, `/invoice`, `/user/itineraries/:id`, `/staff/handover/:id`, `/staff/return/:id`) chỉ kiểm qua proof nghiệp vụ, chưa kiểm guard |
 
 ### 2.1. Test bổ sung trong đợt TS1 theo dòng
@@ -203,7 +203,7 @@ Bốn endpoint trước đây chưa có test HTTP (`POST /bookings/{id}/deposit/
 |---|---|---|
 | core | Backend `verify` (H2), frontend test/lint/build api + demo, MySQL native các suite không live và không routing, mọi browser proof xác định | Có |
 | qr-return-balance | MySQL native các suite tiền, browser proof cọc QR, trả xe theo chính sách/trả muộn, tiền thuê còn lại và no-show (mỗi proof có chế độ runner riêng) | Có |
-| routing | Tuyến đường với OSRM fixture đã đăng ký, hành trình với Qwen | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
+| routing | Tuyến đường với OSRM fixture đã đăng ký, hành trình xếp thứ tự bằng backend search | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
 | live-ai | Qwen cục bộ cho chat, gợi ý | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
 
 Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa dữ liệu) thuộc hồ sơ core. SMTP thật và cổng thanh toán thật nằm ngoài phạm vi; chế độ dev-log và QR sandbox không chứng minh hai phần này.

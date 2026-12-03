@@ -336,7 +336,10 @@ class LiveTest(unittest.TestCase):
         routing = {'id': 'r', 'kind': 'routing', 'needs': 'n'}
         with self.assertRaisesRegex(AssertionError, 'live: routing'):
             rs.validate_manifest(manifest(base, routing), 'p', SUITES, LIVE_SUITES)
-        rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': 'qwen', 'script': 'scripts/operations/verify-itinerary.cjs'}), 'p', SUITES, LIVE_SUITES)
+        for scope in (None, 'all', 'no-qwen'):
+            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': scope, 'script': 'scripts/operations/verify-itinerary.cjs'}), 'p', SUITES, LIVE_SUITES)
+        with self.assertRaisesRegex(AssertionError, 'Unknown itinerary scope'):
+            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': 'qwen'}), 'p', SUITES, LIVE_SUITES)
         with self.assertRaisesRegex(AssertionError, 'Only routing'):
             rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES, LIVE_SUITES)
 
@@ -382,9 +385,19 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(r['status'], 'BLOCKED')
         self.assertIn('never starts', r['reason'])
         run.assert_not_called(); popen.assert_not_called()
-        with mock.patch.object(rs, 'OLLAMA', ('127.0.0.1', 1)):
-            r = rs.live_gate({'id': 'r', 'live': 'routing', 'itineraryScope': 'qwen'}, {'live': True})
-        self.assertIn('Ollama', r['reason'], 'itinerary with live Qwen checks Ollama first')
+        with mock.patch.object(rs.socket, 'socket') as socket:
+            socket.return_value.__enter__.return_value.connect_ex.return_value = 0
+            self.assertIsNone(rs.live_gate({'id': 'x', 'live': 'qwen'}, {'live': True}))
+            socket.return_value.__enter__.return_value.connect_ex.assert_called_once_with(rs.OLLAMA)
+
+    def test_itinerary_routing_never_checks_ollama(self):
+        with tempfile.TemporaryDirectory(dir=rs.REPO / '.runtime') as d, mock.patch.object(rs.socket, 'socket') as socket:
+            graph = Path(d); registry = graph / 'registry.json'; registry.write_text('{}')
+            with mock.patch.object(rs, 'OSRM_REGISTRY', registry):
+                for scope in (None, 'all', 'no-qwen'):
+                    self.assertIsNone(rs.live_gate({'live': 'routing', 'itineraryScope': scope},
+                        {'live': True, 'graph_dir': d, 'graph_manifest': str(registry)}))
+            socket.assert_not_called()
 
     def test_opted_in_routing_needs_registered_graph_under_runtime(self):
         self.assertEqual(rs.live_gate({'id': 'r', 'live': 'routing'}, {'live': True})['status'], 'BLOCKED')
@@ -400,7 +413,7 @@ class LiveTest(unittest.TestCase):
         self.assertEqual((s['status'], s['missing']), ('FAIL', ['b']))
 
     def test_routing_step_calls_the_routing_runner_with_graph_and_itinerary_opt_in(self):
-        step = {'id': 'r', 'kind': 'routing', 'live': 'routing', 'needs': 'n', 'itineraryScope': 'qwen', 'script': 'scripts/operations/verify-itinerary.cjs'}
+        step = {'id': 'r', 'kind': 'routing', 'live': 'routing', 'needs': 'n', 'itineraryScope': 'all', 'script': 'scripts/operations/verify-itinerary.cjs'}
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(0, 1.0)) as call:
             out = Path(d)
             ctx = {'results': {'n': {'status': 'PASS'}}, 'copy': out / 'copy', 'graph_dir': d, 'graph_manifest': d}
@@ -409,8 +422,8 @@ class LiveTest(unittest.TestCase):
         self.assertTrue(cmd[3].endswith('run-routing-proof.py'))
         for flag in ('--reuse-evidence', '--graph-dir', '--graph-manifest', '--itinerary-live', '--browser-script'):
             self.assertIn(flag, cmd)
-        self.assertEqual(cmd[cmd.index('--itinerary-scope') + 1], 'qwen')
-        self.assertEqual(env['KDRIVE_AI_LIVE_ITINERARY'], 'true')
+        self.assertEqual(cmd[cmd.index('--itinerary-scope') + 1], 'all')
+        self.assertNotIn('KDRIVE_AI_LIVE_ITINERARY', env)
         self.assertEqual(r['status'], 'FAIL', 'exit 0 without a report is not a pass')
         with mock.patch.object(rs, 'call') as call:
             r = rs.run_step(step, Path('.'), {'results': {'n': {'status': 'FAIL'}}})

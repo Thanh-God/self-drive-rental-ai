@@ -11,8 +11,8 @@ def resolve_proof(value):
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
 AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\n'
-# P2-M2.5: the itinerary proof needs live Qwen and the regional OSRM that run-routing-proof.py starts on 127.0.0.1:5000.
-ITINERARY_SETTINGS='app.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\napp.ai-routing-enabled=true\n'
+# The itinerary proof needs regional OSRM on 127.0.0.1:5000; disable Qwen and pin criteria to avoid Gemini calls.
+ITINERARY_SETTINGS='app.qwen-parser-enabled=false\napp.ai-criteria-provider=qwen\napp.ai-routing-enabled=true\n'
 # P4-M4.4 (L9): the remaining-rent proof needs rental balance on; it runs without a deposit (as RentalBalanceRefundHttpTest).
 RENTAL_BALANCE_SETTINGS='app.rental-balance-enabled=true\napp.rental-balance-demo=true\n'
 
@@ -45,12 +45,11 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  return 'app.return-policy-enabled='+str(return_policy).lower()+'\napp.return-settlement-demo=true\n'
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');p.add_argument('--itinerary',action='store_true',help='Live Qwen + regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default='qwen');p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default='qwen');p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
  proof=resolve_proof(a.browser_script)
  settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat,a.itinerary,a.rental_balance,a.ai_chat_provider)
  assert (a.ai_chat_provider=='gemini')==bool(a.gemini_key_env_file),'--gemini-key-env-file goes with --ai-chat-provider gemini only'
  if a.itinerary:
-  assert os.environ.get('KDRIVE_AI_LIVE_ITINERARY')=='true','Itinerary browser proof requires explicit KDRIVE_AI_LIVE_ITINERARY=true'
   with socket.socket() as s:assert s.connect_ex(('127.0.0.1',5000))==0,'Itinerary proof needs the regional OSRM on 5000 (run through run-routing-proof.py)'
  native=Path(a.backend_evidence).resolve();build=Path(a.backend_root).resolve();out=Path(a.evidence).resolve()
  assert all(x.is_relative_to(REPO/'.runtime') for x in [native,build,out]) and not out.exists()

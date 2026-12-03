@@ -50,25 +50,20 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
 # Live local-Qwen suites never run by default and need an explicit caller opt-in.
 LIVE_QWEN_SUITES = ['AssistantReviewQuoteLiveIT','AiChatLiveIT']
 
-# Live itinerary preview on the registered OSRM graph: never default, explicit routing mode, Qwen opt-in online.
+# Live itinerary preview on the registered OSRM graph: never default, explicit routing mode, no AI provider required.
 ITINERARY_LIVE_SUITE = 'ItineraryLivePreviewIT'
 ITINERARY_LIVE_METHODS = {
-    'online': ['onlineRealQwenAndOsrm_PreviewMatchesDirectOsrmLegs', 'onlineForcedSearch_MatchesOracleOnRealGraphWithinBudget'],
+    'online': ['onlineBackendSearch_MatchesOracleOnRealGraphWithinBudget'],
     'offline': ['offlineOsrmStopped_PreviewIsUnavailableNotInfeasible'],
 }
 ROUTING_SUITES = ('LocationRouteHttpServerTest', ITINERARY_LIVE_SUITE)
-ITINERARY_QWEN_METHOD = 'onlineRealQwenAndOsrm_PreviewMatchesDirectOsrmLegs'
-ITINERARY_SCOPES = ('all', 'no-qwen', 'qwen')
+ITINERARY_SCOPES = ('all', 'no-qwen')
 
 def itinerary_methods(routing_mode, scope='all'):
-    """Methods for one run. 'no-qwen' leaves out the live Qwen case; 'qwen' runs only that case."""
+    """Methods for one run; 'no-qwen' is a legacy alias for 'all'."""
     assert scope in ITINERARY_SCOPES, 'Unknown itinerary scope'
-    methods = ITINERARY_LIVE_METHODS[routing_mode]
-    if scope == 'no-qwen':
-        return [m for m in methods if m != ITINERARY_QWEN_METHOD]
-    if scope == 'qwen':
-        return [m for m in methods if m == ITINERARY_QWEN_METHOD]
-    return list(methods)
+    return list(ITINERARY_LIVE_METHODS[routing_mode])
+
 
 def require_itinerary_live(selected, routing_mode, environ, scope='all'):
     if ITINERARY_LIVE_SUITE not in selected:
@@ -76,8 +71,7 @@ def require_itinerary_live(selected, routing_mode, environ, scope='all'):
     assert routing_mode in ITINERARY_LIVE_METHODS, 'Itinerary live suite requires explicit --routing-mode'
     methods = itinerary_methods(routing_mode, scope)
     assert methods, 'Itinerary scope selects no method for this routing mode'
-    if ITINERARY_QWEN_METHOD in methods:
-        assert environ.get('KDRIVE_AI_LIVE_ITINERARY')=='true', 'Online itinerary live suite requires explicit KDRIVE_AI_LIVE_ITINERARY=true'
+
 
 def select_suites(requested, environ):
     selected=list(requested) if requested else [s for s in SUITES if s not in LIVE_QWEN_SUITES and s != ITINERARY_LIVE_SUITE]

@@ -43,37 +43,28 @@ class OsrmReuseTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError,'mount drift'):runner.validate_osrm_reuse(entry,changed,graph)
 
 
-    def test_itinerary_live_requires_opt_in_before_any_evidence_or_fixture(self):
-        import os, sys
-        from unittest.mock import patch
-        with tempfile.TemporaryDirectory(dir=runner.REPO/'.runtime') as directory:
-            out=Path(directory)/'proof'
-            argv=['run-routing-proof.py','--backend-root',directory,'--evidence',str(out),'--reuse-evidence',directory,
-                  '--graph-dir',directory,'--graph-manifest',directory,'--itinerary-live']
-            with patch.object(sys,'argv',argv),patch.dict(os.environ,{},clear=False),\
-                 patch.object(runner,'osrm_fixture',side_effect=AssertionError('fixture must not be reached')) as fixture:
-                os.environ.pop('KDRIVE_AI_LIVE_ITINERARY',None)
-                with self.assertRaisesRegex(AssertionError,'KDRIVE_AI_LIVE_ITINERARY'):runner.main()
-                fixture.assert_not_called()
-            self.assertFalse(out.exists())
-
-    def test_no_qwen_scope_needs_no_opt_in_but_scope_needs_itinerary_live(self):
+    def test_itinerary_scopes_need_no_env_opt_in_and_browser_requires_live(self):
         import os, sys
         from unittest.mock import patch
         with tempfile.TemporaryDirectory(dir=runner.REPO/'.runtime') as directory:
             out=Path(directory)/'proof'
             base=['run-routing-proof.py','--backend-root',directory,'--evidence',str(out),'--reuse-evidence',directory,
                   '--graph-dir',directory,'--graph-manifest',directory]
-            with patch.dict(os.environ,{},clear=False),\
-                 patch.object(runner,'osrm_fixture',side_effect=AssertionError('reached fixture lookup')) as fixture:
+            with patch.dict(os.environ,{},clear=False), patch.object(runner,'osrm_fixture',side_effect=AssertionError('reached fixture lookup')) as fixture:
                 os.environ.pop('KDRIVE_AI_LIVE_ITINERARY',None)
-                with patch.object(sys,'argv',base+['--itinerary-live','--itinerary-scope','no-qwen']):
-                    with self.assertRaisesRegex(AssertionError,'reached fixture lookup'):runner.main()
+                for scope in ('all','no-qwen'):
+                    with patch.object(sys,'argv',base+['--itinerary-live','--itinerary-scope',scope,'--browser-script','verify-itinerary.cjs']):
+                        with self.assertRaisesRegex(AssertionError,'reached fixture lookup'):runner.main()
+                self.assertEqual(2,fixture.call_count)
+                fixture.reset_mock()
                 with patch.object(sys,'argv',base+['--itinerary-scope','no-qwen']):
                     with self.assertRaisesRegex(AssertionError,'needs --itinerary-live'):runner.main()
+                with patch.object(sys,'argv',base+['--browser-script','verify-itinerary.cjs']):
+                    with self.assertRaisesRegex(AssertionError,'requires --itinerary-live'):runner.main()
                 with patch.object(sys,'argv',base+['--itinerary-live','--itinerary-scope','qwen']):
-                    with self.assertRaisesRegex(AssertionError,'KDRIVE_AI_LIVE_ITINERARY'):runner.main()
-                self.assertEqual(1,fixture.call_count)
+                    with self.assertRaises(SystemExit) as error:runner.main()
+                    self.assertEqual(2,error.exception.code)
+                fixture.assert_not_called()
             self.assertFalse(out.exists())
 
 
