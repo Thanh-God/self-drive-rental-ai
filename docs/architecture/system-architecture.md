@@ -40,7 +40,7 @@ Web đặt xe mới gửi `pickupDate`/`returnDate` theo ngày Việt Nam; backe
 
 ## 4. Hai luồng AI
 
-Phần này mô tả phương án thiết kế ban đầu, chưa có adapter/engine/API thực thi. Provider hoặc mô hình tự train chưa chốt (AD-13); quyết định cuối không được suy ra từ tên folder `gemini`. Các ranh giới kiểm chứng dữ liệu dưới đây vẫn phải được giữ khi thay provider.
+Từ 03/12/2026 provider mặc định là Gemini `gemini-3.5-flash-lite` (gói miễn phí) cho hỏi đáp, đọc nhu cầu và lời giải thích hành trình; Qwen cục bộ vẫn chọn được cho hỏi đáp và đọc nhu cầu. Hợp đồng hiện hành: [chat Gemini](../modules/gemini-chat.md), [đọc nhu cầu](../modules/gemini-parser.md), [hành trình một ngày](../modules/ai-itinerary.md). Các ranh giới kiểm chứng dữ liệu dưới đây vẫn phải được giữ khi thay provider.
 
 ### Gợi ý xe — FR-12–FR-14, UC-G04
 
@@ -53,14 +53,14 @@ Input có cấu trúc/free text → backend validate → Gemini phân tích free
 
 ### Lập hành trình — FR-15–FR-17, UC-U06
 
-Input → validate → `location` lấy catalog ứng viên → Map adapter lấy tọa độ/ước tính tuyến cần thiết → Gemini đề xuất lịch theo candidates/constraints → backend kiểm tra → transaction ngắn lưu itinerary và các mục → trả DTO.
+Input → validate → `location` lấy catalog ứng viên → Map adapter (OSRM) ước tính từng chặng → backend xét mọi thứ tự 2–4 điểm và chọn lịch khả thi → Gemini chỉ viết lời giải thích cho lịch đã kiểm chứng, backend kiểm số liệu (lỗi thì dùng lời giải thích mẫu) → khách xem trước; khi lưu, backend kiểm lại rồi transaction ngắn lưu itinerary và các mục → trả DTO.
 
 - Catalog nội bộ sở hữu location ID; dữ liệu bên ngoài cần chuẩn hóa/xác thực trước khi trở thành tham chiếu nghiệp vụ.
 - Kiểm tra schema, ID, ngày, thứ tự, thời gian di chuyển và khung giờ khả thi theo dữ liệu có sẵn. Không coi validation JSON là đủ để chứng minh lịch khả thi.
 - Gemini không gọi database; Map không quyết định đơn thuê hoặc giá xe.
 - Không giữ transaction/khóa database trong khi chờ API ngoài. Trước khi lưu, kiểm tra lại các tham chiếu nội bộ và quyền sở hữu cần thiết.
 - Map lỗi/thiếu tuyến: MVP đã chốt dừng/thử lại, không bịa distance/duration và không lưu kế hoạch thiếu dữ liệu kiểm chứng.
-- AI lỗi/kết quả sai: không lưu, hỗ trợ thử lại; chưa có trình chỉnh sửa thủ công đầy đủ trong MVP.
+- Gemini không chọn thứ tự và lời giải thích không được lưu; Gemini lỗi hoặc viết sai số liệu thì hiện lời giải thích mẫu, lịch trình không đổi. Chưa có trình chỉnh sửa thủ công đầy đủ trong MVP.
 
 ## 5. Bảo mật, lỗi và vận hành
 

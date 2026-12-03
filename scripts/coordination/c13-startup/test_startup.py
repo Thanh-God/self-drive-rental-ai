@@ -60,6 +60,20 @@ class StartupGuards(unittest.TestCase):
   self.env["AI_ROUTING_ENABLED"]="false"
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
   self.assertEqual((self.root/"backend/java.marker").read_text(),"true|true|true|false|unset")
+ def test_build_tests_never_see_runtime_settings(self):
+  # G6 (RT-GEM-DOCS-PROOF): ./mvnw package runs the test suite; QWEN_PARSER_ENABLED or the Gemini key from .env.local
+  # once leaked into it (tests failed, a real key reached the test JVM). The build gets none of them, the JAR gets all.
+  keys=["DB_USER","QWEN_PARSER_ENABLED","GEMINI_API_KEY","AI_CRITERIA_PROVIDER","MAIL_MODE"]
+  body="|".join('%s' for _ in keys);args=" ".join('"${%s-unset}"'%k for k in keys)
+  self.write("backend/mvnw", '#!/usr/bin/env bash\nprintf "%s" %s > build.marker\n'%(body,args))
+  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s" %s > java.marker; fi\n'%(body,args))
+  envfile=self.root/"runtime.env";envfile.write_text("QWEN_PARSER_ENABLED=true\nGEMINI_API_KEY=unit-fake-key\nMAIL_MODE=dev-log\nUNRECOGNIZED=1\n",encoding="utf-8")
+  for key in keys[1:]:self.env.pop(key,None)
+  self.env["AI_CRITERIA_PROVIDER"]="gemini"
+  r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual((self.root/"backend/build.marker").read_text(),"unset|unset|unset|unset|unset")
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"fixture|true|unit-fake-key|gemini|dev-log")
+  self.assertNotIn("unit-fake-key",r.stdout+r.stderr)
  def test_gemini_settings_load_and_old_parser_switch_is_ignored(self):
   # G2 (RT-GEM-PARSER): chat and criteria provider, shared Gemini model and limits pass on; the removed GEMINI_PARSER_ENABLED/GEMINI_MODEL do not.
   keys=["AI_CHAT_PROVIDER","AI_CRITERIA_PROVIDER","GEMINI_CHAT_MODEL","GEMINI_ITINERARY_MODEL","AI_ITINERARY_EXPLANATION","GEMINI_DAILY_LIMIT","GEMINI_PER_MINUTE_LIMIT","GEMINI_PARSER_ENABLED","GEMINI_MODEL"]
