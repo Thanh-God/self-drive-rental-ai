@@ -48,7 +48,7 @@ def main():
         assert not info['State']['Running'] and info['Config']['Image']==manifest['image']
         assert any(Path(m['Source']).resolve()==graph.resolve() and m['Destination']=='/data' and not m['RW'] for m in info['Mounts'])
         osrm=info['Id'];h.run(['docker','start',osrm_name])
-        env.update(SEED_ENABLED='false',GEMINI_PARSER_ENABLED='false',AI_RECOMMENDATION_ENABLED='true',QWEN_PARSER_ENABLED='true',QWEN_MODEL='qwen3:4b',AI_ROUTING_ENABLED='true',PORT='8080',FRONTEND_ORIGIN='http://localhost:5173',OLLAMA_HOST='127.0.0.1:11434',OLLAMA_MODELS='E:/AI_Cache/ollama',OLLAMA_NO_CLOUD='true',OLLAMA_NOPRUNE='true',OLLAMA_MAX_LOADED_MODELS='1')
+        env.update(SEED_ENABLED='false',AI_CHAT_PROVIDER='qwen',AI_CRITERIA_PROVIDER='qwen',AI_RECOMMENDATION_ENABLED='true',QWEN_PARSER_ENABLED='true',QWEN_MODEL='qwen3:4b',AI_ROUTING_ENABLED='true',PORT='8080',FRONTEND_ORIGIN='http://localhost:5173',OLLAMA_HOST='127.0.0.1:11434',OLLAMA_MODELS='E:/AI_Cache/ollama',OLLAMA_NO_CLOUD='true',OLLAMA_NOPRUNE='true',OLLAMA_MAX_LOADED_MODELS='1')
         start(['C:/Users/LENOVO/AppData/Local/Programs/Ollama/ollama.exe','serve'],'ollama')
         start(['E:/Tools/Java/jdk-21.0.12.1+1/bin/java.exe','-jar',str(jar),'--server.address=127.0.0.1'],'backend',REPO/'backend')
         h.wait_json('http://127.0.0.1:8080/api/v1/health',lambda x:x.get('status')=='UP')

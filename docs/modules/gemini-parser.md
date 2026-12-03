@@ -1,25 +1,37 @@
-> Adapter Gemini hiện tắt; luồng chatbox dùng [Qwen cục bộ](local-ai-routing.md). Tài liệu này mô tả adapter dự phòng, không phải cấu hình đang chọn.
+# Đọc nhu cầu thuê xe bằng Gemini
 
-# Adapter Gemini cho trích xuất nhu cầu
+Từ G2 (03/12/2026), `POST /api/v1/ai/criteria/parse` (trang gợi ý xe) mặc định dùng Gemini `gemini-3.5-flash-lite` trên gói miễn phí của Google AI Studio. Qwen cục bộ vẫn chọn được. Mỗi lần khởi động chỉ dùng một provider; provider đã chọn lỗi thì trả lỗi và hướng khách dùng biểu mẫu, không chuyển sang provider còn lại.
 
-`CriteriaParser` là hợp đồng nội bộ cho đầu ra trích xuất chưa đáng tin. `GeminiCriteriaParser` gọi REST `generateContent` bằng Java HttpClient, không dùng SDK mới hoặc truy cập database. Chỉ được tạo bean khi `app.gemini-parser-enabled=true`; mặc định false.
+## Cấu hình
 
-Đây là lớp adapter chuẩn bị cho hội thoại. Chưa có endpoint parse công khai hoặc nối vào chatbox, chưa có bước làm sạch thông tin riêng, ghép tên chi nhánh với ID, xác nhận mâu thuẫn, hạn mức user/toàn hệ thống hoặc kích hoạt production. Không được bật như một API đã nghiệm thu đầu-cuối.
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `AI_CRITERIA_PROVIDER` | `gemini` | Chỉ nhận `gemini` hoặc `qwen`; giá trị khác làm khởi động thất bại |
+| `GEMINI_API_KEY` | rỗng | Khóa dùng chung với chat. Thiếu khóa thì ứng dụng vẫn chạy, health báo `ai.criteria.readiness=NOT_CONFIGURED` và mỗi lần đọc nhu cầu trả 503 "Chưa cấu hình khóa Gemini để đọc nhu cầu; hãy dùng biểu mẫu." mà không gửi gì đi |
+| `GEMINI_CHAT_MODEL` | `gemini-3.5-flash-lite` | Một model chung cho chat và đọc nhu cầu |
+| `GEMINI_DAILY_LIMIT`, `GEMINI_PER_MINUTE_LIMIT` | `450`, `12` | Bộ đếm Gemini dùng chung cho chat và đọc nhu cầu, xem [gemini-chat.md](gemini-chat.md) |
+| `QWEN_PARSER_ENABLED` | `false` | Chỉ dùng khi `AI_CRITERIA_PROVIDER=qwen`; chọn qwen mà không bật thì endpoint trả 503 |
 
-Cấu hình backend:
-```dotenv
-GEMINI_PARSER_ENABLED=false
-GEMINI_MODEL=<model chính xác đã xác nhận quyền sử dụng>
-GEMINI_API_KEY=<chỉ lưu trong môi trường backend riêng>
-```
-Không đặt key ở frontend, URL, Git hoặc log. `backend/.env.local` bị Git bỏ qua nhưng Spring không tự nạp; launcher phải nạp biến môi trường. Không ghi đè các cấu hình DB/JWT có sẵn. Giữ false đến khi xác nhận điều kiện tài khoản, dữ liệu, hạn mức và nghiệm thu.
+`app.gemini-parser-enabled` và `GEMINI_MODEL` cũ đã bỏ. Khóa chỉ đặt trong môi trường backend, không đặt ở frontend, URL, Git hoặc log; Spring không tự đọc `backend/.env.local`, launcher phải nạp biến môi trường.
 
-Production host cố định `generativelanguage.googleapis.com`, model phải theo mẫu `gemini-*`, header `x-goog-api-key`, không theo redirect, không tools/function execution hoặc retry tự động. Yêu cầu có system instruction và schema, giới hạn input1000ký tự, candidate1, maxOutputTokens512. Deadline toàn response8giây. Body được đọc hoàn tất rồi từ chối nếu vượt16384ký tự; đây không phải giới hạn bộ nhớ theo streaming. JSON trích xuất tối đa4096ký tự, từ chối field ngoài hợp đồng, field trùng, số thập phân cho trường số nguyên, ngày sai, khoảng ngày đảo và enum/range sai. Không có cam kết 512 token tương đương một số tiền cố định.
+## Hợp đồng
 
-Đầu ra gồm intent, ngày nhận/trả nếu biết, tên chi nhánh, số người, tổng ngân sách, hộp số, unresolvedFields và conflicts. Không trả price/availability/vehicleId/ownerId. Caller tương lai phải tiếp tục đối chiếu catalog và quy tắc booking; schema không xác nhận mô hình đã hiểu đúng câu. `redactedText` là đầu vào đã làm sạch theo hợp đồng caller; adapter không tự bảo đảm phát hiện mọi dữ liệu cá nhân.
+Qwen và Gemini dùng chung `CriteriaExtractionContract`: cùng system prompt, cùng JSON Schema động và cùng bước đọc kết quả.
 
-Chỉ chấp nhận một candidate STOP và một text part; output bị chặn, tool part, JSON không hợp lệ hoặc upstream lỗi được trả lỗi đã loại bỏ nội dung nhạy cảm. HTTP429 giữ ngữ nghĩa hết hạn mức. Không đưa raw lỗi/provider body/key vào exception trả caller.
+- Khi service truyền danh sách chi nhánh khách đã nhắc, model chọn `decision` cho cả câu: `RENTAL` (điền extraction), `CONFLICT` (trả `NEEDS_CLARIFICATION` với `conflicts`) hoặc `OUT_OF_SCOPE`.
+- Schema giới hạn tên chi nhánh trong danh sách, khóa các tiêu chí khách đã nói rõ (`StatedCriteria`), ngân sách tường minh (`ExplicitBudget`) và hộp số (`TransmissionPreference`).
+- Kết quả bị từ chối nếu có field ngoài hợp đồng, field trùng, số thập phân ở trường số nguyên, ngày sai hoặc enum sai; khi đó endpoint trả 503 hướng sang biểu mẫu.
+- Đầu ra không chứa giá, tình trạng xe hay mã xe. Backend vẫn đối chiếu danh mục và quy tắc đặt xe; khách phải xem lại bản nháp trước khi xin gợi ý.
 
-Gói Google AI Pro của ứng dụng và quyền API/project phải được kiểm tra riêng. Một số quyền lợi AI Studio của thuê bao không chứng minh model/API/backend có hạn mức tương ứng. Với chính sách chỉ sử dụng không phát sinh phí, phải xác nhận project và model trước smoke. Không tự chuyển model/tier hoặc bật billing khi hết quota. Ngày hết hạn gói ứng dụng không tự là ngày mọi quyền API kết thúc.
+Gemini nhận schema qua `generationConfig.responseJsonSchema`. Google từ chối `enum` trên kiểu số nguyên (HTTP 400, kiểm tra 03/12/2026), nên trước khi gửi, số nguyên cố định được đổi thành `minimum` = `maximum`, enum chỉ có null thành `type: null`, và `oneOf` thành `anyOf`. Các ràng buộc khác giữ nguyên.
 
-Tham khảo [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key), [GenerateContent REST](https://ai.google.dev/api/generate-content), [structured outputs](https://ai.google.dev/gemini-api/docs/structured-output). Adapter hiện dùng responseMimeType/responseSchema thuộc bề mặt tương thích GenerateContent được tài liệu REST mô tả; trước smoke phải xác minh model thực hỗ trợ và rà soát lộ trình responseFormat mới. Không coi kiểm thử máy chủ cục bộ là xác nhận model thực hỗ trợ request.
+## Vận chuyển và giới hạn
+
+- Host cố định `generativelanguage.googleapis.com`, model theo mẫu `gemini-*`, khóa gửi bằng header `x-goog-api-key`, không theo redirect, không tools và không tự thử lại.
+- Yêu cầu: input tối đa 1000 ký tự, một candidate, temperature 0.1, maxOutputTokens 1024. Body trả về tối đa 32 KiB; nội dung JSON tối đa 4096 ký tự.
+- Chỉ nhận một candidate `STOP` với một text part (cho phép thêm `thoughtSignature` dạng chuỗi). Bị chặn, `MAX_TOKENS`, tool part, nhiều candidate hoặc JSON hỏng đều trả 503.
+- Hết lượt ngày hoặc phút của bộ đếm chung trả 429 trước khi gửi; Google trả 429 thì endpoint cũng trả 429. Thông báo không chứa khóa hoặc nội dung lỗi gốc của Google.
+- Lỗi provider, hết thời gian hoặc thiếu khóa không trừ lượt hỏi trong ngày của khách (6 lượt), giống Qwen.
+- Chẩn đoán ghi `Provider.GEMINI` cùng nguyên nhân (`SUCCESS`, `DISABLED`, `QUOTA`, `DAILY_LIMIT`, `SCHEMA_INVALID`...).
+
+Tham khảo [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key), [GenerateContent REST](https://ai.google.dev/api/generate-content), [structured outputs](https://ai.google.dev/gemini-api/docs/structured-output).

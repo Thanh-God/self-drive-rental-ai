@@ -10,9 +10,9 @@ def resolve_proof(value):
 
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
 AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
-AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\n'
+AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\n'
 # P2-M2.5: the itinerary proof needs live Qwen and the regional OSRM that run-routing-proof.py starts on 127.0.0.1:5000.
-ITINERARY_SETTINGS='app.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.gemini-parser-enabled=false\napp.ai-routing-enabled=true\n'
+ITINERARY_SETTINGS='app.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\napp.ai-routing-enabled=true\n'
 # P4-M4.4 (L9): the remaining-rent proof needs rental balance on; it runs without a deposit (as RentalBalanceRefundHttpTest).
 RENTAL_BALANCE_SETTINGS='app.rental-balance-enabled=true\napp.rental-balance-demo=true\n'
 

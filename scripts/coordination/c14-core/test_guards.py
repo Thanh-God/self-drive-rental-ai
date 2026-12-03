@@ -70,7 +70,7 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser')
         proof=Path('verify-itinerary.cjs')
         settings=module.proof_settings(proof,itinerary=True)
-        for line in ('app.qwen-parser-enabled=true','app.ai-routing-enabled=true','app.qwen-model=qwen3:8b','app.gemini-parser-enabled=false'):self.assertIn(line,settings)
+        for line in ('app.qwen-parser-enabled=true','app.ai-routing-enabled=true','app.qwen-model=qwen3:8b','app.ai-criteria-provider=qwen'):self.assertIn(line,settings)
         self.assertNotIn('ai-recommendation-enabled',settings)
         with self.assertRaises(AssertionError):module.proof_settings(proof)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),itinerary=True)

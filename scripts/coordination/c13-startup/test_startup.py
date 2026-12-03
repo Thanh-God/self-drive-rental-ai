@@ -60,6 +60,16 @@ class StartupGuards(unittest.TestCase):
   self.env["AI_ROUTING_ENABLED"]="false"
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
   self.assertEqual((self.root/"backend/java.marker").read_text(),"true|true|true|false|unset")
+ def test_gemini_settings_load_and_old_parser_switch_is_ignored(self):
+  # G2 (RT-GEM-PARSER): chat and criteria provider, shared Gemini model and limits pass on; the removed GEMINI_PARSER_ENABLED/GEMINI_MODEL do not.
+  keys=["AI_CHAT_PROVIDER","AI_CRITERIA_PROVIDER","GEMINI_CHAT_MODEL","GEMINI_DAILY_LIMIT","GEMINI_PER_MINUTE_LIMIT","GEMINI_PARSER_ENABLED","GEMINI_MODEL"]
+  body="|".join('%s' for _ in keys);args=" ".join('"${%s:-unset}"'%k for k in keys)
+  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s" %s > java.marker; fi\n'%(body,args))
+  envfile=self.root/"gemini.env";envfile.write_text("AI_CHAT_PROVIDER=gemini\nAI_CRITERIA_PROVIDER=qwen\nGEMINI_CHAT_MODEL=gemini-3.5-flash-lite\nGEMINI_DAILY_LIMIT=450\nGEMINI_PER_MINUTE_LIMIT=12\nGEMINI_PARSER_ENABLED=true\nGEMINI_MODEL=old\n",encoding="utf-8")
+  for key in keys:self.env.pop(key,None)
+  self.env["AI_CRITERIA_PROVIDER"]="gemini"
+  r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"gemini|gemini|gemini-3.5-flash-lite|450|12|unset|unset")
  def test_frontend_invalid_port(self):
   self.env["FRONTEND_PORT"]="65536";r=self.frontend();self.assertEqual(r.returncode,2);self.no_build()
  def test_email_settings_load_as_data_and_existing_shell_wins(self):
