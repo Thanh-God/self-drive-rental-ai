@@ -54,7 +54,7 @@ async function main() {
     await page.getByRole('alert').filter({ hasText: 'Email chưa được xác thực' }).waitFor();
     check('Banner names what is blocked', (await page.getByRole('alert').filter({ hasText: 'Email chưa được xác thực' }).innerText()).includes('đặt xe, đặt cọc hoặc dùng AI'), true);
     // The licence declaration stays open while unverified (a quote needs one; this is the existing booking rule).
-    await page.goto(base + '/user/profile');
+    await page.goto(base + '/user/profile'); await page.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await page.getByLabel('Số giấy phép', { exact: true }).fill('SYNTHETIC-EV1-BROWSER');
     await page.getByLabel('Hệ giấy phép', { exact: true }).selectOption('VN_2025'); await page.getByLabel('Hạng bằng', { exact: true }).selectOption('B'); await page.getByLabel('Ngày hết hạn', { exact: true }).fill('2035-12-31');
     wait = page.waitForResponse(r => r.url().endsWith('/me/license') && r.request().method() === 'PUT');

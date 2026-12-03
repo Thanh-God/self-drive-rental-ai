@@ -44,7 +44,7 @@ async function main() {
     const synthetic = await browser.newPage({ viewport: { width: 320, height: 160 } });
     await synthetic.setContent('<html lang="vi"><body style="background:#eee;font:20px sans-serif;padding:20px">GPLX GIẢ LẬP<br>CHỈ DÙNG KIỂM THỬ<br>Không phải giấy tờ thật</body></html>');
     const image = await synthetic.screenshot(); await synthetic.close();
-    await customer.goto(base + '/user/profile');
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await customer.getByLabel('Số giấy phép', { exact: true }).fill('SYNTHETIC-PHOTO-BROWSER');
     await customer.getByLabel('Hệ giấy phép', { exact: true }).selectOption('VN_2025');
     await customer.getByLabel('Hạng bằng', { exact: true }).selectOption('B');
@@ -75,7 +75,7 @@ async function main() {
     check('Rejection names the photos', /ảnh hai mặt GPLX/.test(JSON.stringify(direct.body)), true);
     check('No booking created on failure', sql('SELECT COUNT(*) FROM bookings'), '0');
 
-    await customer.goto(base + '/user/profile');
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await customer.getByLabel('Ảnh mặt trước', { exact: true }).setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
     await customer.getByLabel('Ảnh mặt sau', { exact: true }).setInputFiles({ name: 'synthetic-back.png', mimeType: 'image/png', buffer: image });
     response = customer.waitForResponse(r => r.url().endsWith('/me/license/photos') && r.request().method() === 'PUT');
@@ -91,7 +91,7 @@ async function main() {
       check('UI upload two real PNG files', (await wait).status(), 200);
       await customer.getByText('Chờ kiểm tra hồ sơ', { exact: true }).waitFor();
     }
-    await upload(); await customer.reload();
+    await upload(); await customer.reload(); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await customer.getByRole('button', { name: 'Xem hai mặt GPLX', exact: true }).click();
     await customer.getByAltText('Ảnh GPLX mặt trước').waitFor();
     await customer.waitForFunction(() => [...document.querySelectorAll('img[alt^="Ảnh GPLX"]')].every(i => i.complete && i.naturalWidth > 0));
@@ -115,7 +115,7 @@ async function main() {
     check('Confirmation blocked before document review', (await request(staff, '/bookings/' + id + '/actions', 'POST', { next: 'CONFIRMED', version: 0 })).status, 400);
     const license = (await request(user, '/me/license')).body;
     check('Wrong branch cannot review', (await request(wrongStaff, '/bookings/' + id + '/license-photo-review', 'POST', { version: license.version, approve: true, reason: 'Forbidden fixture attempt' })).status, 404);
-    await operator.goto(base + '/staff/bookings/' + id);
+    await operator.goto(base + '/staff/bookings/' + id); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();
     const panel = operator.getByRole('region', { name: 'Ảnh GPLX', exact: true });
     await panel.getByRole('button', { name: 'Xem hai mặt GPLX', exact: true }).click();
     await panel.getByAltText('Ảnh GPLX mặt sau').waitFor();
@@ -124,11 +124,11 @@ async function main() {
     response = operator.waitForResponse(r => r.url().endsWith('/license-photo-review'));
     await panel.getByRole('button', { name: 'Lưu kiểm tra hồ sơ', exact: true }).click();
     check('Staff requests changes via UI', (await response).status(), 200);
-    await customer.goto(base + '/user/profile'); await customer.getByText('Yêu cầu bổ sung', { exact: true }).waitFor();
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click(); await customer.getByText('Yêu cầu bổ sung', { exact: true }).waitFor();
     const oldFiles = fs.readdirSync(path.join(out, 'private-license-photos'));
     await upload();
     check('Superseded files removed', oldFiles.every(name => !fs.existsSync(path.join(out, 'private-license-photos', name))), true);
-    await operator.reload();
+    await operator.reload(); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();
     await panel.getByLabel('Kết quả kiểm tra', { exact: true }).selectOption('APPROVED');
     await panel.getByLabel('Nhận xét kiểm tra', { exact: true }).fill('Ảnh giả lập đạt kiểm tra hồ sơ; chưa đối chiếu bản gốc.');
     response = operator.waitForResponse(r => r.url().endsWith('/license-photo-review'));
@@ -142,7 +142,7 @@ async function main() {
     await operator.getByRole('button', { name: 'Xác nhận đơn thuê', exact: true }).click();
     check('Staff confirms after photo approval', (await response).status(), 200);
     check('Confirmed SQL readback', sql(`SELECT status FROM bookings WHERE id='${id}'`), 'CONFIRMED');
-    await customer.goto(base + '/user/profile'); await upload();
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click(); await upload();
     check('Replacement resets prior approval', sql("SELECT photo_review_status,status FROM driver_licenses WHERE user_id='demo-user'"), 'PENDING\tPENDING');
     const hidden = await page(wrongStaff);
     const forbiddenRead = hidden.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/bookings/' + id);

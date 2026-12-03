@@ -52,7 +52,7 @@ async function main() {
     const p = await c.newPage(); pages.push(p); p.setDefaultTimeout(15000);
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); }); return p;
   }
-  async function open(p, area, id) { const r = p.waitForResponse(x => new URL(x.url()).pathname === '/api/v1/bookings/' + id && x.request().method() === 'GET'); await p.goto(base + `/${area}/bookings/${id}`); check(area + ' opens ' + id, (await r).status(), 200); await p.getByRole('heading', { level: 1 }).first().waitFor(); }
+  async function open(p, area, id) { const r = p.waitForResponse(x => new URL(x.url()).pathname === '/api/v1/bookings/' + id && x.request().method() === 'GET'); await p.goto(base + `/${area}/bookings/${id}`); check(area + ' opens ' + id, (await r).status(), 200); await p.getByRole('heading', { level: 1 }).first().waitFor(); if(area!=='user') { await p.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); } }
   async function shot(p, name, region) { if (region) await region.scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(out, name + '.png'), fullPage: false }); check(name + ' no horizontal overflow', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); }
   async function apiBooking(vehicle, from, to) {
     const q = await req(user, '/bookings/quote', 'POST', { vehicleId: vehicle, pickupBranchId: 'dn', returnBranchId: 'dn', pickupDate: day(from), returnDate: day(to) });

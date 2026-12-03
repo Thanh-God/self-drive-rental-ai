@@ -23,7 +23,7 @@ function stamp(offset, end=false) { return new Date(Date.parse(day(offset)+'T00:
 const dbStamp = value => value.replace('T',' ').replace('Z','');
 const bookingPath = id => '/api/v1/bookings/'+id;
 async function responseFor(p, suffix, method, action) { const wait=p.waitForResponse(r=>new URL(r.url()).pathname===suffix && r.request().method()===method); await action(); return await wait; }
-async function detail(p, role, id) { const r=await responseFor(p,bookingPath(id),'GET',()=>p.goto(base+`/${role}/bookings/${id}`)); check(role+' detail response',r.status(),200); return (await r.json()).booking; }
+async function detail(p, role, id) { const r=await responseFor(p,bookingPath(id),'GET',()=>p.goto(base+`/${role}/bookings/${id}`)); check(role+' detail response',r.status(),200); if(role!=='user') { await p.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); } return (await r.json()).booking; }
 function stable(id) { return sql(`SELECT total,rental_total,one_way_fee,daily_price,rental_days,start_at,end_at,return_policy_version,return_policy_snapshot,return_policy_accepted_at,deposit_amount,deposit_required,deposit_txn_ref FROM bookings WHERE id='${id}'`); }
 async function main() {
   check('database Vietnam date',sql('SELECT DATE(UTC_TIMESTAMP()+INTERVAL 7 HOUR)'),today);
@@ -78,7 +78,7 @@ async function main() {
   }
   try {
     const user=await login('user@example.test'), staff=await login('staff.dn@example.test');
-    await user.goto(base+'/user/profile'); await user.getByLabel('Số giấy phép',{exact:true}).fill('SYNTHETIC-RETURN-G5'); await user.getByLabel('Hệ giấy phép',{exact:true}).selectOption('VN_2025'); await user.getByLabel('Hạng bằng',{exact:true}).selectOption('B'); await user.getByLabel('Ngày hết hạn',{exact:true}).fill('2035-12-31');
+    await user.goto(base+'/user/profile'); await user.getByRole('tab', { name: 'GPLX', exact: true }).click(); await user.getByLabel('Số giấy phép',{exact:true}).fill('SYNTHETIC-RETURN-G5'); await user.getByLabel('Hệ giấy phép',{exact:true}).selectOption('VN_2025'); await user.getByLabel('Hạng bằng',{exact:true}).selectOption('B'); await user.getByLabel('Ngày hết hạn',{exact:true}).fill('2035-12-31');
     let r=await responseFor(user,'/api/v1/me/license','PUT',()=>user.getByRole('button',{name:'Lưu thông tin GPLX',exact:true}).click()); check('License declaration',r.status(),200);
     const imagePage=await browser.newPage(); await imagePage.setContent('<h1>GPLX GIẢ LẬP — KHÔNG PHẢI GIẤY TỜ THẬT</h1>'); const image=await imagePage.screenshot(); await imagePage.close();
     for(const label of ['Ảnh mặt trước','Ảnh mặt sau']) await user.getByLabel(label,{exact:true}).setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:image});
@@ -91,8 +91,9 @@ async function main() {
     await price.check(); check('Missing policy prevents send',await user.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).isDisabled(),true); await agree.check(); await quote(); check('Requote resets policy consent',await agree.isChecked(),false); await price.check(); await agree.check();
     r=await responseFor(user,'/api/v1/bookings','POST',()=>user.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).click()); check('UI create',r.status(),201); const created=await r.json(), id=created.id; await user.waitForURL('**/user/bookings/'+id);
     check('Exactly one request',sql('SELECT COUNT(*) FROM bookings'),'1'); check('Rental total',created.rentalTotal,1300000); check('Fee',created.oneWayFee,0); check('Deposit',created.deposit.amount,390000); check('Policy accepted timestamp exists',Boolean(created.returnPolicy.acceptedAt),true);
-    await detail(staff,'staff',id); const review=staff.getByRole('region',{name:'Ảnh GPLX',exact:true}); await review.getByLabel('Kết quả kiểm tra',{exact:true}).selectOption('APPROVED'); await review.getByLabel('Nhận xét kiểm tra',{exact:true}).fill('SYNTHETIC fixture images only');
+    await detail(staff,'staff',id); await staff.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click(); const review=staff.getByRole('region',{name:'Ảnh GPLX',exact:true}); await review.getByLabel('Kết quả kiểm tra',{exact:true}).selectOption('APPROVED'); await review.getByLabel('Nhận xét kiểm tra',{exact:true}).fill('SYNTHETIC fixture images only');
     r=await responseFor(staff,bookingPath(id)+'/license-photo-review','POST',()=>review.getByRole('button',{name:'Lưu kiểm tra hồ sơ',exact:true}).click()); check('Staff photo review',r.status(),200);
+    await staff.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     r=await responseFor(staff,bookingPath(id)+'/deposit/approve','POST',()=>staff.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click()); check('Staff deposit approval',r.status(),200);
     await detail(user,'user',id); await user.getByRole('button',{name:'Hiển thị mã QR cọc',exact:true}).click(); const qr=user.getByAltText('Mã QR cọc',{exact:true}); await qr.waitFor(); check('QR decoded',await qr.evaluate(async i=>{await i.decode();return i.naturalWidth>0;}),true);
     r=await responseFor(user,bookingPath(id)+'/deposit/report','POST',()=>user.getByRole('button',{name:'Gửi báo đã chuyển khoản',exact:true}).click()); check('USER demo report',r.status(),200); check('Report does not confirm',sql(`SELECT status FROM bookings WHERE id='${id}'`),'PENDING');

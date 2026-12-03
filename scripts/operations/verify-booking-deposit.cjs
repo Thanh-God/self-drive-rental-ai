@@ -24,7 +24,7 @@ async function main() {
   async function page(token) { const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });await context.addInitScript(jwt => localStorage.setItem('kdrive.jwt', jwt), token);const p = await context.newPage();p.setDefaultTimeout(15000);p.on('pageerror', e => errors.push(e.message));return p; }
   const customer = await page(user), operator = await page(staff), manager = await page(admin);
   try {
-    await customer.goto(base + '/user/profile');
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await customer.getByLabel('Số giấy phép', { exact: true }).fill('SYNTHETIC-DEPOSIT-BROWSER');
     await customer.getByLabel('Hệ giấy phép', { exact: true }).selectOption('VN_2025');await customer.getByLabel('Hạng bằng', { exact: true }).selectOption('B');await customer.getByLabel('Ngày hết hạn', { exact: true }).fill('2035-12-31');
     let wait = customer.waitForResponse(r => r.url().endsWith('/me/license') && r.request().method() === 'PUT');await customer.getByRole('button', { name: 'Lưu thông tin GPLX', exact: true }).click();check('Declaration UI', (await wait).status(), 200);
@@ -37,9 +37,9 @@ async function main() {
     await customer.getByRole('checkbox', { name: 'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.', exact: true }).check();wait = customer.waitForResponse(r => r.url().endsWith('/bookings') && r.request().method() === 'POST');await customer.getByRole('button', { name: 'Gửi yêu cầu thuê', exact: true }).click();const r = await wait;check('Request UI', r.status(), 201);const booking = await r.json(), id = booking.id;await customer.waitForURL('**/user/bookings/' + id);
     check('Deposit 30 percent rental', booking.deposit.amount, 390000);check('One booking', sql('select count(*) from bookings'), '1');
     await customer.getByText('Chờ kiểm tra hồ sơ', { exact: true }).first().waitFor();check('No checkout before approval', await customer.getByRole('button', { name: 'Thanh toán cọc thử nghiệm' }).count(), 0);
-    await operator.goto(base + '/staff/bookings/' + id);const panel = operator.getByRole('region', { name: 'Ảnh GPLX', exact: true });
+    await operator.goto(base + '/staff/bookings/' + id); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();const panel = operator.getByRole('region', { name: 'Ảnh GPLX', exact: true });
     await panel.getByLabel('Kết quả kiểm tra', { exact: true }).selectOption('APPROVED');await panel.getByLabel('Nhận xét kiểm tra', { exact: true }).fill('Ảnh giả lập, chưa đối chiếu bản gốc.');wait = operator.waitForResponse(r => r.url().endsWith('/license-photo-review'));await panel.getByRole('button', { name: 'Lưu kiểm tra hồ sơ', exact: true }).click();check('Photo review UI', (await wait).status(), 200);
-    wait = operator.waitForResponse(r => r.url().endsWith('/deposit/approve'));await operator.getByRole('button', { name: 'Duyệt hồ sơ và yêu cầu đóng cọc', exact: true }).click();check('Approve deposit UI', (await wait).status(), 200);
+    await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); wait = operator.waitForResponse(r => r.url().endsWith('/deposit/approve'));await operator.getByRole('button', { name: 'Duyệt hồ sơ và yêu cầu đóng cọc', exact: true }).click();check('Approve deposit UI', (await wait).status(), 200);
     check('Still pending after approval', (await req(user, '/bookings/' + id)).body.booking.status, 'PENDING');
     await customer.reload();await customer.getByRole('button', { name: 'Thanh toán cọc thử nghiệm' }).waitFor();
     check('Progress matches deposit stage', await customer.getByRole('region', { name: 'Tiến trình đơn thuê', exact: true }).getByText('Hiện tại: Chờ đóng cọc', { exact: true }).count(), 1);
@@ -54,12 +54,12 @@ async function main() {
     await customer.goto(base + '/user/bookings/' + id);await customer.getByText('Đã ghi nhận cọc cho đơn', { exact: true }).waitFor();check('Backend confirmed', (await req(user, '/bookings/' + id)).body.booking.status, 'CONFIRMED');check('One contract', sql('select count(*) from contracts'), '1');
     await customer.screenshot({ path: path.join(out, 'customer-confirmed-deposit.png'), fullPage: true });
     await manager.goto(base + '/admin/payments');await manager.getByRole('heading', { name: 'Cọc và hoàn tiền · Sandbox' }).waitFor();await manager.getByText('Không có yêu cầu hoàn phù hợp bộ lọc.', { exact: true }).waitFor(); // P4-M4.4: empty state since qr-ux-g3
-    await manager.goto(base + '/admin/bookings/' + id);await manager.getByText('Lịch sử xử lý cọc', { exact: true }).click();
+    await manager.goto(base + '/admin/bookings/' + id); await manager.getByRole('tab', { name: 'Thanh toán', exact: true }).click();await manager.getByText('Lịch sử xử lý cọc', { exact: true }).click();
     check('Admin sees deposit audit trail', await manager.getByText(/Xác nhận đơn từ cọc/).count(), 1);
     // Isolated fixture only: simulate that the booked pickup day has elapsed without delivery.
     // No application date-edit operation or provider payment is implied by this setup.
     sql(`update bookings set start_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 DAY),end_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY) where id='${id}'`);
-    await operator.goto(base + '/staff/bookings/' + id);
+    await operator.goto(base + '/staff/bookings/' + id); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     await operator.getByLabel('Đã liên hệ khách', { exact: true }).check();await operator.getByLabel('Xe chưa thực sự được giao', { exact: true }).check();
     // L9 (Q9): Staff confirms the customer did not cancel before the pickup day ended; the reason names channel and time.
     await operator.getByLabel('Khách không báo hủy trước khi hết ngày nhận', { exact: true }).check();

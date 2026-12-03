@@ -89,7 +89,7 @@ async function main(){
   const quote=await call('POST','/bookings/quote',user,input);if(quote.status!==200)console.error('quote refused: '+JSON.stringify(quote.body));check('Quote one-way trip',quote.status,200);
   const booking=await call('POST','/bookings',user,{...input,expectedTotal:quote.body.total});if(booking.status!==201)console.error('booking refused: '+JSON.stringify(booking.body));check('Booking created',booking.status,201);
   const versionBefore=(await call('GET','/bookings/'+booking.body.id,user)).body.booking.version;
-  await signIn('user@example.test');await page.goto(origin+'/user/bookings/'+booking.body.id);
+  await signIn('user@example.test');await page.goto(origin+'/user/bookings/'+booking.body.id); await page.getByRole('tab', { name: 'Lộ trình chuyến đi', exact: true }).click();
   const panel=page.getByRole('region',{name:'Gợi ý lộ trình'});await panel.waitFor();
   const first=page.waitForResponse(r=>r.url().endsWith('/ai/trip-routes/suggest'),{timeout:ROUTE_TIMEOUT});
   await panel.getByLabel(/Giờ khởi hành ngày nhận xe/).fill('09:00');
@@ -149,7 +149,7 @@ async function main(){
   await page.screenshot({path:path.join(out,'trip-route-booking-stops-1440.png'),fullPage:true});
 
   // 6. Itinerary page, manual mode: the Hà Nội sample branch has no coordinates -> explained refusal; dn -> test branch works.
-  await page.goto(origin+'/ai/itinerary');const manual=page.getByRole('region',{name:'Gợi ý lộ trình'});await manual.waitFor();
+  await page.goto(origin+'/ai/itinerary'); await page.getByRole('tab', { name: 'Lộ trình chuyến đi', exact: true }).click();const manual=page.getByRole('region',{name:'Gợi ý lộ trình'});await manual.waitFor();
   const form=manual.getByRole('form',{name:'Chọn chuyến'});
   await form.getByLabel('Chi nhánh nhận').selectOption('dn');await form.getByLabel('Chi nhánh trả').selectOption('hn');await form.getByLabel('Ngày đi').fill(bookingDate);
   await form.getByRole('button',{name:'Xem gợi ý lộ trình'}).click();

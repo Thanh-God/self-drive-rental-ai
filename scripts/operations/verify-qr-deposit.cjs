@@ -20,7 +20,7 @@ async function main() {
   async function page(token, permissions = []) { const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });if (permissions.length) await context.grantPermissions(permissions, { origin: base });await context.addInitScript(jwt => localStorage.setItem('kdrive.jwt', jwt), token);const p = await context.newPage();p.setDefaultTimeout(15000);p.on('pageerror', e => errors.push(e.message));return p; }
   const customer = await page(user, ['clipboard-read', 'clipboard-write']), operator = await page(staff), manager = await page(admin);
   try {
-    await customer.goto(base + '/user/profile');
+    await customer.goto(base + '/user/profile'); await customer.getByRole('tab', { name: 'GPLX', exact: true }).click();
     await customer.getByLabel('Số giấy phép', { exact: true }).fill('SYNTHETIC-DEPOSIT-BROWSER');
     await customer.getByLabel('Hệ giấy phép', { exact: true }).selectOption('VN_2025');await customer.getByLabel('Hạng bằng', { exact: true }).selectOption('B');await customer.getByLabel('Ngày hết hạn', { exact: true }).fill('2035-12-31');
     let wait = customer.waitForResponse(r => r.url().endsWith('/me/license') && r.request().method() === 'PUT');await customer.getByRole('button', { name: 'Lưu thông tin GPLX', exact: true }).click();check('Declaration UI', (await wait).status(), 200);
@@ -46,9 +46,9 @@ async function main() {
     }
     await customer.getByText('Chờ kiểm tra hồ sơ', { exact: true }).first().waitFor();check('No checkout before approval', await customer.getByRole('button', { name: 'Thanh toán cọc thử nghiệm' }).count(), 0);
     await queueStage('AWAITING_APPROVAL', 'Chờ kiểm tra hồ sơ');
-    await operator.goto(base + '/staff/bookings/' + id);const panel = operator.getByRole('region', { name: 'Ảnh GPLX', exact: true });
+    await operator.goto(base + '/staff/bookings/' + id); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();const panel = operator.getByRole('region', { name: 'Ảnh GPLX', exact: true });
     await panel.getByLabel('Kết quả kiểm tra', { exact: true }).selectOption('APPROVED');await panel.getByLabel('Nhận xét kiểm tra', { exact: true }).fill('Ảnh giả lập, chưa đối chiếu bản gốc.');wait = operator.waitForResponse(r => r.url().endsWith('/license-photo-review'));await panel.getByRole('button', { name: 'Lưu kiểm tra hồ sơ', exact: true }).click();check('Photo review UI', (await wait).status(), 200);
-    wait = operator.waitForResponse(r => r.url().endsWith('/deposit/approve'));await operator.getByRole('button', { name: 'Duyệt hồ sơ và tạo mã QR cọc', exact: true }).click();check('Approve deposit UI', (await wait).status(), 200);
+    await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); wait = operator.waitForResponse(r => r.url().endsWith('/deposit/approve'));await operator.getByRole('button', { name: 'Duyệt hồ sơ và tạo mã QR cọc', exact: true }).click();check('Approve deposit UI', (await wait).status(), 200);
     check('Still pending after approval', (await req(user, '/bookings/' + id)).body.booking.status, 'PENDING');
     await queueStage('AWAITING_TRANSFER','Chờ khách chuyển cọc');
     await customer.goto(base + '/user/bookings/' + id);
@@ -162,7 +162,7 @@ async function main() {
         while(Date.now()<t+1000) await new Promise(r=>setTimeout(r,200));
       }
       transferTimes[ref]=t;
-      await operator.goto(base+'/staff/bookings/'+target);
+      await operator.goto(base+'/staff/bookings/'+target); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
       await operator.getByLabel('Mã tham chiếu giao dịch',{exact:true}).fill(ref);
       await operator.getByLabel('Số tiền thực nhận (VND)',{exact:true}).fill(String(amount));
       const timeInput=operator.getByLabel('Thời điểm chuyển (giờ VN)',{exact:true});
@@ -208,14 +208,14 @@ async function main() {
     await customer.screenshot({path:path.join(out,'user-partial-qr.png'),fullPage:true});
     check('Partial missing amount',(await req(user,'/bookings/'+id)).body.booking.deposit.missingAmount,190000);
     await queueStage('RECEIVED_INCOMPLETE','Cần đối soát khoản nhận');
-    await operator.goto(base+'/staff/bookings/'+id);
+    await operator.goto(base+'/staff/bookings/'+id); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     const detail=operator.getByRole('region',{name:'Chi tiết đối soát cọc QR',exact:true});
     await detail.getByText('Tổng đã nhận (lịch sử)',{exact:true}).waitFor();
     check('Staff detail partial history',await detail.textContent().then(t=>t.includes('200.000')),true);
     await operator.screenshot({path:path.join(out,'staff-partial-detail.png'),fullPage:true});
     const beforeRead=sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))');
     await operator.route('**/api/v1/bookings/'+id+'/deposit',route=>route.abort(),{times:1});
-    await operator.goto(base+'/staff/bookings/'+id);
+    await operator.goto(base+'/staff/bookings/'+id); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     await operator.getByRole('button',{name:'Tải lại',exact:true}).waitFor();
     await operator.screenshot({path:path.join(out,'staff-read-error.png'),fullPage:true});
     await operator.getByRole('button',{name:'Tải lại',exact:true}).click();
@@ -278,14 +278,14 @@ async function main() {
     // the isolated booking is switched to v1 by SQL before approval (labelled legacy fixture; v2 is covered natively).
     check('Fixture B saved with the L6 policy',sql(`select deposit_policy from bookings where id='${id2}'`),'demo-qr-manual-30-v2');
     sql(`update bookings set deposit_policy='demo-qr-manual-30-v1' where id='${id2}'`);check('Fixture B legacy v1 policy (SQL, isolated)',sql(`select deposit_policy from bookings where id='${id2}'`),'demo-qr-manual-30-v1');
-    await operator.goto(base+'/staff/bookings/'+id2);const panel2=operator.getByRole('region',{name:'Ảnh GPLX',exact:true});
+    await operator.goto(base+'/staff/bookings/'+id2); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();const panel2=operator.getByRole('region',{name:'Ảnh GPLX',exact:true});
     await panel2.getByLabel('Kết quả kiểm tra',{exact:true}).selectOption('APPROVED');await panel2.getByLabel('Nhận xét kiểm tra',{exact:true}).fill('Ảnh giả lập, chưa đối chiếu bản gốc.');wait=operator.waitForResponse(r=>r.url().endsWith('/license-photo-review'));await panel2.getByRole('button',{name:'Lưu kiểm tra hồ sơ',exact:true}).click();check('Fixture B photo review',(await wait).status(),200);
-    wait=operator.waitForResponse(r=>r.url().endsWith('/deposit/approve'));await operator.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click();check('Fixture B approve deposit',(await wait).status(),200);
+    await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); wait=operator.waitForResponse(r=>r.url().endsWith('/deposit/approve'));await operator.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click();check('Fixture B approve deposit',(await wait).status(),200);
     await verify('BROWSER-C',dep2,id2);
     check('Fixture B confirmed by full deposit',(await req(user,'/bookings/'+id2)).body.booking.status,'CONFIRMED');
     // L6 (Q6): pickup-branch Staff may cancel before the pickup day (business cause); the customer's late cancellation is
     // recorded here by Admin as before.
-    await operator.goto(base+'/staff/bookings/'+id2);await operator.getByText('Hiện tại: Đã xác nhận',{exact:true}).waitFor();
+    await operator.goto(base+'/staff/bookings/'+id2); await operator.getByText('Hiện tại: Đã xác nhận',{exact:true}).waitFor();
     check('Staff may cancel before pickup day (L6 Q6)',await operator.getByLabel('Chuyển trạng thái',{exact:true}).locator('option[value="CANCELLED"]').count(),1);
     await manager.goto(base+'/admin/bookings/'+id2);
     await manager.getByLabel('Chuyển trạng thái',{exact:true}).selectOption('CANCELLED');
@@ -349,7 +349,7 @@ async function main() {
     const approved2=Date.parse((await req(user,'/bookings/'+id2)).body.booking.deposit.approvedAt);
     const before2=Math.ceil(approved2/1000)*1000+1000, after2=Math.ceil(closed2/1000)*1000+1000;
     check('D3 fixture: before-closure transfer time lies between approval and cancellation',before2>=approved2 && before2<closed2,true);
-    await operator.goto(base+'/staff/bookings/'+id2);
+    await operator.goto(base+'/staff/bookings/'+id2); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     check('D3 Staff sees closed-booking policy warning',await visible(operator.getByLabel('Cảnh báo đơn đã hủy',{exact:true})).then(t=>t.includes('Khoản chuyển từ thời điểm đó trở đi được hoàn toàn bộ')),true);
     await verify('D3-BEFORE',100000,id2,{at:before2});
     await verify('D3-AFTER',70000,id2,{at:after2});
@@ -395,9 +395,9 @@ async function main() {
     wait=customer.waitForResponse(r=>r.url().endsWith('/bookings/quote'));await customer.getByRole('button',{name:'Kiểm tra lịch & báo giá',exact:true}).click();check('Fixture C quote',(await wait).status(),200);
     await customer.getByRole('checkbox',{name:'Tôi xác nhận thời gian, chi nhánh và tổng báo giá.',exact:true}).check();wait=customer.waitForResponse(r=>r.url().endsWith('/bookings') && r.request().method()==='POST');await customer.getByRole('button',{name:'Gửi yêu cầu thuê',exact:true}).click();
     const r3=await wait;check('Fixture C request',r3.status(),201);const b3=await r3.json(),id3=b3.id,dep3=b3.deposit.amount;await customer.waitForURL('**/user/bookings/'+id3);
-    await operator.goto(base+'/staff/bookings/'+id3);const panel3=operator.getByRole('region',{name:'Ảnh GPLX',exact:true});
+    await operator.goto(base+'/staff/bookings/'+id3); await operator.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click();const panel3=operator.getByRole('region',{name:'Ảnh GPLX',exact:true});
     await panel3.getByLabel('Kết quả kiểm tra',{exact:true}).selectOption('APPROVED');await panel3.getByLabel('Nhận xét kiểm tra',{exact:true}).fill('Ảnh giả lập, chưa đối chiếu bản gốc.');wait=operator.waitForResponse(r=>r.url().endsWith('/license-photo-review'));await panel3.getByRole('button',{name:'Lưu kiểm tra hồ sơ',exact:true}).click();check('Fixture C photo review',(await wait).status(),200);
-    wait=operator.waitForResponse(r=>r.url().endsWith('/deposit/approve'));await operator.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click();check('Fixture C approve deposit',(await wait).status(),200);
+    await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click(); wait=operator.waitForResponse(r=>r.url().endsWith('/deposit/approve'));await operator.getByRole('button',{name:'Duyệt hồ sơ và tạo mã QR cọc',exact:true}).click();check('Fixture C approve deposit',(await wait).status(),200);
     check('Other USER cannot report for C',(await req(other,`/bookings/${id3}/deposit/report`,'POST',{idempotencyKey:'report-'+id3})).status,404);
     sql(`update bookings set deposit_approved_at=timestampadd(MINUTE,-120,utc_timestamp(6)),payment_due_at=timestampadd(MINUTE,-90,utc_timestamp(6)),review_due_at=timestampadd(MINUTE,-60,utc_timestamp(6)),original_hold_until=timestampadd(MINUTE,-60,utc_timestamp(6)),expires_at=timestampadd(MINUTE,-60,utc_timestamp(6)) where id='${id3}' and status='PENDING'`);
     check('LABELLED past-dated fixture C applied (isolated schema only)',sql(`select concat(status,':',payment_due_at<utc_timestamp(6),':',expires_at<utc_timestamp(6)) from bookings where id='${id3}'`),'PENDING:1:1');
@@ -410,7 +410,7 @@ async function main() {
     check('Rejected late report does not extend hold',sql(`select expires_at<utc_timestamp(6) from bookings where id='${id3}'`),'1');
     await customer.screenshot({path:path.join(out,'user-expired-fixture-c.png'),fullPage:true});
     // G5-F01: pickup Staff records the late DEMO receipt through the UI on the expired booking, with the refund warning.
-    await operator.goto(base+'/staff/bookings/'+id3);
+    await operator.goto(base+'/staff/bookings/'+id3); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     check('Staff sees late-receipt refund warning on expired booking',await visible(operator.getByLabel('Cảnh báo đơn hết hạn',{exact:true})).then(t=>t.includes('không xác nhận đơn, không giành lại lịch và được đưa vào hoàn')),true);
     await verify('BROWSER-LATE',dep3,id3);
     check('Late receipt never confirms C',(await req(user,'/bookings/'+id3)).body.booking.status==='CONFIRMED',false);
@@ -430,7 +430,7 @@ async function main() {
     check('USER sees historical total, not money held',late3Text.includes(`Tổng đã nhận (lịch sử): ${vnd(dep3)}`) && late3Text.includes('không phải số tiền hệ thống đang giữ'),true);
     check('USER late refund approved but not refunded',await visible(customer.getByRole('region',{name:'Tình trạng hoàn của bạn',exact:true})).then(t=>t.includes('Đã duyệt, chưa hoàn tiền') && t.includes('Đã hoàn (đã xác minh): 0 ₫')),true);
     await customer.screenshot({path:path.join(out,'user-expired-late-money-c.png'),fullPage:true});
-    await operator.goto(base+'/staff/bookings/'+id3);
+    await operator.goto(base+'/staff/bookings/'+id3); await operator.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
     const staff3=await visible(operator.getByRole('region',{name:'Chi tiết đối soát cọc QR',exact:true}));
     check('Staff sees expired stage and late warnings for C',staff3.includes('Đã hết hạn') && staff3.includes('Có khoản chuyển từ hạn đóng cọc trở đi'),true);
     await operator.screenshot({path:path.join(out,'staff-expired-late-money-c.png'),fullPage:true});

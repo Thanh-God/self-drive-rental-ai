@@ -34,7 +34,7 @@ async function main(){
   const r=await responseFor(p,'/api/v1/auth/login','POST',()=>p.getByRole('button',{name:'Đăng nhập',exact:true}).click());check('Login '+email,r.status(),200);await p.waitForURL(u=>!u.pathname.endsWith('/login'));return p;
  }
  async function shot(p,name){await p.screenshot({path:path.join(out,name+'.png'),fullPage:true});check(name+' no horizontal overflow',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
- async function detail(p,role,id){const r=await responseFor(p,'/api/v1/bookings/'+id,'GET',()=>p.goto(base+`/${role}/bookings/${id}`));check(role+' detail '+id.slice(0,8),r.status(),200);await p.getByRole('heading',{name:'Hồ sơ sự cố',exact:true}).waitFor();return (await r.json()).booking;}
+ async function detail(p,role,id){const r=await responseFor(p,'/api/v1/bookings/'+id,'GET',()=>p.goto(base+`/${role}/bookings/${id}`));check(role+' detail '+id.slice(0,8),r.status(),200);if(role!=='user') { await p.getByRole('tab', { name: 'Sự cố', exact: true }).click(); } await p.getByRole('heading',{name:'Hồ sơ sự cố',exact:true}).waitFor();return (await r.json()).booking;}
  const incidents=p=>p.locator('section.panel').filter({has:p.getByRole('heading',{name:'Hồ sơ sự cố',exact:true})});
  const caseCard=(p,ref)=>incidents(p).locator('article').filter({hasText:'Tài liệu: '+ref});
  async function profile(p){const r=await responseFor(p,'/api/v1/incidents/my-claims','GET',()=>p.goto(base+'/user/profile'));check('Profile claims HTTP',r.status(),200);const claims=p.getByRole('region',{name:'Yêu cầu bồi thường của tôi',exact:true}),fines=p.getByRole('region',{name:'Thông báo vi phạm của tôi',exact:true});await claims.getByText(/Chưa có yêu cầu bồi thường|Yêu cầu bồi thường:/).first().waitFor();await fines.getByText(/Chưa có thông báo vi phạm|Thông báo TS10/).first().waitFor();return {claims,fines,body:await r.json()};}
@@ -43,7 +43,7 @@ async function main(){
  try{
   const user=await login('user@example.test'),staff=await login('staff.dn@example.test'),admin=await login('admin@example.test'),wrong=await login('staff.hn@example.test');
   // GPLX declaration + both synthetic photo sides through the real profile UI (needed to send a booking).
-  await user.goto(base+'/user/profile');await user.getByLabel('Số giấy phép',{exact:true}).fill('SYNTHETIC-TS10-GV');await user.getByLabel('Hệ giấy phép',{exact:true}).selectOption('VN_2025');await user.getByLabel('Hạng bằng',{exact:true}).selectOption('B');await user.getByLabel('Ngày hết hạn',{exact:true}).fill('2035-12-31');
+  await user.goto(base+'/user/profile'); await user.getByRole('tab', { name: 'GPLX', exact: true }).click();await user.getByLabel('Số giấy phép',{exact:true}).fill('SYNTHETIC-TS10-GV');await user.getByLabel('Hệ giấy phép',{exact:true}).selectOption('VN_2025');await user.getByLabel('Hạng bằng',{exact:true}).selectOption('B');await user.getByLabel('Ngày hết hạn',{exact:true}).fill('2035-12-31');
   let r=await responseFor(user,'/api/v1/me/license','PUT',()=>user.getByRole('button',{name:'Lưu thông tin GPLX',exact:true}).click());check('License declaration UI',r.status(),200);
   const ip=await browser.newPage();await ip.setContent('<h1>GPLX GIẢ LẬP — KHÔNG PHẢI GIẤY TỜ THẬT</h1>');const image=await ip.screenshot();await ip.close();
   for(const label of ['Ảnh mặt trước','Ảnh mặt sau'])await user.getByLabel(label,{exact:true}).setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:image});
