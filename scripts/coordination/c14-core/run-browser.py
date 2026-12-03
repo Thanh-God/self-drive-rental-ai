@@ -35,7 +35,7 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
   return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+ITINERARY_SETTINGS
  if ai_chat:
   assert not(qr or synthetic or return_policy),'AI chat proof runs without payment or return modes'
-  return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS+('app.ai-chat-provider=gemini\n' if chat_provider=='gemini' else '')
+  return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS+'app.ai-chat-provider='+chat_provider+'\n'
  assert not(qr and synthetic),'Choose one payment proof'
  if return_policy:
   assert qr and not synthetic and proof.name in return_proofs,'Return policy requires bounded QR DEMO return proof'

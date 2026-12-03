@@ -27,7 +27,9 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser');chat=Path('verify-ai-chat.cjs')
         gemini=module.proof_settings(chat,ai_chat=True,chat_provider='gemini')
         self.assertIn('app.ai-chat-provider=gemini\n',gemini)
-        self.assertNotIn('ai-chat-provider',module.proof_settings(chat,ai_chat=True))
+        # G1: production now defaults to Gemini, so the Qwen chat proof names its provider too.
+        self.assertIn('app.ai-chat-provider=qwen\n',module.proof_settings(chat,ai_chat=True))
+        self.assertNotIn('ai-chat-provider',module.proof_settings(Path('verify-browser.cjs')))
         self.assertNotIn('key',gemini.lower())
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),chat_provider='gemini')
         with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,chat_provider='openai')
