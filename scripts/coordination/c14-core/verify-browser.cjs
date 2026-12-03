@@ -107,8 +107,19 @@ async function main(){
    const beforeIncident=snapshot();check('Outside custody incident rejected',(await req(user,'/incidents','POST',{...incident,occurredAt:new Date(Date.parse(custody)-60000).toISOString()})).status,400);check('Invalid incident no writes',snapshot(),beforeIncident);
    const ir=await req(user,'/incidents','POST',incident);check('Late actual-custody incident accepted',ir.status,200);let c=ir.body;
    const update=async(t,next,values={})=>{const r=await req(t,'/incidents/'+c.id+'/actions','POST',{next,version:c.version,note:'C14 căn cứ fixture',assessedDamage:1000,thirdPartyCoverage:200,requestedAmount:800,responsibilityBasis:'C14 hồ sơ đối chiếu',...values});check('Incident '+next,r.status,200);c=r.body;};
-   await update(dropToken,'ASSESSED');await update(admin,'CLAIMED');await update(user,'DISPUTED');await update(dropToken,'ASSESSED',{requestedAmount:700});await update(admin,'CLOSED');
-   check('Incident full audit six events',sql(`SELECT COUNT(*) FROM incident_events WHERE case_id='${c.id}'`),'6');check('Incident never changes invoice',sql(`SELECT total FROM invoices WHERE booking_id='${id}'`),String(flow.total));
+   // TS4: CLAIMED needs a due date after today (VN) and a claim must be paid or waived before CLOSED.
+   const claimOnOpen=await req(admin,'/incidents/'+c.id+'/actions','POST',{next:'CLAIMED',version:c.version,note:'C14 chưa đánh giá',assessedDamage:1000,thirdPartyCoverage:200,requestedAmount:800,responsibilityBasis:'C14 hồ sơ đối chiếu',claimDueDate:viDate(7)});check('Claim on OPEN rejected',claimOnOpen.status,409);
+   await update(dropToken,'ASSESSED');
+   const claimToday=await req(admin,'/incidents/'+c.id+'/actions','POST',{next:'CLAIMED',version:c.version,note:'C14 hạn hôm nay',assessedDamage:1000,thirdPartyCoverage:200,requestedAmount:800,responsibilityBasis:'C14 hồ sơ đối chiếu',claimDueDate:viDate(0)});check('Claim due today rejected',claimToday.status,400);
+   await update(admin,'CLAIMED',{claimDueDate:viDate(7)});
+   // The claim e-mail is recorded after the CLAIMED commit (claim_email_sent_at), which bumps the case version.
+   check('Claim e-mail recorded once',sql(`SELECT claim_email_sent_at IS NOT NULL FROM incident_cases WHERE id='${c.id}'`),'1');c={...c,version:Number(sql(`SELECT version FROM incident_cases WHERE id='${c.id}'`))};
+   await update(user,'DISPUTED');await update(dropToken,'ASSESSED',{requestedAmount:700});
+   const closeUnpaid=await req(admin,'/incidents/'+c.id+'/actions','POST',{next:'CLOSED',version:c.version,note:'C14 đóng khi chưa trả'});check('Close before payment rejected',closeUnpaid.status,409);
+   const paid=await req(dropToken,'/incidents/'+c.id+'/claim-payment','POST',{next:'CUSTOMER_PAID',version:c.version,amount:700,evidence:'C14 biên nhận fixture'});check('Claim payment recorded',paid.status,200);c=paid.body;
+   await update(admin,'CLOSED');
+   check('Incident full audit seven events',sql(`SELECT COUNT(*) FROM incident_events WHERE case_id='${c.id}'`),'7');
+   check('Incident audit order',sql(`SELECT GROUP_CONCAT(action ORDER BY occurred_at SEPARATOR ',') FROM incident_events WHERE case_id='${c.id}'`),'OPEN,ASSESSED,CLAIMED,DISPUTED,ASSESSED,CUSTOMER_PAID,CLOSED');check('Incident never changes invoice',sql(`SELECT total FROM invoices WHERE booking_id='${id}'`),String(flow.total));
    const invoice=sql(`SELECT snapshot FROM invoices WHERE booking_id='${id}'`);sql(`UPDATE vehicles SET name='C14 catalog renamed',daily_price=999999 WHERE id='${flow.vehicle}'`);
    check('Catalog edits preserve invoice',sql(`SELECT snapshot FROM invoices WHERE booking_id='${id}'`),invoice);check('Catalog edits preserve contract',sql(`SELECT snapshot FROM contracts WHERE booking_id='${id}'`),contract);
    await customer.reload();await customer.getByText('C14 chuyến thuê đã hoàn tất',{exact:true}).waitFor();await customer.screenshot({path:path.join(out,flow.vehicle+'-completed.png'),fullPage:true});

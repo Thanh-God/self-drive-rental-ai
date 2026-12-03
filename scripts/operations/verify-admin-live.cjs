@@ -44,7 +44,8 @@ async function main(){
   const ids=[],bookings=[];
   for(let i=0;i<45;i++){
    const r=await req(admin,'/admin/vehicles','POST',{name:'ADM Car '+String(i).padStart(2,'0'),plate:'ADM-'+String(i).padStart(3,'0'),brandId:catalog.brands[0].id,categoryId:catalog.categories[0].id,homeBranchId:'dn',currentBranchId:'dn',seats:5,transmission:'AUTO',dailyPrice:500000,status:'ACTIVE',description:'Isolated admin fixture',version:0});assert.equal(r.status,200);ids.push(r.body.id);
-   const input={vehicleId:r.body.id,pickupBranchId:'dn',returnBranchId:'dn',pickupDate:day(i===0?0:1),returnDate:day(i===0?1:2)};
+   // TS5: one customer may hold only one active booking per period, so the 45 fixture bookings use separate dates.
+   const input={vehicleId:r.body.id,pickupBranchId:'dn',returnBranchId:'dn',pickupDate:day(i===0?0:3*i),returnDate:day(i===0?1:3*i+1)};
    const q=await req(user,'/bookings/quote','POST',input);assert.equal(q.status,200,JSON.stringify(q.body));const b=await req(user,'/bookings','POST',{...input,expectedTotal:q.body.total});assert.equal(b.status,201,JSON.stringify(b.body));bookings.push(b.body);
   }
   check('Real fixture bookings',sql('SELECT COUNT(*) FROM bookings'),'45');
