@@ -22,7 +22,7 @@ Giao diện di động (375×812) nằm ngoài phạm vi kiểm thử (đã ch�
 | `scripts/operations/verify-schedule-warnings.cjs` | — | Cảnh báo lịch xe |
 | `scripts/operations/verify-branch-routes.cjs` | — | Chuyến một chiều dn↔hn, dn↔Huế, dn↔Hội An (Admin tạo chi nhánh/tuyến/Staff trên schema riêng): Staff chi nhánh nhận xác nhận/giao, Staff chi nhánh trả nhận/hoàn tất, xe chuyển sang chi nhánh trả, hóa đơn có phí tuyến; tuyến chưa cấu hình/đã tắt, xe không ở chi nhánh nhận, Staff sai chi nhánh bị từ chối không ghi dữ liệu |
 | `scripts/operations/verify-booking-deposit.cjs` | `--synthetic-deposit` | Cọc thanh toán mô phỏng |
-| `scripts/operations/verify-qr-deposit.cjs` | `--qr-manual` | Cọc QR DEMO, xác minh, hoàn |
+| `scripts/operations/verify-qr-deposit.cjs` | `--qr-manual` | Cọc chuyển khoản QR, xác minh, hoàn; không còn chữ demo |
 | `scripts/operations/verify-return-policy.cjs` | `--qr-manual --return-policy` | Chính sách nhận trả cùng chi nhánh |
 | `scripts/operations/verify-return-late.cjs` | `--qr-manual --return-policy` | Trả muộn, thu khoản vượt hạn |
 | `scripts/operations/verify-rent-refund-noshow.cjs` | `--rental-balance` | Tiền thuê còn lại, hoàn, no-show |

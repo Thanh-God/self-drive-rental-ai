@@ -123,6 +123,8 @@ AI4 MVP chỉ USER: hành trình một ngày, 2–4 điểm trong vùng graph hi
 ## Cọc QR DEMO thủ công
 Cho phép luồng giả lập QR cục bộ, Staff pickup xác minh khoản nhận và backend tự xác nhận khi đủ30% tiền thuê; Admin hoàn thủ công có tham chiếu. Không thu tiền thật. Quy tắc hạn/đối soát, snapshot và hoàn theo [booking-deposit](../modules/booking-deposit.md). VNPAY cũ giữ tương thích và không nhận bản ghi QR.
 
+Cập nhật 03/12/2026 (chủ dự án): QR là kênh chuyển khoản thật của dự án. Giao diện cọc, ghi nhận cọc, hoàn tiền, tiền thuê còn lại, quyết toán trả xe và điều khoản hoàn trong hợp đồng mới không còn nhãn DEMO, "giả lập" hay "không chuyển tiền thật". Thông tin tài khoản nhận lấy từ cấu hình `DEPOSIT_RECEIVER_NAME/BANK/ACCOUNT` cùng ảnh QR `DEPOSIT_QR_IMAGE` (giá trị không lưu trong Git); thiếu cấu hình thì hướng dẫn chuyển theo mã QR. Tên nội bộ (`DEMO_QR_MANUAL`, `demo-qr-manual-30-v2`, cờ `demo`) giữ nguyên; đơn và hợp đồng cũ giữ snapshot đã lưu. Chatbox và trang Hướng dẫn thuê xe chưa đổi.
+
 ## Hủy sát giờ, không đến nhận và doanh nghiệp không giao được xe
 Người dùng chốt 12/11/2026: khách hủy sát giờ (dưới 24 giờ) được hoàn 100% cọc; không đến nhận xe và không báo thì không hoàn cọc giữ chỗ đã áp dụng; doanh nghiệp không giao được xe đơn đã xác nhận thì Staff chi nhánh nhận hủy, bắt buộc lý do và xác nhận đã liên hệ khách, hoàn 100% cọc (đổi xe/dời lịch hoãn). Áp dụng cho đơn QR tạo sau cập nhật qua phiên bản chính sách `demo-qr-manual-30-v2`; đơn cũ giữ quy tắc đã lưu (Admin quyết định 0–100%). Chi tiết: [booking-deposit](../modules/booking-deposit.md).
 

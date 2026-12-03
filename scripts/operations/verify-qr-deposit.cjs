@@ -61,17 +61,21 @@ async function main() {
     await customer.getByRole('button',{name:'Hiển thị mã QR cọc',exact:true}).click();
     await customer.getByRole('button',{name:'Thử tải lại mã QR',exact:true}).waitFor();
     check('QR GET failure shows neutral retry',await customer.getByText('Không tải được mã QR. Kiểm tra kết nối rồi thử tải lại; chưa chuyển tiền khi chưa thấy mã QR.',{exact:false}).count(),1);
-    check('QR GET failure shows no image',await customer.getByAltText('Mã QR cọc giả lập').count(),0);
+    check('QR GET failure shows no image',await customer.getByAltText('Mã QR cọc',{exact:true}).count(),0);
     await customer.screenshot({path:path.join(out,'user-qr-get-error.png'),fullPage:true});
     await customer.getByRole('button',{name:'Thử tải lại mã QR',exact:true}).click();
-    const qr=customer.getByAltText('Mã QR cọc giả lập');await qr.waitFor();
+    const qr=customer.getByAltText('Mã QR cọc',{exact:true});await qr.waitFor();
     const payload=(await req(user,'/bookings/'+id+'/deposit/qr-payload')).body;
-    const qrBlock=customer.locator('[aria-label="Mã QR cọc DEMO"]');
+    const qrBlock=customer.locator('[aria-label="Mã QR cọc"]');
     const qrText=await visible(qrBlock);
     check('QR block amount',qrText.includes('Số tiền cọc390.000 ₫'),true);
     check('QR block request code matches API',qrText.includes('Nội dung chuyển khoản (mã yêu cầu)'+payload.requestCode),true);
     check('QR block VN deadline label',qrText.includes('Hạn đóng cọc (giờ Việt Nam)'),true);
-    check('QR block DEMO warning',qrText.includes('Mã QR DEMO — không chuyển tiền thật'),true);
+    // RT-QRREAL: the QR deposit is a real payment channel: transfer instruction, configured or QR-pointed receiver, no demo wording.
+    check('QR block transfer instruction',qrText.includes('Quét mã QR để chuyển khoản cọc.'),true);
+    check('QR block has no demo wording',/DEMO|giả lập|Mô phỏng|chuyển tiền thật|minh họa/i.test(qrText),false);
+    check('QR payload has no simulation warning',Object.hasOwn(payload,'warning'),false);
+    check('Receiver details carry no made-up account',/DEMO|Demo|0000000000|Mô phỏng/.test(payload.receiverSnapshot),false);
     await customer.getByRole('button',{name:'Sao chép nội dung chuyển khoản',exact:true}).click();
     await customer.getByText('Đã sao chép nội dung chuyển khoản.',{exact:true}).waitFor();
     check('Copied request code',await customer.evaluate(()=>navigator.clipboard.readText()),payload.requestCode);
@@ -165,20 +169,20 @@ async function main() {
       await timeInput.fill(inputForm(vnLocal(t)));
       check('Transfer time input readback '+ref,await timeInput.inputValue(),inputForm(vnLocal(t)));
       if(seconds!==undefined) check('Transfer time case seconds '+ref,new Date(t).getUTCSeconds(),seconds);
-      await operator.getByLabel('Tài khoản nguồn (giả lập)',{exact:true}).fill('DEMO-PAYER');
-      await operator.getByLabel('Đã đối chiếu đúng đơn, nội dung, bên nhận DEMO và số tiền',{exact:true}).check();
+      await operator.getByLabel('Tài khoản nguồn',{exact:true}).fill('DEMO-PAYER');
+      await operator.getByLabel('Đã đối chiếu đúng đơn, nội dung, bên nhận và số tiền',{exact:true}).check();
       // TS1-RECEIPTOK negative: real backend 400, before the first successful receipt.
       if(ref==='BROWSER-A') {
         const beforeRejected=sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))');
         await timeInput.fill(inputForm(vnLocal(Math.floor(approvedAt/1000)*1000-1000)));
         await operator.getByRole('button',{name:'Xác minh và ghi nhận',exact:true}).click();
         const rejected=operator.waitForResponse(r=>r.url().endsWith('/deposit/verify')&&r.request().method()==='POST');
-        await operator.getByRole('button',{name:'Xác nhận ghi nhận DEMO',exact:true}).click();
+        await operator.getByRole('button',{name:'Xác nhận ghi nhận khoản cọc',exact:true}).click();
         const rejectedResponse=await rejected;
         check('Invalid transfer time rejected',rejectedResponse.status(),400);
         check('Invalid transfer time cause',(await rejectedResponse.json()).message,'Thời điểm chuyển không hợp lệ.');
         await operator.getByText('Thời điểm chuyển không hợp lệ.',{exact:true}).waitFor();
-        check('400 keeps receipt form',await operator.getByRole('region',{name:'Ghi nhận cọc QR DEMO',exact:true}).isVisible(),true);
+        check('400 keeps receipt form',await operator.getByRole('region',{name:'Ghi nhận cọc chuyển khoản',exact:true}).isVisible(),true);
         check('400 shows no receipt success',await operator.getByRole('status',{name:'Kết quả ghi nhận cọc',exact:true}).count(),0);
         check('400 shows no success heading',await operator.getByText('Ghi nhận cọc thành công',{exact:true}).count(),0);
         check('400 preserves ledger contracts history',sql('select concat((select count(*) from payment_transactions),":",(select count(*) from contracts),":",(select count(*) from booking_status_history))'),beforeRejected);
@@ -188,7 +192,7 @@ async function main() {
       const response=operator.waitForResponse(r=>r.url().endsWith('/deposit/verify'));response.catch(()=>{});
       await operator.getByRole('button',{name:'Xác minh và ghi nhận',exact:true}).click();
       const readback=operator.waitForResponse(r=>r.url().endsWith('/bookings/'+target+'/deposit') && r.request().method()==='GET');readback.catch(()=>{});
-      await operator.getByRole('button',{name:'Xác nhận ghi nhận DEMO',exact:true}).click();const verifyResponse=await response;check('Staff receipt '+ref,verifyResponse.status(),200);
+      await operator.getByRole('button',{name:'Xác nhận ghi nhận khoản cọc',exact:true}).click();const verifyResponse=await response;check('Staff receipt '+ref,verifyResponse.status(),200);
       check('Transfer time payload equals intended VN time '+ref,vnLocal(Date.parse(verifyResponse.request().postDataJSON().transferTime)),vnLocal(t));
       check('Transfer time not before approval '+ref,t>=approvedAt,true);
       const ledger=await (await readback).json();check('Receipt present in ledger '+ref,ledger.payments.some(p=>p.providerTransaction===ref),true);
@@ -220,11 +224,11 @@ async function main() {
     await verify('BROWSER-B',300000,id,{seconds:37,notBefore:transferTimes['BROWSER-A']});
     // Check in the same mounted page, before queueStage navigates away and clears local receipt state.
     check('Receipt success booking confirmed',(await req(user,'/bookings/'+id)).body.booking.status,'CONFIRMED');
-    await operator.getByRole('region',{name:'Ghi nhận cọc QR DEMO',exact:true}).waitFor({state:'detached'});
+    await operator.getByRole('region',{name:'Ghi nhận cọc chuyển khoản',exact:true}).waitFor({state:'detached'});
     const receiptResult=operator.getByRole('status',{name:'Kết quả ghi nhận cọc',exact:true});
     await receiptResult.waitFor({state:'visible'});
     check('Confirmed receipt heading visible',await receiptResult.getByText('Ghi nhận cọc thành công',{exact:true}).isVisible(),true);
-    check('Confirmed receipt keeps amount reference and result',(await receiptResult.innerText()).replace(/\s+/g,' ').includes('Đã ghi nhận khoản DEMO 300.000 ₫ · Tham chiếu BROWSER-B. Đơn đã xác nhận.'),true);
+    check('Confirmed receipt keeps amount reference and result',(await receiptResult.innerText()).replace(/\s+/g,' ').includes('Đã ghi nhận khoản chuyển 300.000 ₫ · Tham chiếu BROWSER-B. Đơn đã xác nhận.'),true);
     await operator.screenshot({path:path.join(out,'staff-receipt-confirmed-success.png'),fullPage:true});
     await queueStage('APPLIED','Đã ghi nhận cọc vào đơn');
     await customer.goto(base+'/user/bookings/'+id);await userStatus.getByText('Tình trạng cọc: Đã ghi nhận cọc vào đơn',{exact:true}).waitFor();
@@ -243,7 +247,7 @@ async function main() {
     await customer.screenshot({path:path.join(out,'user-contract-qr.png'),fullPage:true});
     await manager.goto(base+'/admin/payments');
     check('QR refunds do not offer VNPAY',await manager.getByRole('button',{name:'Gửi hoàn VNPAY Sandbox',exact:true}).count(),0);
-    await manager.getByRole('button',{name:'Bắt đầu xử lý hoàn (QR DEMO)',exact:true}).click();
+    await manager.getByRole('button',{name:'Bắt đầu xử lý hoàn (chuyển khoản QR)',exact:true}).click();
     await manager.getByRole('button',{name:'Xác nhận thao tác',exact:true}).click();
     await manager.getByLabel('Tài khoản nhận hoàn',{exact:true}).fill('DEMO-PAYER');
     await manager.getByLabel('Tham chiếu hoàn',{exact:true}).fill('BROWSER-REFUND');
@@ -251,9 +255,9 @@ async function main() {
     check('Starting refund is not completion',sql('select status from payment_refunds'),'PROCESSING');
     await customer.goto(base+'/user/bookings/'+id);
     check('USER processing refund is not refunded',await visible(userRefund).then(t=>t.includes('Hoàn 110.000 ₫ · Đang xử lý hoàn') && t.includes('Đã hoàn (đã xác minh): 0 ₫')),true);
-    await manager.getByLabel('Đã đối chiếu tài khoản, số tiền và chứng từ hoàn DEMO',{exact:true}).check();
+    await manager.getByLabel('Đã đối chiếu tài khoản, số tiền và chứng từ hoàn',{exact:true}).check();
     wait=manager.waitForResponse(r=>r.url().endsWith('/complete-manual'));
-    await manager.getByRole('button',{name:'Xác nhận đã hoàn DEMO',exact:true}).click();await manager.getByRole('button',{name:'Xác nhận thao tác',exact:true}).click();check('Manual completion response',(await wait).status(),200);
+    await manager.getByRole('button',{name:'Xác nhận đã hoàn tiền',exact:true}).click();await manager.getByRole('button',{name:'Xác nhận thao tác',exact:true}).click();check('Manual completion response',(await wait).status(),200);
     check('Refund verified complete',sql('select status from payment_refunds'),'SUCCEEDED');
     check('Refund has bank reference',sql('select provider_transaction from payment_refunds'),'BROWSER-REFUND');
     await customer.goto(base+'/user/bookings/'+id);
@@ -315,20 +319,20 @@ async function main() {
     check('Decision records approver',sql(`select approved_by is not null from payment_refunds where id='${refundId2}'`),'1');
     u2=await userRefund2();
     check('D4 USER sees the Admin customer note',u2.includes('Thông báo: Hoàn 50% theo chính sách hủy sát giờ.'),true);
-    check('D4 USER never sees internal refund reasons',/Fixture: hoàn 50%|cần lý do|Hoàn khoản QR DEMO không áp dụng/.test(u2),false);
+    check('D4 USER never sees internal refund reasons',/Fixture: hoàn 50%|cần lý do|Hoàn khoản chuyển khoản QR không áp dụng|Hoàn khoản QR DEMO không áp dụng/.test(u2),false);
     // Đọc qua API Admin (client mysql trong docker exec không xuất UTF-8 nên không dùng sql() cho chữ tiếng Việt).
     const d4Admin=(await req(admin,'/bookings/'+id2+'/deposit')).body.refunds.find(r=>r.id===refundId2);
     check('D4 internal reason and customer note kept for Admin',[d4Admin.reason,d4Admin.customerNote],['Fixture: hoàn 50% theo quyết định Admin.','Hoàn 50% theo chính sách hủy sát giờ.']);
     check('USER partial decision is not refunded',u2.includes(`Hoàn ${vnd(half)} · Đã duyệt, chưa hoàn tiền`) && u2.includes('Đã hoàn (đã xác minh): 0 ₫'),true);
     await manager.screenshot({path:path.join(out,'admin-late-cancel-approved.png'),fullPage:true});
-    await adminRow.getByRole('button',{name:'Bắt đầu xử lý hoàn (QR DEMO)',exact:true}).click();
+    await adminRow.getByRole('button',{name:'Bắt đầu xử lý hoàn (chuyển khoản QR)',exact:true}).click();
     wait=manager.waitForResponse(r=>r.url().endsWith('/process-manual'));await manager.getByRole('button',{name:'Xác nhận thao tác',exact:true}).click();check('Fixture B start processing',(await wait).status(),200);
     check('Processing is not completion (fixture B)',refund2(),`PROCESSING:LATE_CUSTOMER:${half}`);
     await adminRow.getByLabel('Tài khoản nhận hoàn',{exact:true}).fill('DEMO-PAYER');
     await adminRow.getByLabel('Tham chiếu hoàn',{exact:true}).fill('BROWSER-REFUND-C');
     await adminRow.getByLabel('Thời điểm hoàn (giờ Việt Nam)',{exact:true}).fill(new Date(Date.now()+7*3600000).toISOString().slice(0,19));
-    await adminRow.getByLabel('Đã đối chiếu tài khoản, số tiền và chứng từ hoàn DEMO',{exact:true}).check();
-    await adminRow.getByRole('button',{name:'Xác nhận đã hoàn DEMO',exact:true}).click();
+    await adminRow.getByLabel('Đã đối chiếu tài khoản, số tiền và chứng từ hoàn',{exact:true}).check();
+    await adminRow.getByRole('button',{name:'Xác nhận đã hoàn tiền',exact:true}).click();
     wait=manager.waitForResponse(r=>r.url().endsWith('/complete-manual'));await manager.getByRole('button',{name:'Xác nhận thao tác',exact:true}).click();check('Fixture B manual completion',(await wait).status(),200);
     check('Fixture B refund verified complete',refund2(),`SUCCEEDED:LATE_CUSTOMER:${half}`);
     check('Fixture B refund reference',sql(`select provider_transaction from payment_refunds where id='${refundId2}'`),'BROWSER-REFUND-C');
