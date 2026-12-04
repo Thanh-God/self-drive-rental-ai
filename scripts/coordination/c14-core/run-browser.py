@@ -10,7 +10,9 @@ def resolve_proof(value):
 
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
 AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
-AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\n'
+# RT-CHAT-LIMIT10 (04/12/2026): the default allowance is now 10; the chat proofs script exactly six questions
+# (the 6/6 counter, the last-question notice, the exhausted notice), so they pin the allowance they were written for.
+AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\napp.ai-daily-limit=6\n'
 # The itinerary proof needs regional OSRM on 127.0.0.1:5000; disable Qwen and pin criteria to avoid Gemini calls.
 ITINERARY_SETTINGS='app.qwen-parser-enabled=false\napp.ai-criteria-provider=qwen\napp.ai-routing-enabled=true\n'
 # P4-M4.4 (L9): the remaining-rent proof needs rental balance on; it runs without a deposit (as RentalBalanceRefundHttpTest).

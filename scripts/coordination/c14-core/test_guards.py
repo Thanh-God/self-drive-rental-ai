@@ -47,7 +47,7 @@ class RunnerGuards(unittest.TestCase):
         chat=Path('verify-ai-chat.cjs')
         settings=module.proof_settings(chat,ai_chat=True)
         for line in ('app.qwen-parser-enabled=true','app.ai-recommendation-enabled=true','app.qwen-model=qwen3:8b'):self.assertIn(line,settings)
-        self.assertNotIn('ai-daily-limit',settings,'the default allowance is what the proof exercises')
+        self.assertIn('app.ai-daily-limit=6\n',settings,'the scripted chat proofs spend exactly six questions')
         with self.assertRaises(AssertionError):module.proof_settings(chat)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),ai_chat=True)
         for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True}):
