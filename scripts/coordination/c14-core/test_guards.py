@@ -53,12 +53,27 @@ class RunnerGuards(unittest.TestCase):
         for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True}):
             with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,**kwargs)
         self.assertNotIn('qwen',module.proof_settings(Path('verify-browser.cjs')))
-        # K5d: the search-session proof is the only other chat proof, with the same settings and the same exclusions.
+        # K5d: the search-session proof keeps the same settings and exclusions.
         session=Path('verify-ai-chat-session.cjs')
         self.assertEqual(settings,module.proof_settings(session,ai_chat=True))
         with self.assertRaises(AssertionError):module.proof_settings(session)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-ai-chat-other.cjs'),ai_chat=True)
         with self.assertRaises(AssertionError):module.proof_settings(session,ai_chat=True,qr=True)
+
+    def test_p0_chat_uses_default_allowance_and_explicit_exclusive_mode(self):
+        module=load('run-browser');proof=Path('verify-p0-chat.cjs')
+        self.assertIn(proof.name,module.AI_CHAT_PROOFS)
+        self.assertEqual(module.SIX_TURN_CHAT_PROOFS,{'verify-ai-chat.cjs','verify-ai-chat-session.cjs'})
+        for provider in ('qwen','gemini'):
+            settings=module.proof_settings(proof,ai_chat=True,chat_provider=provider)
+            self.assertNotIn('app.ai-daily-limit',settings)
+            self.assertIn('app.ai-chat-provider='+provider+'\n',settings)
+            self.assertIn('app.ai-recommendation-enabled=true\n',settings)
+            for old in ('verify-ai-chat.cjs','verify-ai-chat-session.cjs'):
+                self.assertIn('app.ai-daily-limit=6\n',module.proof_settings(Path(old),ai_chat=True,chat_provider=provider))
+        with self.assertRaises(AssertionError):module.proof_settings(proof)
+        for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True},{'itinerary':True},{'rental_balance':True}):
+            with self.assertRaises(AssertionError):module.proof_settings(proof,ai_chat=True,**kwargs)
 
     def test_rental_balance_proof_is_explicit_and_exclusive(self):
         # P4-M4.4 (L9): rental balance is switched on only for the rent refund/no-show proof, without a deposit.
