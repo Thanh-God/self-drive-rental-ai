@@ -44,7 +44,8 @@ React SPA giao tiếp với Spring Boot modular monolith qua `/api/v1`. Backend 
 
 ## Yêu cầu môi trường
 
-- JDK **21**; `JAVA_HOME` trỏ đúng JDK.
+- JDK **21**; `JAVA_HOME` trỏ đúng JDK (script khởi động đầy đủ đọc `JAVA_HOME`, hoặc `KDRIVE_JAVA_HOME` nếu muốn dùng JDK khác).
+- Python **3** cho script khởi động đầy đủ `scripts/start-local-full.cmd`.
 - Node.js **22 trở lên** và npm để chạy frontend và các công cụ kiểm thử.
 - MySQL 8 đang chạy và database dành riêng cho KDrive. Docker Desktop với Linux engine là một cách cung cấp MySQL.
 - Git Bash trên Windows để dùng các script khởi động dưới đây. Maven Wrapper nằm sẵn trong `backend/`.
@@ -58,12 +59,14 @@ DB_URL=jdbc:mysql://127.0.0.1:33385/kdrive?useSSL=false&connectionTimeZone=UTC
 DB_USER=kdrive
 DB_PASSWORD=<mat_khau_database>
 JWT_SECRET=<bi_mat_ngau_nhien_it_nhat_32_byte>
+EMAIL_OTP_SECRET=<bi_mat_ngau_nhien_khac_it_nhat_32_byte>
+MAIL_MODE=dev-log
 PORT=8080
 FRONTEND_ORIGIN=http://127.0.0.1:5173
 SEED_ENABLED=false
 ```
 
-Thay các giá trị trong dấu `<...>`. JWT secret phải có ít nhất 32 byte; không dùng giá trị mẫu hoặc đặt secret trong biến frontend `VITE_*`.
+Thay các giá trị trong dấu `<...>`. JWT secret và `EMAIL_OTP_SECRET` phải có ít nhất 32 byte; thiếu `EMAIL_OTP_SECRET` hoặc `MAIL_MODE` (`dev-log` ghi mã OTP vào log, `smtp` gửi email thật) thì backend dừng khi khởi động; không dùng giá trị mẫu hoặc đặt secret trong biến frontend `VITE_*`.
 
 Script backend đọc file env và ưu tiên biến đã export trong terminal. Spring Boot không tự đọc `.env.local` nếu chạy bằng cách khác. Dùng đúng database/port, không mặc định trỏ vào cổng 3306 của ứng dụng khác.
 
