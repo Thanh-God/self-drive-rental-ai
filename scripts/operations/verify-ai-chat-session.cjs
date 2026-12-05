@@ -1,4 +1,4 @@
-// K5d desktop proof of the chat search session (K2-L12 behaviour): real JAR + Vite + MySQL (c14 runner) + local Qwen.
+// K5d desktop proof of the chat search session (K2-L12 behaviour): real JAR + Vite + MySQL (c14 runner) + Gemini chat (RM-QWEN: local Qwen removed).
 // No response mocking. Run only through run-browser.py --ai-chat. Every question is asked once; assertions and timings
 // are written to the evidence folder even when a check fails.
 // Covered: a policy question inside a search keeps the session (Q3/Q4), changing only the pickup day keeps the other

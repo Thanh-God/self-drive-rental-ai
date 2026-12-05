@@ -6,9 +6,10 @@ expected step ran and passed; a failed child, a missing report, an unapproved sk
 that never ran makes the profile fail. Private values are never printed: child output goes to
 per-step logs inside the new evidence directory.
 
-TS1-F: live steps (live: qwen | routing) run only with --live and only against services that are
-already up (the runner never starts Ollama or other containers; the routing runner starts its own
-registered OSRM fixture). Without --live they are NOT RUN, so the profile is not PASS. The source
+TS1-F: live steps (live: routing) run only with --live (the runner never starts other containers; the
+routing runner starts its own registered OSRM fixture). Without --live they are NOT RUN, so the profile is not
+PASS. RM-QWEN (05/12/2026): the live local-Qwen steps and the live-ai profile were removed with Qwen; the Gemini
+chat proofs run through run-browser.py directly. The source
 fingerprint is taken before the run and checked before every step and at the end; a change blocks
 the remaining steps and fails the profile.
 """
@@ -21,10 +22,9 @@ REPO = HERE.parents[2]
 MANIFEST = HERE / 'suite-manifest.json'
 JAVA_HOME = Path(os.environ.get('KDRIVE_JDK21', 'E:/Tools/Java/jdk-21.0.12.1+1'))
 KINDS = {'maven-test', 'maven-verify', 'frontend', 'native', 'browser', 'routing'}
-LIVE = {'qwen', 'routing'}
+LIVE = {'routing'}
 # Suites run-mysql.py accepts only with --routing-mode (ROUTING_SUITES there).
 ROUTING_NATIVE = ('LocationRouteHttpServerTest', 'ItineraryLivePreviewIT')
-OLLAMA = ('127.0.0.1', 11434)
 OSRM_REGISTRY = REPO / '.runtime/docker-fixtures/osrm.json'
 # Maven report folders the runner clears before a Maven step and reads after it.
 REPORT_DIRS = [REPO / 'backend/target/surefire-reports', REPO / 'backend/target/failsafe-reports']
@@ -35,7 +35,7 @@ SOURCE_ROOTS = ['backend/src', 'backend/pom.xml', 'backend/.mvn', 'frontend/src'
 FRONTEND_MODES = {'test': 'api', 'lint': 'api', 'build': 'api', 'build-demo': 'demo'}
 FRONTEND = {'test': ['npm', 'test'], 'lint': ['npm', 'run', 'lint'], 'build': ['npm', 'run', 'build'], 'build-demo': ['npm', 'run', 'build']}
 # --itinerary is left out on purpose: that proof needs the OSRM the routing runner starts (kind 'routing').
-BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--ai-chat', '--rental-balance'}
+BROWSER_FLAGS = {'--synthetic-deposit', '--qr-manual', '--return-policy', '--rental-balance'}
 PORTS = [33676, 8300, 5300]
 SCRUB = ('DB_URL', 'DB_USER', 'DB_PASSWORD', 'MAIL_MODE', 'EMAIL_OTP_SECRET', 'KDRIVE_TEST_DB_URL')
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -50,10 +50,8 @@ def load_mysql_runner():
     return mod
 
 
-def validate_manifest(manifest, profile, suites, live_suites=None):
+def validate_manifest(manifest, profile, suites):
     """Return the steps of a profile, refusing anything the runners would not accept."""
-    if live_suites is None:
-        live_suites = load_mysql_runner().LIVE_QWEN_SUITES
     assert manifest.get('version') == 1, 'Unknown manifest version'
     assert profile in manifest['profiles'], f'Unknown profile {profile}'
     steps = manifest['profiles'][profile]['steps']
@@ -72,14 +70,11 @@ def validate_manifest(manifest, profile, suites, live_suites=None):
             assert s.get('suites') and set(s['suites']) <= set(suites), 'Native suite not registered in run-mysql.py'
             # run-mysql.py runs routing suites only with --routing-mode, which only the routing runner passes.
             assert not set(s['suites']) & set(ROUTING_NATIVE), 'Routing suites run through a routing step, not a native step'
-            uses_live = bool(set(s['suites']) & set(live_suites))
-            assert uses_live == (s.get('live') == 'qwen'), 'Live Qwen suites need live: qwen, and only they may declare it'
         if s['kind'] == 'browser':
             script = (REPO / s['script']).resolve()
             assert script.is_relative_to(REPO / 'scripts') and script.suffix == '.cjs' and script.is_file(), 'Browser proof must be a repository script'
             assert set(s.get('flags', [])) <= BROWSER_FLAGS, 'Unknown browser flag'
             assert seen.get(s.get('needs')) == 'native', 'Browser step needs an earlier native step'
-            assert ('--ai-chat' in s.get('flags', [])) == (s.get('live') == 'qwen'), 'AI chat proof needs live: qwen, and only it may declare it'
         if s['kind'] == 'routing':
             assert s.get('live') == 'routing', 'Routing step needs live: routing'
             assert seen.get(s.get('needs')) == 'native', 'Routing step needs an earlier native step'
@@ -190,12 +185,6 @@ def live_gate(step, opts):
         return None
     if not opts.get('live'):
         return {'status': 'NOT RUN', 'reason': f'live {need} step needs --live (open decision: live AI/routing)'}
-    # Only live Qwen steps need Ollama; itinerary search runs in the backend.
-    if need == 'qwen':
-        with socket.socket() as sock:
-            sock.settimeout(2)
-            if sock.connect_ex(OLLAMA) != 0:
-                return {'status': 'BLOCKED', 'reason': 'Ollama is not running on 127.0.0.1:11434 (the runner never starts it)'}
     if need == 'routing':
         graph, graph_manifest = opts.get('graph_dir'), opts.get('graph_manifest')
         if not (graph and graph_manifest and Path(graph).is_dir() and Path(graph_manifest).is_file()):
@@ -437,8 +426,6 @@ def run_step(s, out, ctx):
             ctx['copy'] = copy
         native = out / s['id']
         env = child_env()
-        if s.get('live') == 'qwen':
-            env['KDRIVE_AI_LIVE_FLOW'] = 'true'
         code, seconds = guarded(s, out, log, lambda: call([sys.executable, '-X', 'utf8', str(HERE / 'run-mysql.py'), '--backend-root', str(ctx['copy']), '--evidence', str(native),
                                                       '--suites', *s['suites']], REPO, log, env, step_timeout(s)))
         counts = surefire_counts(native) if native.exists() else None
@@ -492,14 +479,14 @@ def main(argv=None):
     p.add_argument('--historical-migration')
     p.add_argument('--manifest', default=str(MANIFEST))
     p.add_argument('--dry-run', action='store_true')
-    p.add_argument('--live', action='store_true', help='Run live Qwen/routing steps against services that are already up')
+    p.add_argument('--live', action='store_true', help='Run live routing steps')
     p.add_argument('--graph-dir', help='Registered regional OSRM graph directory (routing steps)')
     p.add_argument('--graph-manifest', help='Manifest of that graph (routing steps)')
     p.add_argument('--gemini-key-env-file', help='G5: env file with GEMINI_API_KEY, passed to the itinerary browser proof only')
     a = p.parse_args(argv)
     manifest = json.loads(Path(a.manifest).read_text(encoding='utf-8'))
     mysql = load_mysql_runner()
-    steps = validate_manifest(manifest, a.profile, mysql.SUITES, mysql.LIVE_QWEN_SUITES)
+    steps = validate_manifest(manifest, a.profile, mysql.SUITES)
     out = Path(a.evidence).resolve()
     if a.dry_run:
         for s in steps:

@@ -26,7 +26,7 @@ Hợp đồng và hóa đơn lưu snapshot theo đơn thuê. Hệ thống không
 - Giao diện nghiệp vụ sử dụng REST API và MySQL; lỗi API được hiển thị để thử lại, không thay bằng dữ liệu demo.
 - Homepage, danh sách xe, chi tiết và đơn thuê dùng giao diện Urban nền xám ấm. Card/gallery đọc ảnh từ API; Admin thêm, sửa và sắp xếp ảnh với kiểm tra revision. Có 17 ảnh minh họa mẫu xe cùng hồ sơ tác giả/giấy phép tại `/media/vehicles/licenses.html`; ảnh thiếu hoặc hỏng có fallback trung thực. Seed DB mới không tự gắn ảnh; dùng form Admin hoặc mapping đã kiểm tra, không reset dữ liệu.
 - Admin có báo cáo vận hành tại `/admin` và quản lý danh mục địa điểm tại `/admin/locations`, sử dụng dữ liệu từ API.
-- Trợ lý dành cho USER đã có API xếp hạng xe theo quy tắc, hỏi đáp và đọc nhu cầu bằng [Gemini](docs/modules/gemini-chat.md) (`gemini-3.5-flash-lite`, gói miễn phí; Qwen cục bộ vẫn chọn được), và xem trước tuyến qua OSRM. Gemini chỉ đọc và diễn đạt; giá, lịch, quyền và thứ tự hành trình do backend tính. Các chức năng này cần bật cấu hình và chuẩn bị dịch vụ hoặc khóa tương ứng; có source không đồng nghĩa đã bật trên mọi môi trường. Xếp hạng theo quy tắc không phải mô hình tự huấn luyện.
+- Trợ lý dành cho USER đã có API xếp hạng xe theo quy tắc, hỏi đáp và đọc nhu cầu bằng [Gemini](docs/modules/gemini-chat.md) (`gemini-3.5-flash-lite`, gói miễn phí; Qwen cục bộ qua Ollama đã gỡ ngày 05/12/2026), và xem trước tuyến qua OSRM. Gemini chỉ đọc và diễn đạt; giá, lịch, quyền và thứ tự hành trình do backend tính. Các chức năng này cần bật cấu hình và chuẩn bị dịch vụ hoặc khóa tương ứng; có source không đồng nghĩa đã bật trên mọi môi trường. Xếp hạng theo quy tắc không phải mô hình tự huấn luyện.
 - Xem trước tuyến chỉ cung cấp ước tính trên dữ liệu đường đã chuẩn bị, không tự đặt xe. Luồng [hành trình một ngày](docs/modules/ai-itinerary.md) có xem trước, kiểm tra lại và lưu theo thao tác khách hàng; phạm vi pilot Đà Nẵng–Hội An, 2–4 điểm, phụ thuộc dữ liệu giờ mở cửa và dịch vụ cục bộ. Không cam kết tối ưu hay phản ánh giao thông trực tiếp.
 - Demo dành riêng cho xem thử giao diện, không đại diện cho giao dịch hay dữ liệu thuê xe thật.
 
@@ -109,12 +109,12 @@ Trên Windows có thể bấm đúp `scripts/start-local-full.cmd`. Script đọ
 
 Trình tự chạy:
 
-1. Trợ lý mặc định dùng Gemini với khóa `GEMINI_API_KEY` trong `.env.local`; thiếu khóa thì script cảnh báo (không in khóa) và trợ lý trả 503, khách vẫn dùng biểu mẫu. Chỉ khi `AI_CHAT_PROVIDER=qwen` hoặc `AI_CRITERIA_PROVIDER=qwen`, script mới bật `QWEN_PARSER_ENABLED=true` và kiểm Ollama: cổng 11434 đã mở thì dùng lại, chưa thì tự chạy `ollama serve` và báo khi thiếu model `qwen3:4b`.
+1. Trợ lý mặc định dùng Gemini với khóa `GEMINI_API_KEY` trong `.env.local`; thiếu khóa thì script cảnh báo (không in khóa) và trợ lý trả 503, khách vẫn dùng biểu mẫu. `AI_CHAT_PROVIDER`/`AI_CRITERIA_PROVIDER` chỉ nhận `gemini` hoặc `none` (tắt); giá trị khác thì script dừng trước khi khởi động gì. Script không kiểm hay khởi động Ollama.
 2. Build lại JAR khi JAR thiếu hoặc cũ hơn source. Bước này bỏ qua test nên không thay `./mvnw verify`.
 3. Chạy backend bằng JDK 21, in provider và trạng thái của chat/đọc nhu cầu từ health, rồi chạy Vite ở chế độ API, chờ health cả hai.
 4. In địa chỉ `http://127.0.0.1:5173` và thư mục log `.runtime/local-full/<thời điểm>/`.
 
-Ctrl+C chỉ dừng các tiến trình do script khởi động; Ollama đã chạy từ trước vẫn giữ nguyên.
+Ctrl+C chỉ dừng các tiến trình do script khởi động.
 
 Script dừng với thông báo, không dừng dịch vụ khác, khi:
 
@@ -123,7 +123,7 @@ Script dừng với thông báo, không dừng dịch vụ khác, khi:
 - MySQL chưa mở (script không khởi động Docker);
 - cổng 8080/5173 đang bận.
 
-Script không in secrets. Đơn mới tạo trong lúc chạy sẽ lưu chính sách cọc QR DEMO; đơn cũ giữ chính sách đã lưu. VNPAY cần merchant thật. Vẽ tuyến/hành trình cần OSRM: bật container OSRM trước (script không khởi động Docker), rồi chạy với `--routing` để bật `AI_ROUTING_ENABLED=true`; thiếu OSRM ở 127.0.0.1:5000 thì script dừng với thông báo. Tùy chọn: `--routing`, `--no-ollama`, `--skip-build`, `--rebuild`, `--env-file`, `--backend-port`, `--frontend-port`.
+Script không in secrets. Đơn mới tạo trong lúc chạy sẽ lưu chính sách cọc QR DEMO; đơn cũ giữ chính sách đã lưu. VNPAY cần merchant thật. Vẽ tuyến/hành trình cần OSRM: bật container OSRM trước (script không khởi động Docker), rồi chạy với `--routing` để bật `AI_ROUTING_ENABLED=true`; thiếu OSRM ở 127.0.0.1:5000 thì script dừng với thông báo. Tùy chọn: `--routing`, `--skip-build`, `--rebuild`, `--env-file`, `--backend-port`, `--frontend-port`.
 
 ### Khi không khởi động hoặc đăng nhập được
 
@@ -193,7 +193,7 @@ Migration: `backend/src/main/resources/db/migration/`. `.runtime/`, `target/`, `
 - [Database](docs/database/database-design.md) và [API ảnh xe](docs/api/c10b-vehicle-images.md).
 - [Báo cáo vận hành](docs/modules/operational-reports.md), [danh mục địa điểm](docs/modules/location-catalog.md), [trạng thái chi nhánh](docs/modules/branch-status.md).
 - [Frontend](frontend/README.md), [vận hành và phát triển](docs/architecture/development-workflow.md).
-- [Trợ lý khách hàng](docs/modules/ai-assistant.md), [kho kiến thức trợ lý](docs/modules/ai-knowledge.md), [API hỏi đáp](docs/modules/ai-chat.md), [API gợi ý xe](docs/modules/ai-recommendation.md), [chat Gemini](docs/modules/gemini-chat.md), [đọc nhu cầu bằng Gemini](docs/modules/gemini-parser.md), [Qwen và tuyến đường cục bộ](docs/modules/local-ai-routing.md), [gợi ý lộ trình theo chuyến thuê](docs/modules/trip-route.md).
+- [Trợ lý khách hàng](docs/modules/ai-assistant.md), [kho kiến thức trợ lý](docs/modules/ai-knowledge.md), [API hỏi đáp](docs/modules/ai-chat.md), [API gợi ý xe](docs/modules/ai-recommendation.md), [chat Gemini](docs/modules/gemini-chat.md), [đọc nhu cầu bằng Gemini](docs/modules/gemini-parser.md), [tuyến đường cục bộ (OSRM)](docs/modules/local-ai-routing.md), [gợi ý lộ trình theo chuyến thuê](docs/modules/trip-route.md).
 - [Tìm xe theo chuyến](docs/api/vehicle-trip-search.md), [quy tắc giao diện khách hàng](docs/ui/customer-experience.md).
 
 

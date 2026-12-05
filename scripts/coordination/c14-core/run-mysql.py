@@ -43,12 +43,11 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
           'AccountAssignmentHttpServerTest','IncidentReportIntegrationTest','IncidentReportHttpServerTest','ViolationNoticeHttpTest','CompensationClaimHttpTest',
           'ReviewIntegrationTest','ReviewHttpIntegrationTest','BackendRegressionTest','VehicleAdminHttpServerTest',
           'LicensePhotoHttpTest','ReturnPolicyHttpTest','ReturnReceiptHttpTest','ReturnSettlementHttpTest','DepositHttpTest','QrDemoHttpTest','RecommendationHttpTest','LocationRouteHttpServerTest','ItineraryStorageIntegrationTest','LocationPilotImporterMySqlTest',
-          'AssistantReviewQuoteFlowHttpTest','AssistantReviewQuoteLiveIT','ItineraryLivePreviewIT',
-          'AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest','AiChatLiveIT',
+          'AssistantReviewQuoteFlowHttpTest','ItineraryLivePreviewIT',
+          'AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest',
           'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest']
 
-# Live local-Qwen suites never run by default and need an explicit caller opt-in.
-LIVE_QWEN_SUITES = ['AssistantReviewQuoteLiveIT','AiChatLiveIT']
+# RM-QWEN (05/12/2026): the live local-Qwen suites (AssistantReviewQuoteLiveIT, AiChatLiveIT) were removed with Qwen.
 
 # Live itinerary preview on the registered OSRM graph: never default, explicit routing mode, no AI provider required.
 ITINERARY_LIVE_SUITE = 'ItineraryLivePreviewIT'
@@ -74,10 +73,7 @@ def require_itinerary_live(selected, routing_mode, environ, scope='all'):
 
 
 def select_suites(requested, environ):
-    selected=list(requested) if requested else [s for s in SUITES if s not in LIVE_QWEN_SUITES and s != ITINERARY_LIVE_SUITE]
-    if any(s in LIVE_QWEN_SUITES for s in selected):
-        assert environ.get('KDRIVE_AI_LIVE_FLOW')=='true', 'Live Qwen suite requires explicit KDRIVE_AI_LIVE_FLOW=true'
-    return selected
+    return list(requested) if requested else [s for s in SUITES if s != ITINERARY_LIVE_SUITE]
 
 PILOT_IMPORTER_SUITE = 'LocationPilotImporterMySqlTest'
 PILOT_INPUT_NAMES = ['import_locations_pilot.py', 'locations-pilot.json']

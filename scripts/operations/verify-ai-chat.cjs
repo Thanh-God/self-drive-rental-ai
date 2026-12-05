@@ -1,4 +1,4 @@
-// C4.3 desktop proof of the KDrive chat (updated in R8 for R1-R6 behaviour): real JAR + Vite + MySQL (c14 runner) + local Qwen. No response mocking.
+// C4.3 desktop proof of the KDrive chat (updated in R8 for R1-R6 behaviour): real JAR + Vite + MySQL (c14 runner) + Gemini chat (RM-QWEN: local Qwen removed). No response mocking.
 // Run only through run-browser.py --ai-chat. Every question is asked once; assertions and timings are written
 // to the evidence folder even when a check fails.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');

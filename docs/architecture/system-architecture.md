@@ -40,7 +40,7 @@ Web đặt xe mới gửi `pickupDate`/`returnDate` theo ngày Việt Nam; backe
 
 ## 4. Hai luồng AI
 
-Từ 03/12/2026 provider mặc định là Gemini `gemini-3.5-flash-lite` (gói miễn phí) cho hỏi đáp, đọc nhu cầu và lời giải thích hành trình; Qwen cục bộ vẫn chọn được cho hỏi đáp và đọc nhu cầu. Hợp đồng hiện hành: [chat Gemini](../modules/gemini-chat.md), [đọc nhu cầu](../modules/gemini-parser.md), [hành trình một ngày](../modules/ai-itinerary.md). Các ranh giới kiểm chứng dữ liệu dưới đây vẫn phải được giữ khi thay provider.
+Từ 03/12/2026 provider mặc định là Gemini `gemini-3.5-flash-lite` (gói miễn phí) cho hỏi đáp, đọc nhu cầu và lời giải thích hành trình; Qwen cục bộ đã gỡ ngày 05/12/2026 (`AI_CHAT_PROVIDER`/`AI_CRITERIA_PROVIDER` chỉ nhận `gemini` hoặc `none`). Hợp đồng hiện hành: [chat Gemini](../modules/gemini-chat.md), [đọc nhu cầu](../modules/gemini-parser.md), [hành trình một ngày](../modules/ai-itinerary.md). Các ranh giới kiểm chứng dữ liệu dưới đây vẫn phải được giữ khi thay provider.
 
 ### Gợi ý xe — FR-12–FR-14, UC-G04
 

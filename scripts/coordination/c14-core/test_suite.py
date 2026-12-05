@@ -296,10 +296,10 @@ class PreflightTest(unittest.TestCase):
 
     def test_step_timeout_is_declared_and_bounded(self):
         base = {'id': 'n', 'kind': 'native', 'suites': [SUITES[0]]}
-        rs.validate_manifest(manifest({**base, 'timeoutSeconds': 7200}), 'p', SUITES, [])
+        rs.validate_manifest(manifest({**base, 'timeoutSeconds': 7200}), 'p', SUITES)
         for bad in (10, 99999, '7200'):
             with self.assertRaisesRegex(AssertionError, 'timeoutSeconds'):
-                rs.validate_manifest(manifest({**base, 'timeoutSeconds': bad}), 'p', SUITES, [])
+                rs.validate_manifest(manifest({**base, 'timeoutSeconds': bad}), 'p', SUITES)
         core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
         self.assertEqual(next(s for s in core if s['id'] == 'native-core')['timeoutSeconds'], 7200)
 
@@ -310,38 +310,32 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(env['JAVA_HOME'], str(rs.JAVA_HOME))
 
 
-LIVE_SUITES = rs.load_mysql_runner().LIVE_QWEN_SUITES
 
 
 class LiveTest(unittest.TestCase):
     """TS1-F: live steps are explicit, gated by --live and never start a service."""
 
     def test_live_declarations_must_match_what_the_step_runs(self):
-        live_native = {'id': 'n', 'kind': 'native', 'suites': [LIVE_SUITES[0]]}
-        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
-            rs.validate_manifest(manifest(live_native), 'p', SUITES, LIVE_SUITES)
-        rs.validate_manifest(manifest({**live_native, 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
-        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
-            rs.validate_manifest(manifest({'id': 'n', 'kind': 'native', 'suites': [SUITES[0]], 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
         base = {'id': 'n', 'kind': 'native', 'suites': [SUITES[0]]}
+        # RM-QWEN (05/12/2026): live: qwen and the --ai-chat browser flag were removed with the local Qwen.
+        for live in ('qwen', 'gemini'):
+            with self.assertRaisesRegex(AssertionError, 'Unknown live'):
+                rs.validate_manifest(manifest({**base, 'live': live}), 'p', SUITES)
         chat = {'id': 'b', 'kind': 'browser', 'script': 'scripts/operations/verify-ai-chat.cjs', 'flags': ['--ai-chat'], 'needs': 'n'}
-        with self.assertRaisesRegex(AssertionError, 'live: qwen'):
-            rs.validate_manifest(manifest(base, chat), 'p', SUITES, LIVE_SUITES)
-        rs.validate_manifest(manifest(base, {**chat, 'live': 'qwen'}), 'p', SUITES, LIVE_SUITES)
-        with self.assertRaisesRegex(AssertionError, 'Unknown live'):
-            rs.validate_manifest(manifest({**base, 'live': 'gemini'}), 'p', SUITES, LIVE_SUITES)
+        with self.assertRaisesRegex(AssertionError, 'flag'):
+            rs.validate_manifest(manifest(base, chat), 'p', SUITES)
         # The itinerary proof needs the OSRM that only the routing runner starts.
         with self.assertRaisesRegex(AssertionError, 'flag'):
-            rs.validate_manifest(manifest(base, {'id': 'b', 'kind': 'browser', 'script': 'scripts/operations/verify-itinerary.cjs', 'flags': ['--itinerary'], 'needs': 'n'}), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest(base, {'id': 'b', 'kind': 'browser', 'script': 'scripts/operations/verify-itinerary.cjs', 'flags': ['--itinerary'], 'needs': 'n'}), 'p', SUITES)
         routing = {'id': 'r', 'kind': 'routing', 'needs': 'n'}
         with self.assertRaisesRegex(AssertionError, 'live: routing'):
-            rs.validate_manifest(manifest(base, routing), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest(base, routing), 'p', SUITES)
         for scope in (None, 'all', 'no-qwen'):
-            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': scope, 'script': 'scripts/operations/verify-itinerary.cjs'}), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': scope, 'script': 'scripts/operations/verify-itinerary.cjs'}), 'p', SUITES)
         with self.assertRaisesRegex(AssertionError, 'Unknown itinerary scope'):
-            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': 'qwen'}), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest(base, {**routing, 'live': 'routing', 'itineraryScope': 'qwen'}), 'p', SUITES)
         with self.assertRaisesRegex(AssertionError, 'Only routing'):
-            rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest({**base, 'live': 'routing'}), 'p', SUITES)
 
     def test_every_allowed_skip_runs_natively_or_has_a_reason(self):
         # TS1 F-G05 option B: no allowed skip is silently left without a MySQL run or a written reason.
@@ -349,15 +343,15 @@ class LiveTest(unittest.TestCase):
         route = 'com.carrental.RouteVersionGuardTest#concurrentRouteUpdatesOnlyOneRequestWins'
         probe = 'com.carrental.CancelBoundaryFlywayHistoryTest#appliedFlywayChecksumsMatchTheFinalMigrationResources'
         verify = {'id': 'v', 'kind': 'maven-verify', 'allowSkipped': [route, probe], 'notRunInProfile': {probe: 'test-suite guard'}}
-        rs.validate_manifest(manifest(verify, native), 'p', SUITES, [])
+        rs.validate_manifest(manifest(verify, native), 'p', SUITES)
         for bad, message in (({**verify, 'notRunInProfile': {}}, 'no notRunInProfile reason'),
                              ({**verify, 'notRunInProfile': {probe: 'x', route: 'y'}}, 'runs natively here'),
                              ({**verify, 'notRunInProfile': {probe: ' '}}, 'reason'),
                              ({**verify, 'notRunInProfile': {probe: 'x', 'com.carrental.Other#m': 'y'}}, 'only allowed skips')):
             with self.assertRaisesRegex(AssertionError, message):
-                rs.validate_manifest(manifest(bad, native), 'p', SUITES, [])
+                rs.validate_manifest(manifest(bad, native), 'p', SUITES)
         with self.assertRaisesRegex(AssertionError, 'no notRunInProfile reason'):
-            rs.validate_manifest(manifest(verify), 'p', SUITES, [])  # without the native step the route race is uncovered
+            rs.validate_manifest(manifest(verify), 'p', SUITES)  # without the native step the route race is uncovered
 
     def test_core_runs_the_route_race_on_mysql_and_explains_the_rest(self):
         core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
@@ -371,26 +365,15 @@ class LiveTest(unittest.TestCase):
         # TS1-G regression: core listed LocationRouteHttpServerTest natively and run-mysql.py refused it without --routing-mode.
         self.assertEqual(set(rs.ROUTING_NATIVE), set(rs.load_mysql_runner().ROUTING_SUITES))
         with self.assertRaisesRegex(AssertionError, 'routing step'):
-            rs.validate_manifest(manifest({'id': 'n', 'kind': 'native', 'suites': ['LocationRouteHttpServerTest']}), 'p', SUITES, LIVE_SUITES)
+            rs.validate_manifest(manifest({'id': 'n', 'kind': 'native', 'suites': ['LocationRouteHttpServerTest']}), 'p', SUITES)
 
     def test_live_steps_are_not_run_without_opt_in(self):
-        for need in ('qwen', 'routing'):
-            r = rs.live_gate({'id': 'x', 'live': need}, {'live': False})
-            self.assertEqual(r['status'], 'NOT RUN')
+        r = rs.live_gate({'id': 'x', 'live': 'routing'}, {'live': False})
+        self.assertEqual(r['status'], 'NOT RUN')
+        self.assertEqual(rs.LIVE, {'routing'}, 'RM-QWEN: no live local model step')
         self.assertIsNone(rs.live_gate({'id': 'x'}, {'live': False}))
 
-    def test_opted_in_qwen_is_blocked_when_ollama_is_down_and_nothing_is_started(self):
-        with mock.patch.object(rs, 'OLLAMA', ('127.0.0.1', 1)), mock.patch.object(rs.subprocess, 'run') as run, mock.patch.object(rs.subprocess, 'Popen') as popen:
-            r = rs.live_gate({'id': 'x', 'live': 'qwen'}, {'live': True})
-        self.assertEqual(r['status'], 'BLOCKED')
-        self.assertIn('never starts', r['reason'])
-        run.assert_not_called(); popen.assert_not_called()
-        with mock.patch.object(rs.socket, 'socket') as socket:
-            socket.return_value.__enter__.return_value.connect_ex.return_value = 0
-            self.assertIsNone(rs.live_gate({'id': 'x', 'live': 'qwen'}, {'live': True}))
-            socket.return_value.__enter__.return_value.connect_ex.assert_called_once_with(rs.OLLAMA)
-
-    def test_itinerary_routing_never_checks_ollama(self):
+    def test_itinerary_routing_never_opens_a_socket(self):
         with tempfile.TemporaryDirectory(dir=rs.REPO / '.runtime') as d, mock.patch.object(rs.socket, 'socket') as socket:
             graph = Path(d); registry = graph / 'registry.json'; registry.write_text('{}')
             with mock.patch.object(rs, 'OSRM_REGISTRY', registry):
@@ -408,7 +391,7 @@ class LiveTest(unittest.TestCase):
         self.assertIn('.runtime', r['reason'])
 
     def test_not_run_live_step_keeps_the_profile_from_passing(self):
-        steps = [{'id': 'a', 'kind': 'frontend'}, {'id': 'b', 'kind': 'native', 'live': 'qwen'}]
+        steps = [{'id': 'a', 'kind': 'frontend'}, {'id': 'b', 'kind': 'routing', 'live': 'routing'}]
         s = rs.summarize('p', steps, {'a': {'status': 'PASS'}, 'b': {'status': 'NOT RUN', 'reason': 'x'}})
         self.assertEqual((s['status'], s['missing']), ('FAIL', ['b']))
 
@@ -444,11 +427,9 @@ class LiveTest(unittest.TestCase):
             rs.run_step(itinerary, out, {**ctx, 'gemini_key_env_file': None})
             self.assertNotIn('--gemini-key-env-file', call.call_args[0][0])
 
-    def test_live_native_step_gets_the_flow_opt_in_only_when_live(self):
+    def test_native_step_never_gets_the_removed_live_flow_opt_in(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rs, 'call', return_value=(1, 0.1)) as call:
             ctx = {'copy': Path(d), 'results': {}}
-            rs.run_step({'id': 'n', 'kind': 'native', 'suites': [LIVE_SUITES[0]], 'live': 'qwen'}, Path(d), ctx)
-            self.assertEqual(call.call_args[0][3]['KDRIVE_AI_LIVE_FLOW'], 'true')
             rs.run_step({'id': 'm', 'kind': 'native', 'suites': [SUITES[0]]}, Path(d), ctx)
             self.assertNotIn('KDRIVE_AI_LIVE_FLOW', call.call_args[0][3])
 

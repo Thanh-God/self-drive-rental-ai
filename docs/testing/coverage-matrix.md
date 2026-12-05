@@ -49,7 +49,7 @@ Mỗi nhóm cần ca chính, ca âm (quyền, trạng thái, phiên bản cũ) v
 | SC-20 | Địa điểm tham quan (UC-A03) | ADMIN, U1 | Danh mục, metadata, không thêm DELETE khi chưa có contract | LocationIntegrationTest, LocationCategoryIntegrationTest, CustomerLocationCatalogTest; browser verify-ai3-locations | — |
 | SC-21 | Báo cáo vận hành (UC-A05) | ADMIN, staff | Mốc giờ VN, số tiền từ dữ liệu thực | OperationalReportIntegrationTest, OperationalReportMySqlTest | Browser proof cho dashboard ADMIN |
 | SC-22 | Thanh toán/hoàn tiền phía ADMIN | ADMIN, SP, U1 | Danh sách/tìm khoản, đối soát, quyết định/xử lý/hoàn tất hoàn tiền tự động và thủ công | QrDemoHttpTest, DepositHttpTest, adminRefundLifecycle.test.js; browser verify-qr-deposit | Đối soát VNPAY thật (sandbox chưa cấu hình: matrix chỉ chứng minh 409/không đổi trạng thái) |
-| SC-23 | Gợi ý xe, phân tích tiêu chí (UC-G04) | ANON, U0, U1 | Quyền, quota, flag tắt, lỗi provider; không bịa giá/lịch/ID; không giữ chỗ | RecommendationHttpTest, AiDailyQuotaHttpTest | Lớp live (Qwen) là opt-in |
+| SC-23 | Gợi ý xe, phân tích tiêu chí (UC-G04) | ANON, U0, U1 | Quyền, quota, flag tắt, lỗi provider; không bịa giá/lịch/ID; không giữ chỗ | RecommendationHttpTest, AiDailyQuotaHttpTest | Lớp live Gemini là opt-in (`GeminiCriteriaLiveIT`, ngoài `verify`) |
 | SC-24 | Chat trợ lý | U0, U1, ADMIN | Quota, 400/429/503, câu trả lời theo luật không cần model, khoảng trống tri thức chỉ ADMIN xem | AiChatHttpTest, AiChatSearchHttpTest, AiChatMinimalSearchHttpTest; browser verify-ai-chat, verify-ai-chat-session, verify-ai-assistant | Lớp live là opt-in |
 | SC-25 | Lập/lưu hành trình (UC-U07) | U0, U1, U2 | Preview cũ, lưu chủ động, cô lập chủ sở hữu, đọc snapshot khi provider tắt | ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest, LocationRouteHttpServerTest; browser verify-itinerary | Routing OSRM live là profile riêng |
 | SC-26 | Điều hướng, chặn route theo vai trò | tất cả | Deep link, tải lại, logout rồi Back, đổi tài khoản, chờ xác thực email; lỗi API không rơi sang demo | frontend route/auth tests; browser verify-auth-tabs, verify-role-routes | Route có tham số con (`/contract`, `/invoice`, `/user/itineraries/:id`, `/staff/handover/:id`, `/staff/return/:id`) chỉ kiểm qua proof nghiệp vụ, chưa kiểm guard |
@@ -89,8 +89,8 @@ Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADM
 | API-004 | GET | `/admin/ai/chat-gaps` | ChatGapsController | ADMIN | AiChatHttpTest | — | — | chưa có browser proof |
 | API-005 | PUT | `/admin/branch-routes` | BranchController | ADMIN | BackendRegressionTest, RentalIntegrationTest, RouteVersionGuardTest | branchStatus.test | verify-admin-live, verify-admin-p01-p04-review | — |
 | API-006 | POST | `/admin/branches` | BranchController | ADMIN | BranchStatusHttpServerTest | branchStatus.test | verify-admin-c, verify-admin-live, verify-admin-reference-delete, verify-browser (+1) | — |
-| API-007 | DELETE | `/admin/branches/{id}` | BranchController | ADMIN | BranchStatusHttpServerTest | branchStatus.test | verify-admin-reference-delete, verify-browser, verify-qwen-assistant | — |
-| API-008 | PUT | `/admin/branches/{id}` | BranchController | ADMIN | BranchStatusHttpServerTest | branchStatus.test | verify-admin-reference-delete, verify-browser, verify-qwen-assistant | — |
+| API-007 | DELETE | `/admin/branches/{id}` | BranchController | ADMIN | BranchStatusHttpServerTest | branchStatus.test | verify-admin-reference-delete, verify-browser | — |
+| API-008 | PUT | `/admin/branches/{id}` | BranchController | ADMIN | BranchStatusHttpServerTest | branchStatus.test | verify-admin-reference-delete, verify-browser | — |
 | API-009 | PUT | `/admin/branches/{id}/status` | BranchController | ADMIN | ApiErrorsTest, BranchStatusHttpServerTest | branchStatus.test | verify-browser | — |
 | API-010 | GET | `/admin/location-categories` | LocationCategoryController | ADMIN | AiLiveSmokeIT, ItineraryLivePreviewIT, ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest (+4) | locationsManagement.test | verify-ai3-locations, verify-browser, verify-itinerary | — |
 | API-011 | POST | `/admin/location-categories` | LocationCategoryController | ADMIN | AiLiveSmokeIT, ItineraryLivePreviewIT, ItineraryPreviewHttpIntegrationTest, ItineraryStorageIntegrationTest (+4) | locationsManagement.test | verify-ai3-locations, verify-browser, verify-itinerary | — |
@@ -127,11 +127,11 @@ Cổng bảo mật lấy từ `SecurityConfig` (công khai / đăng nhập / ADM
 | API-042 | DELETE | `/admin/{kind:vehicle-brands\|vehicle-categories\|amenities}/{id}` | VehicleCatalogController | ADMIN | AccountAssignmentHttpServerTest, AiChatHttpTest, OperationalReportIntegrationTest, OperationalReportMySqlTest (+5) | accountManagement.test, adminVisual.test, bookingQueue.test, branchStatus.test (+5) | moderate-desktop-reviews, test-moderate-desktop-reviews, verify-admin-p01-p04-review, verify-admin-reference-delete (+5) | — |
 | API-043 | PUT | `/admin/{kind:vehicle-brands\|vehicle-categories\|amenities}/{id}` | VehicleCatalogController | ADMIN | AccountAssignmentHttpServerTest, AiChatHttpTest, OperationalReportIntegrationTest, OperationalReportMySqlTest (+5) | accountManagement.test, adminVisual.test, bookingQueue.test, branchStatus.test (+5) | moderate-desktop-reviews, test-moderate-desktop-reviews, verify-admin-p01-p04-review, verify-admin-reference-delete (+5) | — |
 | API-044 | POST | `/ai/chat` | ChatController | Đăng nhập | AiChatEvaluationIT, AiChatHttpTest, AiChatLiveIT, AiChatMinimalSearchHttpTest (+2) | assistantWidget.test | verify-ai-chat-session, verify-ai-chat, verify-email-otp | — |
-| API-045 | POST | `/ai/criteria/parse` | CriteriaExtractionController | Đăng nhập | AiLiveSmokeIT, EmailVerificationHttpTest, LocationIntegrationTest | — | verify-qwen-assistant | — |
+| API-045 | POST | `/ai/criteria/parse` | CriteriaExtractionController | Đăng nhập | CriteriaProviderSelectionTest, EmailVerificationHttpTest, EndpointAuthorizationMatrixTest, LocationIntegrationTest | — | — | — |
 | API-046 | POST | `/ai/itineraries/preview` | ItineraryPreviewController | Đăng nhập | AiEvaluationFixtureTest, AiLiveSmokeIT, EmailVerificationHttpTest, ItineraryLivePreviewIT (+2) | itineraries.test, itineraryPlannerLifecycle.test | verify-itinerary | — |
 | API-047 | GET | `/ai/locations` | CustomerLocationController | Đăng nhập | LocationIntegrationTest, LocationsPilotDatasetTest | assistantWidget.test, itineraryPlannerLifecycle.test | — | chưa có browser proof |
 | API-048 | GET | `/ai/quota` | AiQuotaController | Đăng nhập | AiChatHttpTest, AiDailyQuotaHttpTest | assistantWidget.test | verify-ai-chat | — |
-| API-049 | POST | `/ai/recommendations` | RecommendationController | Đăng nhập | AiEvaluationFixtureTest, EmailVerificationHttpTest, RecommendationHttpTest | — | verify-ai-assistant, verify-qwen-assistant | — |
+| API-049 | POST | `/ai/recommendations` | RecommendationController | Đăng nhập | AiEvaluationFixtureTest, EmailVerificationHttpTest, RecommendationHttpTest | — | verify-ai-assistant | — |
 | API-050 | POST | `/ai/routes/preview` | LocationRouteController | Đăng nhập | EmailVerificationHttpTest, LocationIntegrationTest, LocationRouteHttpServerTest | assistantWidget.test | verify-ai3-locations | — |
 | API-051 | POST | `/auth/email/resend` | AuthController | Đăng nhập | EmailVerificationHttpTest | — | verify-email-otp | — |
 | API-052 | POST | `/auth/email/verify` | AuthController | Đăng nhập | EmailVerificationHttpTest | — | verify-email-otp | — |
@@ -204,7 +204,6 @@ Bốn endpoint trước đây chưa có test HTTP (`POST /bookings/{id}/deposit/
 | core | Backend `verify` (H2), frontend test/lint/build api + demo, MySQL native các suite không live và không routing, mọi browser proof xác định | Có |
 | qr-return-balance | MySQL native các suite tiền, browser proof cọc QR, trả xe theo chính sách/trả muộn, tiền thuê còn lại và no-show (mỗi proof có chế độ runner riêng) | Có |
 | routing | Tuyến đường với OSRM fixture đã đăng ký, hành trình xếp thứ tự bằng backend search | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
-| live-ai | Qwen cục bộ cho chat, gợi ý | Không (opt-in, chạy với `--live`); không chạy thì ghi NOT RUN, không tính đạt |
 
 Lớp AI xác định (quyền, quota, flag tắt, lỗi provider, không bịa dữ liệu) thuộc hồ sơ core. SMTP thật và cổng thanh toán thật nằm ngoài phạm vi; chế độ dev-log và QR sandbox không chứng minh hai phần này.
 
@@ -214,7 +213,7 @@ Phân loại 66 script browser `.cjs` (proof chạy được trên runner hiện
 
 Đã chốt (27/11/2026): không kiểm thử giao diện di động (375×812). Mọi browser proof chạy ở desktop; kết quả không được dùng để khẳng định giao diện di động đạt.
 
-Đã chốt (28/11/2026): hồ sơ `routing` và `live-ai` là opt-in, không bắt buộc khi nghiệm thu, vì cần Ollama do người dùng bật, OSRM fixture đã đăng ký và graph cục bộ. Khi các dịch vụ này có sẵn thì chạy với `--live`; khi không chạy, kết quả ghi NOT RUN và không được dùng để khẳng định lớp live đạt.
+Đã chốt (28/11/2026): hồ sơ `routing` là opt-in, không bắt buộc khi nghiệm thu, vì cần OSRM fixture đã đăng ký và graph cục bộ (hồ sơ `live-ai` dùng Qwen cục bộ đã gỡ ngày 05/12/2026). Khi các dịch vụ này có sẵn thì chạy với `--live`; khi không chạy, kết quả ghi NOT RUN và không được dùng để khẳng định lớp live đạt.
 
 Còn mở:
 

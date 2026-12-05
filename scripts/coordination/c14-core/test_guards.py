@@ -27,16 +27,19 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser')
         self.assertTrue(module.gemini_key_allowed('gemini',False,'k.env'))
         self.assertFalse(module.gemini_key_allowed('gemini',False,None))
-        self.assertTrue(module.gemini_key_allowed('qwen',True,'k.env'))
-        self.assertTrue(module.gemini_key_allowed('qwen',True,None))
-        self.assertTrue(module.gemini_key_allowed('qwen',False,None))
-        self.assertFalse(module.gemini_key_allowed('qwen',False,'k.env'))
+        # chat_provider is None for every proof other than the chat proof (RM-QWEN).
+        self.assertTrue(module.gemini_key_allowed(None,True,'k.env'))
+        self.assertTrue(module.gemini_key_allowed(None,True,None))
+        self.assertTrue(module.gemini_key_allowed(None,False,None))
+        self.assertFalse(module.gemini_key_allowed(None,False,'k.env'))
     def test_gemini_chat_provider_only_for_chat_proof(self):
         module=load('run-browser');chat=Path('verify-ai-chat.cjs')
         gemini=module.proof_settings(chat,ai_chat=True,chat_provider='gemini')
         self.assertIn('app.ai-chat-provider=gemini\n',gemini)
-        # G1: production now defaults to Gemini, so the Qwen chat proof names its provider too.
-        self.assertIn('app.ai-chat-provider=qwen\n',module.proof_settings(chat,ai_chat=True))
+        # RM-QWEN (05/12/2026): Gemini is the only chat provider; the chat proof names it even when not given.
+        self.assertIn('app.ai-chat-provider=gemini\n',module.proof_settings(chat,ai_chat=True))
+        self.assertEqual(('gemini',),module.CHAT_PROVIDERS)
+        with self.assertRaises(AssertionError):module.proof_settings(chat,ai_chat=True,chat_provider='qwen')
         self.assertNotIn('ai-chat-provider',module.proof_settings(Path('verify-browser.cjs')))
         self.assertNotIn('key',gemini.lower())
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),chat_provider='gemini')
@@ -46,7 +49,7 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser')
         chat=Path('verify-ai-chat.cjs')
         settings=module.proof_settings(chat,ai_chat=True)
-        for line in ('app.qwen-parser-enabled=true','app.ai-recommendation-enabled=true','app.qwen-model=qwen3:8b'):self.assertIn(line,settings)
+        for line in ('app.ai-recommendation-enabled=true','app.ai-criteria-provider=none'):self.assertIn(line,settings)
         self.assertIn('app.ai-daily-limit=6\n',settings,'the scripted chat proofs spend exactly six questions')
         with self.assertRaises(AssertionError):module.proof_settings(chat)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),ai_chat=True)
@@ -64,7 +67,7 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser');proof=Path('verify-p0-chat.cjs')
         self.assertIn(proof.name,module.AI_CHAT_PROOFS)
         self.assertEqual(module.SIX_TURN_CHAT_PROOFS,{'verify-ai-chat.cjs','verify-ai-chat-session.cjs'})
-        for provider in ('qwen','gemini'):
+        for provider in ('gemini',):
             settings=module.proof_settings(proof,ai_chat=True,chat_provider=provider)
             self.assertNotIn('app.ai-daily-limit',settings)
             self.assertIn('app.ai-chat-provider='+provider+'\n',settings)
@@ -93,8 +96,8 @@ class RunnerGuards(unittest.TestCase):
         module=load('run-browser')
         proof=Path('verify-itinerary.cjs')
         settings=module.proof_settings(proof,itinerary=True)
-        for line in ('app.qwen-parser-enabled=false','app.ai-routing-enabled=true','app.ai-criteria-provider=qwen'):self.assertIn(line,settings)
-        self.assertNotIn('qwen-model',settings)
+        for line in ('app.ai-routing-enabled=true','app.ai-criteria-provider=none'):self.assertIn(line,settings)
+        self.assertNotIn('qwen',settings)
         self.assertNotIn('ai-recommendation-enabled',settings)
         with self.assertRaises(AssertionError):module.proof_settings(proof)
         with self.assertRaises(AssertionError):module.proof_settings(Path('verify-browser.cjs'),itinerary=True)
@@ -252,29 +255,21 @@ class RunnerGuards(unittest.TestCase):
             changed=copy.deepcopy(actual);changed[key]=value
             with self.assertRaises(AssertionError):module.validate_reuse(fixture,changed,{'imageId':'sha256:fixed'})
 
-    def test_live_qwen_suite_is_opt_in_and_excluded_by_default(self):
+    def test_removed_live_qwen_suites_are_gone(self):
+        # RM-QWEN (05/12/2026): the live local-Qwen suites were deleted with Qwen.
         module=load('run-mysql')
         self.assertIn('AssistantReviewQuoteFlowHttpTest',module.SUITES)
-        self.assertIn('AssistantReviewQuoteLiveIT',module.SUITES)
-        default=module.select_suites(None,{})
-        self.assertIn('AssistantReviewQuoteFlowHttpTest',default)
-        self.assertNotIn('AssistantReviewQuoteLiveIT',default)
-        for environ in ({},{'KDRIVE_AI_LIVE_FLOW':'1'},{'KDRIVE_AI_LIVE_FLOW':'TRUE'}):
-            with self.assertRaises(AssertionError):module.select_suites(['AssistantReviewQuoteLiveIT'],environ)
-        self.assertEqual(['AssistantReviewQuoteLiveIT'],module.select_suites(['AssistantReviewQuoteLiveIT'],{'KDRIVE_AI_LIVE_FLOW':'true'}))
+        self.assertIn('AssistantReviewQuoteFlowHttpTest',module.select_suites(None,{}))
+        for gone in ('AssistantReviewQuoteLiveIT','AiChatLiveIT'):self.assertNotIn(gone,module.SUITES)
+        self.assertFalse(hasattr(module,'LIVE_QWEN_SUITES'))
 
-    def test_chat_suites_stub_by_default_and_live_chat_opt_in(self):
+    def test_scripted_chat_suites_run_by_default(self):
         module=load('run-mysql')
         default=module.select_suites(None,{})
         for suite in ('AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest'):
             self.assertIn(suite,module.SUITES)
             self.assertIn(suite,default)
-        self.assertIn('AiChatLiveIT',module.SUITES)
-        self.assertIn('AiChatLiveIT',module.LIVE_QWEN_SUITES)
-        self.assertNotIn('AiChatLiveIT',default)
-        for environ in ({},{'KDRIVE_AI_LIVE_FLOW':'yes'}):
-            with self.assertRaises(AssertionError):module.select_suites(['AiChatLiveIT'],environ)
-        self.assertEqual(['AiChatLiveIT'],module.select_suites(['AiChatLiveIT'],{'KDRIVE_AI_LIVE_FLOW':'true'}))
+        self.assertNotIn('AiChatLiveIT',module.SUITES)
 
     def test_browser_backend_starts_with_dev_log_mail_and_a_fresh_otp_secret(self):
         # EV1: the backend refuses to start without MAIL_MODE; the browser run uses dev-log and a random per-run secret.
@@ -290,7 +285,6 @@ class RunnerGuards(unittest.TestCase):
         for suite in ('NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest'):
             self.assertIn(suite,module.SUITES)
             self.assertIn(suite,default)
-            self.assertNotIn(suite,module.LIVE_QWEN_SUITES)
         self.assertEqual(['RentalBalanceHttpTest'],module.select_suites(['RentalBalanceHttpTest'],{}))
 
     def test_itinerary_live_suite_needs_mode_without_env_opt_in(self):
@@ -344,17 +338,6 @@ class RunnerGuards(unittest.TestCase):
             socket.return_value.__enter__.return_value.connect_ex.return_value=1
             with self.assertRaisesRegex(AssertionError,'regional OSRM on 5000'):module.main()
             socket.return_value.__enter__.return_value.connect_ex.assert_called_once_with(('127.0.0.1',5000))
-
-    def test_live_qwen_refusal_precedes_evidence_and_fixture(self):
-        module=load('run-mysql')
-        with tempfile.TemporaryDirectory(dir=ROOT/'.runtime') as directory:
-            folder=Path(directory);out=folder/'evidence'
-            argv=['run-mysql.py','--backend-root',str(folder/'backend-copy'),'--evidence',str(out),'--suites','AssistantReviewQuoteLiveIT']
-            with patch.object(sys,'argv',argv),patch.dict(os.environ,{},clear=False),                 patch.object(module,'fixture_source',side_effect=AssertionError('fixture must not be reached')) as source:
-                os.environ.pop('KDRIVE_AI_LIVE_FLOW',None)
-                with self.assertRaisesRegex(AssertionError,'KDRIVE_AI_LIVE_FLOW'):module.main()
-                source.assert_not_called()
-            self.assertFalse(out.exists())
 
     def test_pilot_importer_suite_pins_files_at_java_execution_path(self):
         module=load('run-mysql')

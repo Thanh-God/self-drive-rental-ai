@@ -54,12 +54,13 @@ class StartupGuards(unittest.TestCase):
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr);self.assertEqual((self.root/"backend/java.marker").read_text(),"fixture");self.assertFalse(list(self.root.rglob("injected.marker")))
  def test_feature_flags_load_from_env_file_and_shell_still_wins(self):
   # P4-M4.4 finding: the demo runbook keeps the deposit/AI flags in backend/.env.local, so the script must pass them on.
-  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s|%s|%s|%s|%s" "$DEPOSIT_ENABLED" "$QWEN_PARSER_ENABLED" "$RENTAL_BALANCE_ENABLED" "$AI_ROUTING_ENABLED" "${UNRECOGNIZED_FLAG-unset}" > java.marker; fi\n')
+  # RM-QWEN (05/12/2026): QWEN_PARSER_ENABLED is no longer an application key, so an old file line is ignored.
+  self.write("jdk/bin/java", '#!/usr/bin/env bash\nif [[ $1 == -version ]]; then echo \'openjdk version "21.0.1"\' >&2; else printf "%s|%s|%s|%s|%s" "$DEPOSIT_ENABLED" "${QWEN_PARSER_ENABLED-unset}" "$RENTAL_BALANCE_ENABLED" "$AI_ROUTING_ENABLED" "${UNRECOGNIZED_FLAG-unset}" > java.marker; fi\n')
   envfile=self.root/"flags.env";envfile.write_text("DEPOSIT_ENABLED=true\nQWEN_PARSER_ENABLED=true\nRENTAL_BALANCE_ENABLED=true\nAI_ROUTING_ENABLED=true\nUNRECOGNIZED_FLAG=1\n",encoding="utf-8")
   for key in ["DEPOSIT_ENABLED","QWEN_PARSER_ENABLED","RENTAL_BALANCE_ENABLED","UNRECOGNIZED_FLAG"]:self.env.pop(key,None)
   self.env["AI_ROUTING_ENABLED"]="false"
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
-  self.assertEqual((self.root/"backend/java.marker").read_text(),"true|true|true|false|unset")
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"true|unset|true|false|unset")
  def test_build_tests_never_see_runtime_settings(self):
   # G6 (RT-GEM-DOCS-PROOF): ./mvnw package runs the test suite; QWEN_PARSER_ENABLED or the Gemini key from .env.local
   # once leaked into it (tests failed, a real key reached the test JVM). The build gets none of them, the JAR gets all.
@@ -72,7 +73,8 @@ class StartupGuards(unittest.TestCase):
   self.env["AI_CRITERIA_PROVIDER"]="gemini"
   r=self.backend("--env-file",str(envfile));self.assertEqual(r.returncode,0,r.stderr)
   self.assertEqual((self.root/"backend/build.marker").read_text(),"unset|unset|unset|unset|unset")
-  self.assertEqual((self.root/"backend/java.marker").read_text(),"fixture|true|unit-fake-key|gemini|dev-log")
+  self.assertEqual((self.root/"backend/java.marker").read_text(),"fixture|unset|unit-fake-key|gemini|dev-log",
+   "RM-QWEN: the removed QWEN_PARSER_ENABLED no longer reaches the JAR")
   self.assertNotIn("unit-fake-key",r.stdout+r.stderr)
  def test_gemini_settings_load_and_old_parser_switch_is_ignored(self):
   # G2 (RT-GEM-PARSER): chat and criteria provider, shared Gemini model and limits pass on; the removed GEMINI_PARSER_ENABLED/GEMINI_MODEL do not.

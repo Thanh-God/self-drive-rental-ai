@@ -66,7 +66,7 @@
       ]
     },
     "ts1-browser-proofs": {
-      "description": "TS1-D deterministic browser proofs that run on the current c14-core runner (no live Qwen/OSRM), each on its own fresh browser schema.",
+      "description": "TS1-D deterministic browser proofs that run on the current c14-core runner (no live AI/OSRM), each on its own fresh browser schema.",
       "steps": [
         {
           "id": "native-base",
@@ -495,49 +495,8 @@
         }
       ]
     },
-    "live-ai": {
-      "description": "TS1-F live local Qwen: runs only with --live and an Ollama the user already started; otherwise every step is NOT RUN or BLOCKED and the profile does not pass.",
-      "steps": [
-        {
-          "id": "native-base",
-          "kind": "native",
-          "suites": [
-            "EmailVerificationHttpTest"
-          ]
-        },
-        {
-          "id": "native-live-qwen",
-          "kind": "native",
-          "suites": [
-            "AssistantReviewQuoteLiveIT",
-            "AiChatLiveIT"
-          ],
-          "live": "qwen"
-        },
-        {
-          "id": "browser-ai-chat",
-          "kind": "browser",
-          "script": "scripts/operations/verify-ai-chat.cjs",
-          "flags": [
-            "--ai-chat"
-          ],
-          "needs": "native-base",
-          "live": "qwen"
-        },
-        {
-          "id": "browser-ai-chat-session",
-          "kind": "browser",
-          "script": "scripts/operations/verify-ai-chat-session.cjs",
-          "flags": [
-            "--ai-chat"
-          ],
-          "needs": "native-base",
-          "live": "qwen"
-        }
-      ]
-    },
     "routing": {
-      "description": "TS1-F regional OSRM through ai3/run-routing-proof.py (registered OSRM fixture, graph given by --graph-dir/--graph-manifest); the itinerary step also needs live Qwen. Runs only with --live.",
+      "description": "TS1-F regional OSRM through ai3/run-routing-proof.py (registered OSRM fixture, graph given by --graph-dir/--graph-manifest). Runs only with --live.",
       "steps": [
         {
           "id": "native-base",

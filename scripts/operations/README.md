@@ -58,7 +58,7 @@ Run desktop upload/review checks only on the isolated registered fixture, throug
 
 ## Daily local start with QR DEMO deposit and AI on
 
-`python scripts/operations/start-local-full.py` (or double-click `scripts/start-local-full.cmd`) is the day-to-day launcher for self-testing on this machine; it is not an acceptance runner. It reads the allowed keys of `backend/.env.local` (shell variables win, then the file, then the script defaults `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `QWEN_PARSER_ENABLED=true`, `AI_RECOMMENDATION_ENABLED=true`).
+`python scripts/operations/start-local-full.py` (or double-click `scripts/start-local-full.cmd`) is the day-to-day launcher for self-testing on this machine; it is not an acceptance runner. It reads the allowed keys of `backend/.env.local` (shell variables win, then the file, then the script defaults `DEPOSIT_ENABLED=true`, `DEPOSIT_METHOD=DEMO_QR_MANUAL`, `AI_RECOMMENDATION_ENABLED=true`). Chat and criteria default to Gemini; a provider other than `gemini` or `none` is refused before anything starts (the local Qwen/Ollama provider was removed on 05/12/2026).
 
 Before it starts anything, it refuses to run when:
 - a required DB/JWT setting is missing;
@@ -66,6 +66,6 @@ Before it starts anything, it refuses to run when:
 - MySQL is unreachable;
 - port 8080 or 5173 is busy.
 
-It reuses a running Ollama on 11434 or starts `ollama serve`. It rebuilds the JAR only when it is stale (`-DskipTests`), then starts the backend and an API-mode Vite and waits for both health checks. Ctrl+C stops only the processes it started. It never touches Docker, `application.yml` or data, and never prints secrets.
+It rebuilds the JAR only when it is stale (`-DskipTests`), then starts the backend and an API-mode Vite and waits for both health checks. Ctrl+C stops only the processes it started. It never touches Docker, `application.yml` or data, and never prints secrets.
 
 Tests: `python -m unittest scripts/operations/test_start_local_full.py`.

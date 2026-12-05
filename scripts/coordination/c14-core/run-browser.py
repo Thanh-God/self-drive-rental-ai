@@ -13,21 +13,22 @@ AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-cha
 SIX_TURN_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 # RT-CHAT-LIMIT10 (04/12/2026): the default allowance is now 10; the chat proofs script exactly six questions
 # (the 6/6 counter, the last-question notice, the exhausted notice), so they pin the allowance they were written for.
-AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.qwen-parser-enabled=true\napp.qwen-model=qwen3:8b\napp.ai-criteria-provider=qwen\n'
-# The itinerary proof needs regional OSRM on 127.0.0.1:5000; disable Qwen and pin criteria to avoid Gemini calls.
-ITINERARY_SETTINGS='app.qwen-parser-enabled=false\napp.ai-criteria-provider=qwen\napp.ai-routing-enabled=true\n'
+# RM-QWEN (05/12/2026): the local Qwen was removed; the chat proofs run on Gemini and the criteria reader stays off.
+AI_CHAT_SETTINGS='app.ai-recommendation-enabled=true\napp.ai-criteria-provider=none\n'
+# The itinerary proof needs regional OSRM on 127.0.0.1:5000; the criteria reader stays off to avoid Gemini calls.
+ITINERARY_SETTINGS='app.ai-criteria-provider=none\napp.ai-routing-enabled=true\n'
 # P4-M4.4 (L9): the remaining-rent proof needs rental balance on; it runs without a deposit (as RentalBalanceRefundHttpTest).
 RENTAL_BALANCE_SETTINGS='app.rental-balance-enabled=true\napp.rental-balance-demo=true\n'
 
-# RT-G2: the chat proof may run on Gemini (app.ai-chat-provider=gemini, no Qwen fallback); the key reaches only the
-# backend process environment, never the properties file or logs.
-CHAT_PROVIDERS=('qwen','gemini')
+# RT-G2: the chat proof runs on Gemini (app.ai-chat-provider=gemini, no fallback); the key reaches only the
+# backend process environment, never the properties file or logs. RM-QWEN: gemini is the only chat provider.
+CHAT_PROVIDERS=('gemini',)
 
-def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False, itinerary=False, rental_balance=False, chat_provider='qwen'):
+def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False, itinerary=False, rental_balance=False, chat_provider=None):
  return_proofs={'verify-return-policy.cjs','verify-return-late.cjs'}
- # Live local Qwen is only switched on for the bounded chat proof, and only on explicit request.
+ # The live chat model is only switched on for the bounded chat proof, and only on explicit request.
  assert ai_chat==(proof.name in AI_CHAT_PROOFS),'AI chat proof requires --ai-chat and vice versa'
- assert chat_provider in CHAT_PROVIDERS and (ai_chat or chat_provider=='qwen'),'Chat provider applies to the AI chat proof only'
+ assert chat_provider is None or (ai_chat and chat_provider in CHAT_PROVIDERS),'Chat provider applies to the AI chat proof only'
  assert itinerary==(proof.name=='verify-itinerary.cjs'),'Itinerary proof requires --itinerary and vice versa'
  assert rental_balance==(proof.name=='verify-rent-refund-noshow.cjs'),'Rent refund/no-show proof requires --rental-balance and vice versa'
  if rental_balance:
@@ -39,7 +40,7 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  if ai_chat:
   assert not(qr or synthetic or return_policy),'AI chat proof runs without payment or return modes'
   limit='app.ai-daily-limit=6\n' if proof.name in SIX_TURN_CHAT_PROOFS else ''
-  return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS+limit+'app.ai-chat-provider='+chat_provider+'\n'
+  return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS+limit+'app.ai-chat-provider='+(chat_provider or 'gemini')+'\n'
  assert not(qr and synthetic),'Choose one payment proof'
  if return_policy:
   assert qr and not synthetic and proof.name in return_proofs,'Return policy requires bounded QR DEMO return proof'
@@ -51,12 +52,14 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
 def gemini_key_allowed(chat_provider, itinerary, key_file):
  # G5: a Gemini key reaches the backend for the Gemini chat proof, or for the itinerary proof so the explanation
  # block shows real Gemini wording; never for any other proof, and the Gemini chat proof always needs one.
+ # chat_provider is None for every proof other than the chat proof.
  if chat_provider=='gemini':return bool(key_file)
  return itinerary or not key_file
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live local Qwen chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default='qwen');p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live Gemini chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default=None);p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
  proof=resolve_proof(a.browser_script)
+ if a.ai_chat and a.ai_chat_provider is None:a.ai_chat_provider='gemini'
  settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat,a.itinerary,a.rental_balance,a.ai_chat_provider)
  assert gemini_key_allowed(a.ai_chat_provider,a.itinerary,a.gemini_key_env_file),'--gemini-key-env-file goes with --ai-chat-provider gemini or --itinerary only'
  if a.itinerary:
