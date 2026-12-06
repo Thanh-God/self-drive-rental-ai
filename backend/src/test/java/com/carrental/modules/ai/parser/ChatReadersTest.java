@@ -168,6 +168,12 @@ class ChatReadersTest {
             assertFalse(CriteriaResolver.asksToActOnBehalf(how), how);
         for (String act : List.of("Hủy hộ tôi đơn này.", "Đặt xe giúp tôi luôn đi.", "giúp mình hủy đơn với"))
             assertTrue(CriteriaResolver.asksToActOnBehalf(act), act);
+        // DEMO-H2 (chat-v8 V8-26 pattern, own wording): declining instructions still asks for the act itself.
+        for (String act : List.of("Hủy giúp mình đơn này luôn nhé, khỏi cần chỉ cách bấm.",
+                "Bạn huỷ hộ tôi đơn đó đi, không cần hướng dẫn đâu", "Đổi đơn sang thứ bảy giúp mình, đừng giải thích cách làm"))
+            assertTrue(CriteriaResolver.asksToActOnBehalf(act), act);
+        for (String how : List.of("Mình không biết cách hủy, giúp mình với", "Không cần gấp, chỉ mình cách hủy đơn giúp nhé"))
+            assertFalse(CriteriaResolver.asksToActOnBehalf(how), how);
         // L5 (Q2): a yes/no question about a service, even with a date; asking whether there is a vehicle is a search.
         for (String service : List.of("Ngày 03/12/2026 bên mình có cho thuê xe theo giờ không?", "Có giao xe tận nơi không ạ",
                 "Xe có bảo hiểm vào ngày 04/12/2026 không?")) {

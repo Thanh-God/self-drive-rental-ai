@@ -491,10 +491,19 @@ public final class CriteriaResolver {
         return text != null && OTHER_DRIVER.matcher(StatedCriteria.words(text)).find();
     }
 
+    /**
+     * DEMO-H2 (chat-v8 V8-26): a declined how-to, "khỏi cần chỉ cách bấm nút", "không cần hướng dẫn", says the
+     * customer does not want instructions; it does not turn a request to act into a how-to question.
+     */
+    private static final java.util.regex.Pattern DECLINED_HOW_TO = java.util.regex.Pattern.compile(
+        "\\b(?:khoi|khong|ko|dung|chang)\\s+(?:can\\s+)?(?:phai\\s+)?"
+        + "(?:(?:chi|giai thich|huong dan|noi)(?:\\s+(?:" + PERSON + "|cho))?(?:\\s+(?:cach|cac buoc|quy trinh|thu tuc))?"
+        + "|cach|cac buoc|quy trinh|thu tuc)\\b");
+
     /** P1-M1.6: the customer asks the assistant to book, cancel or change a booking for them ("đặt xe giúp tôi"). */
     public static boolean asksToActOnBehalf(String text) {
         String words = StatedCriteria.words(text);
-        return ON_BEHALF.matcher(words).find() && !HOW_TO.matcher(words).find();
+        return ON_BEHALF.matcher(words).find() && !HOW_TO.matcher(DECLINED_HOW_TO.matcher(words).replaceAll(" ")).find();
     }
 
     /** Folded question words that end a Vietnamese question ("… nào vậy", "… không", "… gì ạ"). */

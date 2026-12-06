@@ -8,8 +8,10 @@ import java.util.regex.Pattern;
 final class StatedCriteria {
     static final String PICKUP="pickupBranchName", RETURN="returnBranchName", PEOPLE="passengers";
     private static final String DATE="(?:[0-9]{4} [0-9]{1,2} [0-9]{1,2}|[0-9]{1,2} [0-9]{1,2}(?: [0-9]{4})?)";
-    private static final Pattern ROLE=Pattern.compile("^(?:toi )?(nhan|tra)(?: xe)? (.+)$");
-    private static final Pattern OTHER_ROLE=Pattern.compile(" (?:roi |va )?(?:nhan|tra)(?: xe)? (?=(?:tai |o |kdrive |chi nhanh |[0-9]))");
+    // DEMO-H2 (chat-v8 V8-08): a settling word may open the clause, "chốt nhận ở Hà Nội …", "ok vậy nhận …".
+    private static final Pattern ROLE=Pattern.compile("^(?:(?:toi|minh|em|ok|oke|vay|the|thoi|chot|quyet) ){0,3}(nhan|tra)(?: xe)? (.+)$");
+    // After "rồi"/"và" the second role may name the branch directly, "… rồi trả Đà Nẵng ngày 13/02/2027".
+    private static final Pattern OTHER_ROLE=Pattern.compile(" (?:(?:roi|va) (?:nhan|tra)(?: xe)? |(?:nhan|tra)(?: xe)? (?=(?:tai |o |kdrive |chi nhanh |[0-9])))");
     private static final Pattern UNKNOWN=Pattern.compile("\\bchua (?:chon|quyet|biet) (?:chi nhanh|diem|noi) (nhan|tra)\\b");
     private static final Pattern UNSET=Pattern.compile("\\b(?:chi nhanh|diem|noi) (nhan|tra) (?:van |dang )?(?:chua (?:chon|chot|quyet|biet)|de trong)\\b");
     private static final Pattern BOTH_UNSET=Pattern.compile("\\b(?:diem|noi|chi nhanh) nhan (?:va|lan) (?:(?:diem|noi|chi nhanh) )?tra (?:van |dang )?(?:de trong|chua (?:chon|chot|quyet|biet))\\b");
@@ -51,7 +53,7 @@ final class StatedCriteria {
                 if(boundary.find()){
                     addRole(fields,key(role.group(1)),tail.substring(0,boundary.start()),mentionedNames);
                     var second=ROLE.matcher(tail.substring(boundary.start()).strip().replaceFirst("^(?:roi|va) ",""));
-                    if(second.matches())addRole(fields,key(second.group(1)),second.group(2),mentionedNames);
+                    if(second.matches())addRole(fields,key(second.group(1)),second.group(2).replaceFirst(" (?:nha|nhe|nhé|a|ha|nhen|luon)$",""),mentionedNames);
                 }else addRole(fields,key(role.group(1)),tail,mentionedNames);
             }
             if(mentionedNames.size()==1 && !clause.matches(".*\\b(?:hoac|hay)\\b.*")){
