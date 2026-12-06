@@ -23,6 +23,19 @@ class RunnerGuards(unittest.TestCase):
             suite.unlink()
             with self.assertRaisesRegex(AssertionError,'Suite source missing'):runner.declared_tests(build,'MySqlMigrationTest')
 
+    def test_browser_reads_source_root_inputs_from_the_native_checkout(self):
+        module=load('run-browser')
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout=Path(tmp)/'clone/backend';(checkout/'src/main').mkdir(parents=True)
+            native=Path(tmp)/'native';native.mkdir()
+            (native/'result.json').write_text(json.dumps({'source':{'sourceRoot':str(checkout)}}),encoding='utf-8')
+            self.assertEqual(checkout/'src/main/resources/application.yml',module.native_input_path('source-root:src/main/resources/application.yml',native))
+            self.assertEqual(ROOT/'scripts/ai/locations-pilot.json',module.native_input_path('scripts/ai/locations-pilot.json',native))
+            (native/'result.json').write_text(json.dumps({'source':{'sourceRoot':str(Path(tmp)/'missing')}}),encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError,'backend checkout'):module.native_input_path('source-root:pom.xml',native)
+            (native/'result.json').write_text(json.dumps({'source':{'sourceRoot':str(ROOT/'.runtime/x/backend')}}),encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError,'backend checkout'):module.native_input_path('source-root:pom.xml',native)
+
     def test_gemini_key_reaches_only_gemini_chat_or_itinerary_proofs(self):
         module=load('run-browser')
         self.assertTrue(module.gemini_key_allowed('gemini',False,'k.env'))

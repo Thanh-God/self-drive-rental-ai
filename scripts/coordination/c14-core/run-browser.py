@@ -56,6 +56,15 @@ def gemini_key_allowed(chat_provider, itinerary, key_file):
  if chat_provider=='gemini':return bool(key_file)
  return itinerary or not key_file
 
+def native_input_path(rel, native):
+ # Native evidence of a run with --source-root keys the backend files as 'source-root:<path>' under the
+ # checkout result.json names (a clean clone, say); every other key is a file of this repository.
+ if rel.startswith('source-root:'):
+  root=Path(json.loads((native/'result.json').read_text())['source']['sourceRoot'])
+  assert not root.is_relative_to(REPO/'.runtime') and (root/'src/main').is_dir(),'Native source root must be a backend checkout'
+  return root/rel.split(':',1)[1]
+ return REPO/rel
+
 def main():
  p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live Gemini chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default=None);p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
  proof=resolve_proof(a.browser_script)
@@ -70,7 +79,7 @@ def main():
  assert json.loads((native/'result.json').read_text())['status']=='PASS C14 native scoped'
  password=next(l.split('=',1)[1] for l in (native/'mysql.private.env').read_text().splitlines() if l.startswith('MYSQL_ROOT_PASSWORD='))
  jar=build/'target/kdrive-0.1.0-SNAPSHOT.jar';assert hashlib.sha256(jar.read_bytes()).hexdigest()==json.loads((native/'jar-provenance.json').read_text())['jarSHA256']
- for rel,sha in json.loads((native/'inputs-before.json').read_text()).items():assert hashlib.sha256((REPO/rel).read_bytes()).hexdigest()==sha,rel
+ for rel,sha in json.loads((native/'inputs-before.json').read_text()).items():assert hashlib.sha256(native_input_path(rel,native).read_bytes()).hexdigest()==sha,rel
  files=[x for root in ['backend/src','frontend/src','scripts/coordination/c14-core'] for x in (REPO/root).rglob('*') if x.is_file() and '__pycache__' not in x.parts]
  files += [REPO/'frontend'/n for n in ['package.json','package-lock.json','vite.config.js']]
  files.append(proof)
