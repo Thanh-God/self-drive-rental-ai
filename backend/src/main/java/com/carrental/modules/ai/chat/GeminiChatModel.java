@@ -16,8 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Default chat adapter (G1 RT-GEM-CHAT). No provider fallback or configurable production host. The only retry is one
- * more request after Google answers HTTP 503 (RT-GEM-RETRY), within the same limits and request budget.
+ * Default chat adapter (G1 RT-GEM-CHAT). No provider fallback or configurable production host. The only retries are
+ * up to two more requests after Google answers HTTP 503 (RT-GEM-RETRY, DEMO-H3), within the same limits and budget.
  * A missing key does not stop the application: every call answers 503 until GEMINI_API_KEY is set.
  */
 @Component
@@ -36,6 +36,10 @@ public class GeminiChatModel implements ChatModel {
     private final AiProviderCapacity capacity;
     private final AiDiagnostics diagnostics;
     static final Duration RETRY_PAUSE = Duration.ofSeconds(1);
+    /** DEMO-H3: pauses before the retries after a 503; the second waits longer for a briefly overloaded model. */
+    static final List<Duration> RETRY_PAUSES = List.of(RETRY_PAUSE, Duration.ofSeconds(2));
+    static final String OVERLOADED = "Trợ lý AI (Gemini) đang quá tải tạm thời (503); câu hỏi này chưa bị tính lượt, "
+        + "bạn vui lòng gửi lại sau ít giây.";
     static final String NOT_CONFIGURED = "Trợ lý AI chưa được cấu hình khóa Gemini; bạn vẫn có thể tìm xe ở trang Tìm xe.";
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
         .followRedirects(HttpClient.Redirect.NEVER).build();
@@ -155,18 +159,21 @@ public class GeminiChatModel implements ChatModel {
                     case NONE -> { }
                 }
                 var response = LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
-                // RT-GEM-RETRY: Google answers 503 when the model is briefly overloaded; one more try after a short
-                // pause, counted against the same daily and per-minute limits. A refused slot or a nearly spent
-                // request budget keeps the first 503.
-                if (response.status() == 503 && deadline.remaining().compareTo(RETRY_PAUSE) > 0) {
+                // RT-GEM-RETRY, DEMO-H3: Google answers 503 when the model is briefly overloaded; up to two more
+                // tries after growing pauses, each counted against the same daily and per-minute limits. A refused
+                // slot or a request budget too short for the pause keeps the last 503.
+                for (Duration pause : RETRY_PAUSES) {
+                    if (response.status() != 503 || deadline.remaining().compareTo(pause) <= 0) break;
                     diagnostics.record(deadline.operation(), AiDiagnostics.Provider.GEMINI, model,
                         AiDiagnostics.Cause.PROVIDER_HTTP, deadline.elapsedNanos());
-                    Thread.sleep(RETRY_PAUSE.toMillis());
+                    Thread.sleep(pause.toMillis());
                     deadline.requireRemaining();
-                    if (daily.tryAcquire() == GeminiDailyLimit.Refusal.NONE)
-                        response = LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+                    if (daily.tryAcquire() != GeminiDailyLimit.Refusal.NONE) break;
+                    response = LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
                 }
                 int status = response.status();
+                if (status == 503) throw failure(HttpStatus.SERVICE_UNAVAILABLE, AiDiagnostics.Cause.PROVIDER_HTTP,
+                    OVERLOADED);
                 if (status == 429) throw failure(HttpStatus.TOO_MANY_REQUESTS, AiDiagnostics.Cause.QUOTA,
                     "Gemini báo hết hạn mức (HTTP 429); vui lòng thử lại sau hoặc tìm xe ở trang Tìm xe.");
                 if (Set.of(400, 401, 403).contains(status)) throw failure(HttpStatus.SERVICE_UNAVAILABLE,

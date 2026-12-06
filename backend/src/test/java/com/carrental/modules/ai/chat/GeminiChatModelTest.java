@@ -225,10 +225,25 @@ class GeminiChatModelTest {
             "the first 503 stays visible in diagnostics");
     }
 
-    @Test void aSecond503IsReportedAndNoThirdRequestIsSent() {
-        statuses.add(503); statuses.add(503); statuses.add(200);
-        error(503, "(503)");
-        assertEquals(2, requests.size());
+    // DEMO-H3: a second 503 gets one more request after a longer pause; the third answer is used.
+    @Test void aSecond503IsTriedAgainAfterALongerPauseAndTheThirdAnswerIsUsed() {
+        statuses.add(503); statuses.add(503);
+        long started = System.nanoTime();
+        var reply = ask();
+        assertEquals("ANSWER", reply.intent());
+        assertEquals(3, requests.size());
+        assertEquals(requests.get(0), requests.get(2), "the same request is sent again");
+        var waited = Duration.ofNanos(System.nanoTime() - started);
+        assertTrue(waited.compareTo(GeminiChatModel.RETRY_PAUSES.get(0).plus(GeminiChatModel.RETRY_PAUSES.get(1))) >= 0,
+            "both pauses are taken: " + waited);
+    }
+
+    @Test void aThird503IsReportedAsOverloadAndNoFourthRequestIsSent() {
+        statuses.add(503); statuses.add(503); statuses.add(503); statuses.add(200);
+        var failure = error(503, "(503)");
+        assertEquals(GeminiChatModel.OVERLOADED, failure.getMessage());
+        assertTrue(failure.getMessage().contains("chưa bị tính lượt"), "the customer learns the question was not counted");
+        assertEquals(3, requests.size());
     }
 
     @Test void theRetryIsCountedAndARefusedSlotKeepsTheFirst503() {
@@ -269,9 +284,9 @@ class GeminiChatModelTest {
         statuses.add(503);
         assertTrue(model.confirms("Cọc bao nhiêu?", "Cọc 30%.", AiRequestDeadline.start()));
         assertEquals(2, requests.size());
-        statuses.add(503); statuses.add(503);
+        statuses.add(503); statuses.add(503); statuses.add(503);
         assertFalse(model.confirms("Cọc bao nhiêu?", "Cọc 30%.", AiRequestDeadline.start()));
-        assertEquals(4, requests.size());
+        assertEquals(5, requests.size(), "three overloaded answers: the first try and two retries");
     }
 
     @ParameterizedTest @ValueSource(strings = {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "OTHER"})
@@ -335,9 +350,9 @@ class GeminiChatModelTest {
         assertEquals(Confirmation.unavailable(AiDiagnostics.Cause.QUOTA),
             model.confirmation("Cọc bao nhiêu?", "Cọc 30%.", AiRequestDeadline.start()));
         status.set(200);
-        statuses.add(503); statuses.add(503);
+        statuses.add(503); statuses.add(503); statuses.add(503);
         var overloaded = model.confirmation("Cọc bao nhiêu?", "Cọc 30%.", AiRequestDeadline.start());
-        assertEquals(Confirmation.unavailable(AiDiagnostics.Cause.PROVIDER_HTTP), overloaded, "503 after the one retry");
+        assertEquals(Confirmation.unavailable(AiDiagnostics.Cause.PROVIDER_HTTP), overloaded, "503 after both retries");
         assertEquals("UNAVAILABLE:PROVIDER_HTTP", overloaded.label());
         reply("{\"y_chinh\":\"cọc\",\"kq\":\"co thể\"}");
         assertEquals(Confirmation.unavailable(AiDiagnostics.Cause.SCHEMA_INVALID),
