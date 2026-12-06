@@ -268,6 +268,33 @@ class GeminiChatModelTest {
         assertEquals(3, requests.size(), "the daily limit refuses the retry, so it is not sent");
     }
 
+    long connectFailures() {
+        return diagnostics.snapshot().stream().filter(e -> e.provider() == AiDiagnostics.Provider.GEMINI
+            && e.cause() == AiDiagnostics.Cause.CONNECT).mapToLong(AiDiagnostics.Event::count).sum();
+    }
+
+    // DEMO-H3b: a connection that was never made is opened once more; nothing reached the provider either time.
+    @Test void aRefusedConnectionIsOpenedOnceMoreThenReported() {
+        model = create(200, Clock.systemUTC(), Duration.ofSeconds(10)); // a refused loopback connect can take ~2 s on Windows
+        stub.stop(0);
+        var failure = assertThrows(DomainException.class, this::ask);
+        assertEquals(503, failure.status.value());
+        assertTrue(failure.getMessage().contains("quá thời gian"), failure.getMessage());
+        assertEquals(2, connectFailures(), "the refused attempt and the one retry are both recorded");
+        assertEquals(0, requests.size());
+        assertTrue(GeminiChatModel.CONNECT_TIMEOUT.compareTo(Duration.ofSeconds(5)) >= 0, "first connections get 5 s");
+    }
+
+    @Test void aRefusedConnectionIsNotRetriedWithoutBudget() {
+        stub.stop(0);
+        var tick = new AtomicLong();
+        var deadline = AiRequestDeadline.withTicker(Duration.ofSeconds(60), tick::get);
+        tick.set(Duration.ofSeconds(59).toNanos() + 600_000_000L);
+        assertThrows(DomainException.class, () -> model.ask(prompt(), deadline, HINTS));
+        assertEquals(1, diagnostics.snapshot().stream().filter(e -> e.provider() == AiDiagnostics.Provider.GEMINI)
+            .mapToLong(AiDiagnostics.Event::count).sum(), "one attempt, no retry record");
+    }
+
     @Test void aNearlySpentBudgetIsNotTriedAgain() {
         var tick = new AtomicLong();
         var deadline = AiRequestDeadline.withTicker(Duration.ofSeconds(60), tick::get);

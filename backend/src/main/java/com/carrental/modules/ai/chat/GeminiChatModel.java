@@ -41,7 +41,14 @@ public class GeminiChatModel implements ChatModel {
     static final String OVERLOADED = "Trợ lý AI (Gemini) đang quá tải tạm thời (503); câu hỏi này chưa bị tính lượt, "
         + "bạn vui lòng gửi lại sau ít giây.";
     static final String NOT_CONFIGURED = "Trợ lý AI chưa được cấu hình khóa Gemini; bạn vẫn có thể tìm xe ở trang Tìm xe.";
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
+    /**
+     * DEMO-H3b: the first connection to Google after start-up (DNS, TCP) took longer than the old 2 s on the demo
+     * network (chat-v8 05/12: 6 CONNECT failures, all on the first calls). A connection that was never made sent no
+     * request, so it is opened once more after a short pause, without another daily or per-minute slot.
+     */
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    static final Duration CONNECT_RETRY_PAUSE = Duration.ofMillis(500);
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
         .followRedirects(HttpClient.Redirect.NEVER).build();
 
     @Autowired
@@ -158,7 +165,7 @@ public class GeminiChatModel implements ChatModel {
                         "Trợ lý AI đang nhận quá nhiều câu hỏi; vui lòng thử lại sau khoảng một phút.");
                     case NONE -> { }
                 }
-                var response = LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+                var response = send(payload, deadline);
                 // RT-GEM-RETRY, DEMO-H3: Google answers 503 when the model is briefly overloaded; up to two more
                 // tries after growing pauses, each counted against the same daily and per-minute limits. A refused
                 // slot or a request budget too short for the pause keeps the last 503.
@@ -169,7 +176,7 @@ public class GeminiChatModel implements ChatModel {
                     Thread.sleep(pause.toMillis());
                     deadline.requireRemaining();
                     if (daily.tryAcquire() != GeminiDailyLimit.Refusal.NONE) break;
-                    response = LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+                    response = send(payload, deadline);
                 }
                 int status = response.status();
                 if (status == 503) throw failure(HttpStatus.SERVICE_UNAVAILABLE, AiDiagnostics.Cause.PROVIDER_HTTP,
@@ -268,6 +275,20 @@ public class GeminiChatModel implements ChatModel {
 
     private static Map<String, Object> object(Map<String, ?> properties) {
         return Map.of("type", "OBJECT", "properties", properties, "required", List.copyOf(properties.keySet()));
+    }
+
+    private LocalHttp.Response send(String payload, AiRequestDeadline deadline) throws Exception {
+        try {
+            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+        } catch (Exception error) {
+            if (AiDiagnostics.transportCause(error) != AiDiagnostics.Cause.CONNECT
+                || deadline.remaining().compareTo(CONNECT_RETRY_PAUSE) <= 0) throw error;
+            diagnostics.record(deadline.operation(), AiDiagnostics.Provider.GEMINI, model,
+                AiDiagnostics.Cause.CONNECT, deadline.elapsedNanos());
+            Thread.sleep(CONNECT_RETRY_PAUSE.toMillis());
+            deadline.requireRemaining();
+            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+        }
     }
 
     private HttpRequest request(String payload, AiRequestDeadline deadline) {
