@@ -303,6 +303,21 @@ class PreflightTest(unittest.TestCase):
         core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
         self.assertEqual(next(s for s in core if s['id'] == 'native-core')['timeoutSeconds'], 7200)
 
+    def test_core_verify_approves_every_mysql_migration_test(self):
+        # DEMO-REGRESSION F1 (07/12/2026): V18/V20 were added without approval, so core FAILed although every test passed.
+        # These tests need MySQL, skip under H2 verify and run natively (run-mysql asserts all declared tests ran).
+        source = (rs.REPO / 'backend/src/test/java/com/carrental/MySqlMigrationTest.java').read_text(encoding='utf-8')
+        declared = re.findall(r'@Test\s+void\s+(\w+)\s*\(', source)
+        self.assertGreaterEqual(len(declared), 17)
+        core = json.loads((rs.HERE / 'suite-manifest.json').read_text(encoding='utf-8'))['profiles']['core']['steps']
+        allowed = set(next(s for s in core if s['id'] == 'verify')['allowSkipped'])
+        self.assertEqual([], [m for m in declared if 'com.carrental.MySqlMigrationTest#' + m not in allowed])
+        skipped = {'reports': 1, 'tests': len(declared), 'failures': 0, 'errors': 0,
+                   'skippedMethods': ['com.carrental.MySqlMigrationTest#' + m for m in declared]}
+        self.assertEqual('PASS', rs.judge(next(s for s in core if s['id'] == 'verify'), 0, skipped)[0])
+        unknown = {**skipped, 'skippedMethods': ['com.carrental.MySqlMigrationTest#v99NotApproved']}
+        self.assertEqual('FAIL', rs.judge(next(s for s in core if s['id'] == 'verify'), 0, unknown)[0])
+
     def test_child_env_drops_database_and_mail_secrets(self):
         with mock.patch.dict(rs.os.environ, {k: 'x' for k in rs.SCRUB}):
             env = rs.child_env()

@@ -218,6 +218,8 @@
             "com.carrental.MySqlMigrationTest#v14UpgradeAddsEmptyHandoverReadingsAndKeepsRecordsAndHistory",
             "com.carrental.MySqlMigrationTest#v15UpgradeAddsEmptyContractAcceptanceAndKeepsContractsAndHistory",
             "com.carrental.MySqlMigrationTest#v16UpgradeAddsEmailVerificationColumnsWithoutTouchingAccountsOrHistory",
+            "com.carrental.MySqlMigrationTest#v18UpgradeAddsNullableClaimColumnsAndPreservesIncidentsAndHistory",
+            "com.carrental.MySqlMigrationTest#v20UpgradeAddsEmptyBranchCoordinatesWithBothOrNeitherCheck",
             "com.carrental.MySqlMigrationTest#v2UpgradePreservesVehicleRowsAndAddsUnknownCreationDate",
             "com.carrental.MySqlMigrationTest#v3UpgradeKeepsAllRowsAndHistoryAndAddsUnknownVisitMetadata",
             "com.carrental.MySqlMigrationTest#v4UpgradePreservesLicenseAndPhysicalVerificationWithoutInventingApproval",
