@@ -154,6 +154,29 @@ class ItineraryBranchTest {
         }
     }
 
+    @Test void outboundNoRouteSaysTheBranchIsOutsideTheRegionWithoutSuggestions() {
+        var f = facts();
+        f.legs.remove("BRANCH->s");
+        var response = preview(f, true, "12:00");
+        assertEquals(Status.NO_FEASIBLE_PLAN, response.status());
+        assertEquals(List.of("s"), response.orderedLocationIds());
+        assertEquals(List.of("Không có đường lái xe từ trạm Chi nhánh 7 tới " + f.views.get("s").name()
+            + ": trạm nằm ngoài vùng có dữ liệu tham quan hiện tại. Hãy chọn trạm gần các điểm tham quan hoặc bỏ chọn trạm."),
+            response.notices());
+        assertTrue(response.suggestions().isEmpty(), "no alternative window can reach the start either");
+        assertNull(response.planSource());
+        assertNull(response.branchJourney());
+    }
+
+    @Test void returnNoRouteKeepsTheSearchedResultAndItsReturnNotice() {
+        var f = facts();
+        for (String id : f.views.keySet()) f.legs.remove(id + "->BRANCH");
+        var response = preview(f, true, "12:00");
+        assertEquals(Status.NO_FEASIBLE_PLAN, response.status());
+        assertTrue(response.notices().stream().noneMatch(n -> n.startsWith("Không có đường lái xe từ trạm")),
+            "the outbound leg exists, so the branch is not reported outside the region");
+    }
+
     @Test void failedReturnDoesNotPruneFeasibleExtensionAndAlternativeWins() {
         var f = facts();
         f.leg("a", "BRANCH", 1000, 10000);

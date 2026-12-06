@@ -142,7 +142,8 @@ class ItineraryPreviewServiceTest {
         // Ngày hôm qua
         LocalDate pastDate = LocalDate.parse("2026-10-19");
         ItineraryPreviewRequest pastReq = new ItineraryPreviewRequest(pastDate, "08:00", "12:00", "loc-a", null);
-        assertThrows(DomainException.class, () -> service.preview(user, pastReq));
+        assertEquals("Ngày xuất phát không được ở trong quá khứ.",
+            assertThrows(DomainException.class, () -> service.preview(user, pastReq)).getMessage());
 
         // Ngày hôm nay nhưng giờ bắt đầu trước giờ hiện tại (clock là 07:00 VN)
         LocalDate validDate = LocalDate.parse("2026-10-20");
@@ -156,7 +157,8 @@ class ItineraryPreviewServiceTest {
         // Ngày vượt quá 90 ngày
         LocalDate farFuture = validDate.plusDays(95);
         ItineraryPreviewRequest farReq = new ItineraryPreviewRequest(farFuture, "08:00", "12:00", "loc-a", null);
-        assertThrows(DomainException.class, () -> service.preview(user, farReq));
+        assertEquals("Ngày xuất phát chỉ được chọn trong vòng 90 ngày tới.",
+            assertThrows(DomainException.class, () -> service.preview(user, farReq)).getMessage());
     }
 
     @Test
@@ -323,6 +325,8 @@ class ItineraryPreviewServiceTest {
         );
         assertEquals(HttpStatus.CONFLICT, ex.status);
         assertTrue(ex.getMessage().contains("đã thay đổi"));
+        assertTrue(ex.getMessage().contains("Lập lịch"), "the advice names the button the page shows");
+        assertFalse(ex.getMessage().contains("Stale"), "no English jargon reaches the customer");
     }
 
     /** G6.2 regression, G3 form: the chosen order does not depend on the catalog (name) order. */

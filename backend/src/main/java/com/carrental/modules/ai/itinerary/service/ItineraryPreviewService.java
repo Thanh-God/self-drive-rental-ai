@@ -93,10 +93,10 @@ public class ItineraryPreviewService {
         ZonedDateTime nowVn = ZonedDateTime.now(clock.withZone(VN_ZONE));
         LocalDate today = nowVn.toLocalDate();
         if (request.tripDate().isBefore(today)) {
-            throw DomainException.bad("Ngày hành trình không được ở trong quá khứ.");
+            throw DomainException.bad("Ngày xuất phát không được ở trong quá khứ.");
         }
         if (request.tripDate().isAfter(today.plusDays(90))) {
-            throw DomainException.bad("Ngày hành trình chỉ được lên lịch trong vòng 90 ngày tới.");
+            throw DomainException.bad("Ngày xuất phát chỉ được chọn trong vòng 90 ngày tới.");
         }
 
         LocalTime startTime = request.parsedStartTime();
@@ -131,6 +131,8 @@ public class ItineraryPreviewService {
         RouteContext legs = new RouteContext(branch, request.returnToBranch());
         ItineraryPreviewResponse result = plan(criteria, catalog, startLocation, request.tripDate(), startTime, endTime,
             request.preferredCategoryId(), deadline, legs);
+        ItineraryPreviewResponse outOfRegion = branchOutOfRegion(result, criteria, startLocation, legs);
+        if (outOfRegion != null) return outOfRegion;
         // RT-ITIN-NOPLAN: suggestions only after the full search; an early stop (start closed that day) stays
         // free of routing calls (G6-R1).
         if (result.status() != Status.NO_FEASIBLE_PLAN || result.planSource() == null) {
@@ -298,6 +300,24 @@ public class ItineraryPreviewService {
                 return;
             }
         }
+    }
+
+    /** Start of the notice for a start branch with no drive to the start location; the frontend keys its hint on it. */
+    static final String BRANCH_OUT_OF_REGION_PREFIX = "Không có đường lái xe từ trạm ";
+
+    /**
+     * DEMO-H1: when the search found no plan and the already-routed outbound leg (branch to start location) has no
+     * route, the branch is outside the region with sightseeing data. Say so first instead of listing per-location
+     * exclusions, and skip suggestions, which could not reach the start either. No extra routing call is made.
+     */
+    private ItineraryPreviewResponse branchOutOfRegion(ItineraryPreviewResponse result, CriteriaInfo criteria,
+            PublicView startLocation, RouteContext legs) {
+        if (legs.branch == null || result.status() != Status.NO_FEASIBLE_PLAN) return null;
+        LegResult outbound = legs.memo.get(new Pair(legs.branchEndpoint(), Endpoint.location(startLocation)));
+        if (outbound == null || outbound.status() != OsrmRoutingClient.Status.NO_ROUTE) return null;
+        return noFeasiblePlan(criteria, List.of(startLocation.id()), List.of(BRANCH_OUT_OF_REGION_PREFIX
+            + legs.branch.name() + " tới " + startLocation.name()
+            + ": trạm nằm ngoài vùng có dữ liệu tham quan hiện tại. Hãy chọn trạm gần các điểm tham quan hoặc bỏ chọn trạm."));
     }
 
     private LegResult memoLeg(RouteContext legs, PublicView from, PublicView to, AiRequestDeadline deadline) {
@@ -499,10 +519,10 @@ public class ItineraryPreviewService {
         ZonedDateTime nowVn = ZonedDateTime.now(clock.withZone(VN_ZONE));
         LocalDate today = nowVn.toLocalDate();
         if (tripDate.isBefore(today)) {
-            throw DomainException.bad("Ngày hành trình không được ở trong quá khứ.");
+            throw DomainException.bad("Ngày xuất phát không được ở trong quá khứ.");
         }
         if (tripDate.isAfter(today.plusDays(90))) {
-            throw DomainException.bad("Ngày hành trình chỉ được lên lịch trong vòng 90 ngày tới.");
+            throw DomainException.bad("Ngày xuất phát chỉ được chọn trong vòng 90 ngày tới.");
         }
         if (tripDate.isEqual(today) && startTime.isBefore(nowVn.toLocalTime())) {
             throw DomainException.bad("Giờ bắt đầu trong ngày hôm nay phải ở tương lai.");
@@ -546,7 +566,7 @@ public class ItineraryPreviewService {
         }
 
         if (expectedFingerprint == null || !expectedFingerprint.equals(scheduleResult.fingerprint)) {
-            throw DomainException.conflict("Dữ liệu hành trình hoặc thông tin địa điểm đã thay đổi so với thời điểm xem trước (Stale Fingerprint). Vui lòng xem trước lại.");
+            throw DomainException.conflict("Dữ liệu hành trình hoặc thông tin địa điểm đã thay đổi so với lúc lập kế hoạch. Vui lòng bấm 'Lập lịch' để cập nhật lại trước khi lưu.");
         }
 
         return new VerifiedSchedule(
@@ -1021,7 +1041,7 @@ public class ItineraryPreviewService {
             throw DomainException.bad("Cần chọn chi nhánh xuất phát khi yêu cầu quay về chi nhánh.");
         if (request.startBranchId() != null && request.startBranchId().isBlank())
             throw DomainException.bad("Chi nhánh xuất phát không hợp lệ.");
-        if (request.tripDate() == null) throw DomainException.bad("Ngày hành trình không được để trống.");
+        if (request.tripDate() == null) throw DomainException.bad("Ngày xuất phát không được để trống.");
         if (request.startTime() == null || !request.startTime().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
             throw DomainException.bad("Giờ bắt đầu phải theo định dạng HH:mm.");
         if (request.endTime() == null || !request.endTime().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))

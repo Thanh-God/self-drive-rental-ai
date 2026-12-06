@@ -32,8 +32,20 @@ const EARLY_STOP_EXPLANATION =
  * NO_FEASIBLE_PLAN from BACKEND_SEARCH with a candidate set. An early stop (e.g. the start location is
  * closed that day) carries no plan context and is explained by its notices instead.
  */
+/** DEMO-H1: the backend starts this notice when the chosen branch has no drive to the start location. */
+const BRANCH_OUT_OF_REGION_PREFIX = 'Không có đường lái xe từ trạm ';
+const BRANCH_OUT_OF_REGION_EXPLANATION =
+  'Trạm xuất phát không có đường lái xe tới điểm bắt đầu, nên chưa lập được kế hoạch. Xem lý do bên dưới.';
+
+export function branchOutOfRegion(result) {
+  return result?.status === 'NO_FEASIBLE_PLAN'
+    && Array.isArray(result.notices)
+    && result.notices.some((notice) => typeof notice === 'string' && notice.startsWith(BRANCH_OUT_OF_REGION_PREFIX));
+}
+
 export function previewExplanation(result) {
   const status = result?.status;
+  if (branchOutOfRegion(result)) return BRANCH_OUT_OF_REGION_EXPLANATION;
   if (status === 'NO_FEASIBLE_PLAN') {
     const searched = result.planSource === 'BACKEND_SEARCH' && Boolean(result.candidateSet);
     return searched ? STATUS_EXPLANATIONS.NO_FEASIBLE_PLAN : EARLY_STOP_EXPLANATION;
@@ -72,6 +84,9 @@ export function suggestionButtons(result, namesById) {
 /** Hint under a result without a plan; null when checked suggestions are shown instead. */
 export function noPlanHint(result) {
   if (suggestionButtons(result).length > 0) return null;
+  if (branchOutOfRegion(result)) {
+    return 'Gợi ý: Chọn trạm gần các điểm tham quan hoặc bỏ chọn trạm xuất phát rồi xem lại kế hoạch.';
+  }
   const searched = result?.status === 'NO_FEASIBLE_PLAN' && result.planSource === 'BACKEND_SEARCH' && Boolean(result.candidateSet);
   if (searched) {
     return 'Hệ thống chưa tìm được khung giờ hoặc điểm xuất phát khác đã kiểm tuyến cho kết quả khả thi. Bạn có thể thử ngày khác.';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { candidateSetLines, explanationView, noPlanHint, planSourceLabel, previewExplanation, previewHeading, suggestionButtons } from './itineraryPreview.js';
+import { branchOutOfRegion, candidateSetLines, explanationView, noPlanHint, planSourceLabel, previewExplanation, previewHeading, suggestionButtons } from './itineraryPreview.js';
 
 test('each preview status has its own heading and only failures carry an explanation', () => {
   const headings = ['VALIDATED', 'NO_FEASIBLE_PLAN', 'NEEDS_DATA', 'UNAVAILABLE'].map(previewHeading);
@@ -137,4 +137,24 @@ test('P2-BRANCH: branch legs and journey totals are shown, and nothing without a
   assert.deepEqual(branchFields('', true), { startBranchId: null, returnToBranch: false }, 'returning needs a branch');
   assert.deepEqual(branchFields('dn', false), { startBranchId: 'dn', returnToBranch: false });
   assert.deepEqual(branchFields('dn', 'yes'), { startBranchId: 'dn', returnToBranch: true });
+});
+
+test('DEMO-H1: a branch with no drive to the start gets a branch hint, not "try another day"', () => {
+  const result = {
+    status: 'NO_FEASIBLE_PLAN', planSource: null, candidateSet: null, suggestions: [],
+    notices: ['Không có đường lái xe từ trạm Hà Nội tới Bảo tàng Đà Nẵng: trạm nằm ngoài vùng có dữ liệu tham quan hiện tại.'],
+  };
+  assert.equal(branchOutOfRegion(result), true);
+  assert.match(noPlanHint(result), /Chọn trạm gần các điểm tham quan hoặc bỏ chọn trạm/);
+  assert.doesNotMatch(noPlanHint(result), /ngày khác|nới rộng khung giờ/);
+  assert.match(previewExplanation(result), /Trạm xuất phát không có đường lái xe tới điểm bắt đầu/);
+});
+
+test('DEMO-H1: other no-plan results keep their hints', () => {
+  const closed = { status: 'NO_FEASIBLE_PLAN', planSource: null, candidateSet: null, notices: ['Điểm bắt đầu không mở cửa vào ngày đã chọn.'] };
+  assert.equal(branchOutOfRegion(closed), false);
+  assert.match(noPlanHint(closed), /nới rộng khung giờ/);
+  assert.equal(branchOutOfRegion({ status: 'VALIDATED', notices: ['Không có đường lái xe từ trạm X'] }), false);
+  assert.equal(branchOutOfRegion({ status: 'NO_FEASIBLE_PLAN' }), false);
+  assert.equal(branchOutOfRegion(null), false);
 });
