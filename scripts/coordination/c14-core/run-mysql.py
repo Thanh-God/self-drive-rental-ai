@@ -45,7 +45,12 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
           'LicensePhotoHttpTest','ReturnPolicyHttpTest','ReturnReceiptHttpTest','ReturnSettlementHttpTest','DepositHttpTest','QrDemoHttpTest','RecommendationHttpTest','LocationRouteHttpServerTest','ItineraryStorageIntegrationTest','LocationPilotImporterMySqlTest',
           'AssistantReviewQuoteFlowHttpTest','ItineraryLivePreviewIT',
           'AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest',
-          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest']
+          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest',
+          'CancelBoundaryFlywayHistoryTest']
+
+# KHOA-E13A (06/12/2026): Flyway history check on a fresh schema; opt-in only, never in the default set,
+# because each repository pins its own expected version list.
+HISTORY_SUITE = 'CancelBoundaryFlywayHistoryTest'
 
 # RM-QWEN (05/12/2026): the live local-Qwen suites (AssistantReviewQuoteLiveIT, AiChatLiveIT) were removed with Qwen.
 
@@ -73,7 +78,7 @@ def require_itinerary_live(selected, routing_mode, environ, scope='all'):
 
 
 def select_suites(requested, environ):
-    return list(requested) if requested else [s for s in SUITES if s != ITINERARY_LIVE_SUITE]
+    return list(requested) if requested else [s for s in SUITES if s not in (ITINERARY_LIVE_SUITE, HISTORY_SUITE)]
 
 PILOT_IMPORTER_SUITE = 'LocationPilotImporterMySqlTest'
 PILOT_INPUT_NAMES = ['import_locations_pilot.py', 'locations-pilot.json']

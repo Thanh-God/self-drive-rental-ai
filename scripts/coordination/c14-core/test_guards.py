@@ -287,6 +287,14 @@ class RunnerGuards(unittest.TestCase):
             self.assertIn(suite,default)
         self.assertEqual(['RentalBalanceHttpTest'],module.select_suites(['RentalBalanceHttpTest'],{}))
 
+    def test_flyway_history_suite_is_explicit_only(self):
+        # KHOA-E13A: accepted by --suites, never part of the default native set.
+        module=load('run-mysql')
+        self.assertIn('CancelBoundaryFlywayHistoryTest',module.SUITES)
+        self.assertNotIn('CancelBoundaryFlywayHistoryTest',module.select_suites(None,{}))
+        self.assertIn('MySqlMigrationTest',module.select_suites(None,{}))
+        self.assertEqual(['CancelBoundaryFlywayHistoryTest'],module.select_suites(['CancelBoundaryFlywayHistoryTest'],{}))
+
     def test_itinerary_live_suite_needs_mode_without_env_opt_in(self):
         module=load('run-mysql')
         self.assertIn('ItineraryLivePreviewIT',module.SUITES)
