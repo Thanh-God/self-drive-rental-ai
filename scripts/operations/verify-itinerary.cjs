@@ -46,15 +46,20 @@ async function main(){
   async function clear(){await page.goto(origin+'/login');await page.evaluate(()=>{localStorage.removeItem('kdrive.jwt');localStorage.removeItem('kdrive.user');});}
   const tripDate=await page.evaluate(()=>new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10));
   async function preview(label,start,end){
-   await page.getByLabel('Ngày hành trình',{exact:true}).fill(tripDate);
+   // DEMO-M2: the planner (ITIN-REDESIGN) names the date "Ngày xuất phát" and shows the time inputs under "Tùy chỉnh".
+   await page.getByLabel('Ngày xuất phát',{exact:true}).fill(tripDate);
+   await page.getByRole('button',{name:'Tùy chỉnh',exact:true}).click();
    await page.getByLabel('Giờ bắt đầu',{exact:true}).fill(start);await page.getByLabel('Giờ kết thúc',{exact:true}).fill(end);
-   await page.getByLabel('Điểm xuất phát',{exact:true}).selectOption(ids[0]);
+   // The start location sits in the collapsed "Tùy chọn thêm" section; open it once (the toggle keeps it open after).
+   const more=page.locator('details').filter({has:page.getByText('Tùy chọn thêm',{exact:true})});
+   if(!(await more.evaluate(d=>d.open)))await more.getByText('Tùy chọn thêm',{exact:true}).click();
+   await page.getByLabel('Điểm tham quan đầu tiên',{exact:true}).selectOption(ids[0]);
    const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
-   const t=Date.now();await page.getByRole('button',{name:'Xem trước kế hoạch',exact:true}).click();
+   const t=Date.now();await page.getByRole('button',{name:'Lập lịch',exact:true}).click();
    const r=await response;const body=await r.json();
    timings.push({label,status:r.status(),ms:Date.now()-t,result:body.status,planSource:body.planSource,order:body.orderedLocationIds});
    check(label+' HTTP 200',r.status(),200);
-   await page.getByRole('button',{name:'Xem trước kế hoạch',exact:true}).waitFor({timeout:PREVIEW_TIMEOUT});
+   await page.getByRole('button',{name:'Lập lịch',exact:true}).waitFor({timeout:PREVIEW_TIMEOUT});
    return body;
   }
 
@@ -71,8 +76,11 @@ async function main(){
   check('Preview starts at the chosen start',ok.orderedLocationIds[0],ids[0]);
   check('Preview uses only the G8 points',ok.orderedLocationIds.every(id=>ids.includes(id)),true);
   check('Preview within the 65 s frontend timeout',timings[timings.length-1].ms<65000,true);
-  await page.getByText('HÀNH TRÌNH KHẢ THI',{exact:true}).waitFor();
-  const shown=await page.locator('h3').allInnerTexts();
+  // The timeline is shown first; the date line, plan source and explanation sit under the collapsed "Xem chi tiết".
+  const timeline=page.getByRole('region',{name:'Lịch tham quan'});await timeline.waitFor();
+  await page.getByText('Xem chi tiết',{exact:true}).click();
+  await page.getByText('HÀNH TRÌNH KHẢ THI',{exact:false}).first().waitFor();
+  const shown=await timeline.locator('h3').allInnerTexts();
   check('Preview shows every stop in order',ok.items.map(i=>i.locationName),shown.filter(t=>Object.values(names).includes(t)));
   check('Preview plan source is the backend search',ok.planSource,'BACKEND_SEARCH');
   check('Preview names who chose the order',await page.getByText('Thứ tự do hệ thống tính',{exact:false}).count()>0,true);
@@ -103,7 +111,9 @@ async function main(){
   check('Exactly one itinerary added',await savedCount(user.body.token),before+1);
   await page.getByRole('link',{name:'Xem hành trình đã lưu →',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/user/itineraries/'+saved.id);
-  await page.locator('h3').first().waitFor();
+  // Wait until the planner (whose timeline repeats the stop names) is gone, then for the loaded detail's first stop.
+  await page.getByRole('region',{name:'Lịch tham quan'}).waitFor({state:'detached'});
+  await page.getByRole('heading',{level:3,name:ok.items[0].locationName,exact:true}).waitFor();
   check('Detail shows the saved stops in order',(await page.locator('h3').allInnerTexts()).filter(t=>Object.values(names).includes(t)),ok.items.map(i=>i.locationName));
   await page.getByRole('heading',{level:1}).filter({hasText:title}).first().waitFor({timeout:10000}).catch(()=>{});
   check('Detail shows the title',await page.getByRole('heading',{level:1}).allInnerTexts(),[title]);
@@ -131,7 +141,7 @@ async function main(){
   await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).click();
   check('Stale save HTTP 409',(await staleResponse).status(),409);
   await page.getByText('đã thay đổi so với thời điểm xem trước',{exact:false}).waitFor();
-  check('Stale save shows the re-preview advice',await page.getByText("Vui lòng bấm 'Xem trước kế hoạch'",{exact:false}).count()>0,true);
+  check('Stale save shows the re-preview advice',await page.getByText("Vui lòng bấm 'Lập lịch'",{exact:false}).count()>0,true);
   check('Stale save claims no success',await page.getByText('Hành trình đã được lưu thành công!',{exact:true}).count(),0);
   check('Stale save writes nothing',await savedCount(user.body.token),countBeforeStale);
   await page.screenshot({path:path.join(out,'itinerary-stale-409-1440.png'),fullPage:true});
