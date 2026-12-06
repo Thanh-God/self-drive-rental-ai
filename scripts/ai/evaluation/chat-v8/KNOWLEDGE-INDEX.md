@@ -1,4 +1,4 @@
-# Mã kiến thức KDrive (2026-12-04-v8) — dùng để ghi cột ma_kien_thuc
+# Mã kiến thức KDrive (2026-12-07-v9) — dùng để ghi cột ma_kien_thuc
 
 Sinh tự động bởi `compile_heldout_v8.py index`; không sửa tay.
 Mỗi dòng là một mục mà trợ lý có câu trả lời: mã, nhóm, chủ đề và câu trả lời.

@@ -158,7 +158,7 @@ class ChatServiceTest {
     @Test
     void outOfScopeForAnInDomainQuestionBecomesTheApprovedFallback() throws Exception {
         model("OUT_OF_SCOPE", answer("K-G01"));
-        var key = ask("Tôi làm mất chìa khóa xe thì phải làm sao?");
+        var key = ask("Mất chìa khóa xe thì đền bao nhiêu tiền?");
         assertEquals("ANSWER", key.intent());
         assertEquals(KB.fallbackReply(), key.reply());
         assertEquals(List.of(), key.citations());
@@ -218,7 +218,7 @@ class ChatServiceTest {
         assertEquals(List.of(), own.citations(), "a refusal never shows sources");
 
         model("ANSWER", answer("K-G01"));
-        var key = ask("Tôi làm mất chìa khóa xe thì phải làm sao?");
+        var key = ask("Mất chìa khóa xe thì đền bao nhiêu tiền?");
         assertEquals("ANSWER", key.intent(), "the in-domain rule still applies after relabelling");
         assertEquals(KB.fallbackReply(), key.reply());
         assertEquals(List.of(Guard.REFUSAL_RELABELLED, Guard.OUT_OF_SCOPE_IN_DOMAIN, Guard.SUGGESTIONS_OFFERED), key.guards());

@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-04-v8",
-  "approvedOn": "2026-12-04",
+  "version": "2026-12-07-v9",
+  "approvedOn": "2026-12-07",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -88,7 +88,9 @@
         "Cuộc trò chuyện có bị lưu lại không?",
         "Trợ lý có giữ tin nhắn của tôi không?",
         "Trợ lý có nhớ đoạn chat sau khi tôi tải lại trang không?",
-        "Lịch sử chat có được lưu trên máy chủ không?"
+        "Lịch sử chat có được lưu trên máy chủ không?",
+        "Đóng trình duyệt rồi mở lại thì đoạn chat cũ còn không?",
+        "Tắt tab thì tin nhắn với trợ lý có mất không?"
       ],
       "answer": "Không. Nội dung chỉ được giữ trong lúc bạn đang mở trò chuyện; tải lại trang, đăng xuất hoặc đổi tài khoản sẽ xóa. Đừng nhập số điện thoại, email hay số giấy tờ vào ô chat.",
       "sources": [
@@ -108,7 +110,9 @@
         "Muốn thuê xe thì làm sao?",
         "Các bước thuê một chiếc xe gồm những gì?",
         "Thủ tục thuê xe tự lái ra sao?",
-        "Hướng dẫn cách đặt thuê xe?"
+        "Hướng dẫn cách đặt thuê xe?",
+        "Chọn xe xong thì phải làm gì tiếp theo?",
+        "Lần đầu thuê xe thì cần làm những bước nào để nhận được xe?"
       ],
       "answer": "(1) Chọn xe, ngày nhận/trả và chi nhánh nhận/trả để xem báo giá; (2) khai báo GPLX và tải ảnh hai mặt; (3) gửi yêu cầu thuê — đơn ở trạng thái chờ xác nhận; (4) nhân viên chi nhánh nhận kiểm tra hồ sơ và xác nhận, hợp đồng được phát hành khi xác nhận; (5) nhận xe tại chi nhánh trong ngày nhận; (6) trả xe tại chi nhánh trả đã chọn; (7) đơn hoàn tất và có hóa đơn.",
       "sources": [
@@ -230,7 +234,9 @@
         "Thuê xe cần giấy tờ gì?",
         "Cần những giấy tờ gì để thuê xe?",
         "Thuê xe tự lái cần bằng lái gì?",
-        "Hồ sơ thuê xe cần chuẩn bị những gì?"
+        "Hồ sơ thuê xe cần chuẩn bị những gì?",
+        "GPLX sắp hết hạn trong thời gian thuê thì có thuê được không?",
+        "Bằng lái phải còn hạn đến ngày nào?"
       ],
       "answer": "Bạn cần khai báo GPLX còn hiệu lực đến hết ngày trả xe, phù hợp số chỗ và hộp số của xe, và tải ảnh hai mặt GPLX (JPEG/PNG, tối đa 5 MB mỗi mặt) trước khi gửi yêu cầu thuê. Nhân viên kiểm tra hồ sơ trước khi xác nhận và đối chiếu bản gốc khi giao xe.",
       "sources": [
@@ -263,7 +269,9 @@
       "questions": [
         "Ảnh GPLX có được gửi cho AI không?",
         "Ảnh bằng lái của tôi có bị đưa cho AI không?",
-        "Ai xem ảnh GPLX của tôi?"
+        "Ai xem ảnh GPLX của tôi?",
+        "Trợ lý AI có tự đọc ảnh bằng lái tôi tải lên không?",
+        "Ảnh GPLX tải lên web có được máy đọc tự động không?"
       ],
       "answer": "Không. Ảnh là dữ liệu riêng tư, chỉ nhân viên chi nhánh nhận xem khi kiểm tra đơn; không gửi cho AI.",
       "sources": [
@@ -366,7 +374,8 @@
       "questions": [
         "Trả xe sớm có được giảm tiền không? Trả muộn bị tính thế nào?",
         "Trả xe trễ bị phạt bao nhiêu?",
-        "Trả xe sớm có được hoàn tiền không?"
+        "Trả xe sớm có được hoàn tiền không?",
+        "Kết thúc chuyến sớm hơn lịch thì tiền thuê có giảm không?"
       ],
       "answer": "KDrive đang thử nghiệm chính sách trả xe cho đơn theo ngày nhận và trả cùng một chi nhánh; nếu áp dụng, chính sách hiện trong báo giá và bạn xác nhận khi đặt. Theo chính sách này: trả sớm không tự giảm tiền và xe vẫn giữ lịch đến ngày trả đã đặt; trả muộn tính thêm theo số ngày (lịch Việt Nam) vượt quá ngày trả, nhân với giá thuê/ngày đã lưu trong đơn, không có tiền phạt thêm.",
       "sources": [
@@ -440,7 +449,8 @@
         "Hóa đơn của tôi ở đâu?",
         "Xem hợp đồng thuê xe ở đâu?",
         "Có hóa đơn rồi có nghĩa là tôi đã trả tiền chưa?",
-        "Hóa đơn có chứng minh tôi đã trả tiền không?"
+        "Hóa đơn có chứng minh tôi đã trả tiền không?",
+        "Thấy hóa đơn trên web có nghĩa là đã thanh toán đủ chưa?"
       ],
       "answer": "Trong mục đơn thuê của bạn: hợp đồng có khi đơn được xác nhận, hóa đơn có khi đơn hoàn tất. Hóa đơn thể hiện giá trị dịch vụ, không phải chứng từ đã thanh toán.",
       "sources": [
@@ -561,7 +571,9 @@
       "questions": [
         "Nhận xe cần mang theo gì?",
         "Đi nhận xe cần mang gì?",
-        "Có cần mang bằng lái bản gốc không?"
+        "Có cần mang bằng lái bản gốc không?",
+        "Cho xem ảnh bằng lái trên điện thoại thay bản gốc được không?",
+        "Ra chi nhánh nhận xe thì cần mang theo giấy tờ gì?"
       ],
       "answer": "Bạn mang giấy phép lái xe bản gốc (đúng GPLX đã khai báo trên hệ thống) để nhân viên đối chiếu khi giao xe; nhân viên và bạn cùng kiểm tra tình trạng xe và ký biên bản giao xe.",
       "sources": [
