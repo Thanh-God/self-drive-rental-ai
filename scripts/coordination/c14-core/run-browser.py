@@ -1,5 +1,5 @@
 """Exact stopped C14 fixture, real JAR/Vite, isolated linked-workflow schema."""
-import argparse, hashlib, secrets, importlib.util, json, os, socket, subprocess, time, urllib.request, uuid
+import argparse, hashlib, secrets, importlib.util, json, os, re, socket, subprocess, time, urllib.request, uuid
 from pathlib import Path
 REPO=Path(__file__).resolve().parents[3];FLAGS=subprocess.CREATE_NO_WINDOW
 
@@ -65,9 +65,72 @@ def native_input_path(rel, native):
   return root/rel.split(':',1)[1]
  return REPO/rel
 
+def add_mail_arguments(parser):
+ parser.add_argument('--mail',choices=('dev-log','smtp'),default='dev-log')
+ parser.add_argument('--mail-env-file')
+ parser.add_argument('--otp-recipient')
+ parser.add_argument('--headed',action='store_true')
+ parser.add_argument('--manual-otp-timeout-seconds',type=int,default=600)
+
+def property_value(value):
+ # Java Properties uses backslash escapes and ISO-8859-1; encode Unicode explicitly.
+ encoded=value.encode('utf-16-be')
+ units=[int.from_bytes(encoded[i:i+2],'big') for i in range(0,len(encoded),2)]
+ return ''.join('\\\\' if n==92 else '\\ ' if n==32 else f'\\u{n:04x}' if n>126 or n<32 else chr(n) for n in units)
+
+def mail_settings(args, proof):
+ """Validate before fixture reads/spawns. Only the explicit MAIL allowlist is retained."""
+ if not 1 <= args.manual_otp_timeout_seconds <= 1800:raise ValueError('Manual OTP timeout must be 1..1800 seconds')
+ if args.otp_recipient and not re.fullmatch(r'[A-Za-z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+',args.otp_recipient):
+  raise ValueError('OTP recipient must be one email address')
+ if args.mail=='dev-log':
+  if args.mail_env_file:raise ValueError('Mail env file requires SMTP mode')
+  if proof.name=='verify-email-otp-smtp.cjs':raise ValueError('SMTP proof requires SMTP mode')
+  return 'app.mail.mode=dev-log\n'
+ if not args.mail_env_file or not args.otp_recipient:raise ValueError('SMTP requires --mail-env-file and --otp-recipient')
+ if proof != (REPO/'scripts/operations/verify-email-otp-smtp.cjs').resolve():raise ValueError('SMTP requires the bounded SMTP proof')
+ if not args.headed:raise ValueError('SMTP manual proof requires --headed')
+ spec=importlib.util.spec_from_file_location('send_test_otp_mail',REPO/'scripts/operations/send-test-otp-mail.py')
+ helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
+ try:
+  if not Path(args.mail_env_file).is_file():raise ValueError('SMTP settings file is missing')
+  values=helper.settings(environ={},env_file=args.mail_env_file)
+ except OSError:raise ValueError('Cannot read SMTP settings file') from None
+ if not values['MAIL_PORT'].isascii() or not values['MAIL_PORT'].isdigit() or not 1<=int(values['MAIL_PORT'])<=65535:
+  raise ValueError('Invalid SMTP port')
+ keys={'MAIL_HOST':'host','MAIL_PORT':'port','MAIL_USERNAME':'username','MAIL_PASSWORD':'password','MAIL_FROM_NAME':'from-name'}
+ return 'app.mail.mode=smtp\n'+''.join('app.mail.'+keys[k]+'='+property_value(values[k])+'\n' for k in keys)
+
+def browser_environment(args):
+ return {'KDRIVE_MAIL_MODE':args.mail,'KDRIVE_OTP_RECIPIENT':args.otp_recipient or '',
+         'KDRIVE_HEADED':'1' if args.headed else '0','KDRIVE_MANUAL_OTP_TIMEOUT_SECONDS':str(args.manual_otp_timeout_seconds)}
+
+def backend_output(mail, out):
+ if mail=='smtp':
+  # SMTP libraries can include addresses/credentials in failures. Keep only a fixed diagnostic.
+  (out/'backend.log').write_text('SMTP backend output suppressed to protect mail settings and recipient.\n')
+  return subprocess.DEVNULL
+ return (out/'backend.log').open('wb')
+
+def scrub_mail_settings(config):
+ """After an SMTP run, drop the app.mail.* lines so the SMTP password does not stay in the run's evidence."""
+ if config.is_file():
+  lines=config.read_text(encoding='utf-8').splitlines(keepends=True)
+  config.write_text(''.join(x for x in lines if not x.startswith('app.mail.') or x.startswith('app.mail.mode=')),encoding='utf-8')
+
+def run_browser(proof, args, env, out):
+ # Inherit SMTP stdout so the fixed manual prompt is visible immediately; the proof suppresses raw errors.
+ try:r=subprocess.run(['node',str(proof)],cwd=REPO,env=env,capture_output=args.mail!='smtp',creationflags=FLAGS,timeout=args.manual_otp_timeout_seconds+180 if args.mail=='smtp' else 600)
+ except subprocess.TimeoutExpired:raise RuntimeError('Browser deadline exceeded; private output omitted') from None
+ (out/'browser.log').write_bytes(b'SMTP manual proof: see browser assertions; raw output not retained.\n' if args.mail=='smtp' else r.stdout+r.stderr)
+ (out/'browser-exit.txt').write_text(str(r.returncode))
+ if r.returncode:raise RuntimeError('Browser failure; see browser.log')
+
 def main():
- p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live Gemini chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default=None);p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--backend-evidence',required=True);p.add_argument('--backend-root',required=True);p.add_argument('--evidence',required=True);p.add_argument('--browser-script');p.add_argument('--synthetic-deposit',action='store_true',help='Internal protocol only; never merchant acceptance');p.add_argument('--qr-manual',action='store_true');p.add_argument('--return-policy',action='store_true');p.add_argument('--ai-chat',action='store_true',help='Live Gemini chat proof only');p.add_argument('--itinerary',action='store_true',help='regional OSRM itinerary proof only');p.add_argument('--rental-balance',action='store_true',help='L9 remaining-rent refund and no-show proof only');p.add_argument('--ai-chat-provider',choices=CHAT_PROVIDERS,default=None);p.add_argument('--gemini-key-env-file',help='env file holding GEMINI_API_KEY; only that line is read');add_mail_arguments(p);a=p.parse_args()
  proof=resolve_proof(a.browser_script)
+ try:mail_config=mail_settings(a,proof)
+ except ValueError as error:p.error(str(error))
  if a.ai_chat and a.ai_chat_provider is None:a.ai_chat_provider='gemini'
  settings=proof_settings(proof,a.qr_manual,a.synthetic_deposit,a.return_policy,a.ai_chat,a.itinerary,a.rental_balance,a.ai_chat_provider)
  assert gemini_key_allowed(a.ai_chat_provider,a.itinerary,a.gemini_key_env_file),'--gemini-key-env-file goes with --ai-chat-provider gemini or --itinerary only'
@@ -83,12 +146,13 @@ def main():
  files=[x for root in ['backend/src','frontend/src','scripts/coordination/c14-core'] for x in (REPO/root).rglob('*') if x.is_file() and '__pycache__' not in x.parts]
  files += [REPO/'frontend'/n for n in ['package.json','package-lock.json','vite.config.js']]
  files.append(proof)
+ if a.mail=='smtp':files.append(REPO/'scripts/operations/send-test-otp-mail.py')
  before={x.relative_to(REPO).as_posix():hashlib.sha256(x.read_bytes()).hexdigest() for x in files}
  for port in [33676,8300,5300]:
   with socket.socket() as s:s.bind(('127.0.0.1',port))
  env=os.environ.copy()
  for key in list(env):
-  if key.startswith(('SPRING_','VITE_','KDRIVE_TEST_','KDRIVE_MIGRATION_','GEMINI_','AI_CHAT_','KDRIVE_CHAT_')):env.pop(key)
+  if key.startswith(('SPRING_','VITE_','KDRIVE_TEST_','KDRIVE_MIGRATION_','GEMINI_','AI_CHAT_','KDRIVE_CHAT_','KDRIVE_OTP_','KDRIVE_MANUAL_OTP_','KDRIVE_HEADED','KDRIVE_MAIL_','MAIL_','APP_MAIL_')):env.pop(key)
  if a.gemini_key_env_file and a.itinerary:
   spec=importlib.util.spec_from_file_location('run_chat_live',REPO/'scripts/ai/evaluation/run_chat_live.py');live=importlib.util.module_from_spec(spec);spec.loader.exec_module(live)
   env.update(GEMINI_API_KEY=live.gemini_key(a.gemini_key_env_file))
@@ -96,6 +160,7 @@ def main():
   spec=importlib.util.spec_from_file_location('run_chat_live',REPO/'scripts/ai/evaluation/run_chat_live.py');live=importlib.util.module_from_spec(spec);spec.loader.exec_module(live)
   # 15 requests a minute on the free tier: the proof waits 9 s before each question it sends to the model.
   env.update(GEMINI_API_KEY=live.gemini_key(a.gemini_key_env_file),KDRIVE_CHAT_PACE_MS='9000')
+ env.update(browser_environment(a))
  env.update(VITE_DATA_MODE='api',VITE_API_BASE_URL='/api/v1',VITE_PROXY_TARGET='http://127.0.0.1:8300',C11_EVIDENCE=str(out),C11_BACKEND_EVIDENCE=str(native),C11_PLAYWRIGHT=str(REPO/'.runtime/phase5-rerun-20261004-1823/playwright/node_modules/playwright'))
  def run(c,cwd=REPO):
   try:r=subprocess.run(c,cwd=cwd,env=env,capture_output=True,creationflags=FLAGS,timeout=600)
@@ -112,7 +177,9 @@ def main():
  assert [m['Name'] for m in inspection['Mounts'] if m['Destination']=='/var/lib/mysql']==[f['volume']]
  out.mkdir();(out/'inputs-before.json').write_text(json.dumps(before,indent=2));procs=[];handles=[];started=False;result=None
  def spawn(c,label,cwd=REPO):
-  h=(out/(label+'.log')).open('wb');handles.append(h);process=subprocess.Popen(c,cwd=cwd,env=env,stdout=h,stderr=h,creationflags=FLAGS);procs.append(process);return process
+  h=backend_output(a.mail,out) if label=='backend' else (out/(label+'.log')).open('wb')
+  if h!=subprocess.DEVNULL:handles.append(h)
+  process=subprocess.Popen(c,cwd=cwd,env=env,stdout=h,stderr=h,creationflags=FLAGS);procs.append(process);return process
  try:
   run(['docker','start',f['name']]);started=True;deadline=time.monotonic()+60
   while time.monotonic()<deadline:
@@ -126,7 +193,7 @@ def main():
   schema='kdrive_c14_browser_'+uuid.uuid4().hex[:12]
   run(['docker','exec','-e','MYSQL_PWD='+password,f['name'],'mysql','-uroot','-e',f"CREATE DATABASE {schema}; INSERT INTO kdrive_c14_meta.__kdrive_test_fixture_marker VALUES((SELECT COALESCE(MAX(id),0)+1 FROM (SELECT id FROM kdrive_c14_meta.__kdrive_test_fixture_marker) t),'{schema}','{marker}');"])
   (out/'browser-schema.txt').write_text(schema)
-  config=out/'application.private.properties';config.write_text(f'server.port=8300\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret=c14-only-test-secret-at-least-32-bytes\napp.seed-enabled=true\napp.seed-password=BranchBookingTestOnly123!\napp.cors-origin=http://127.0.0.1:5300\napp.mail.mode=dev-log\napp.email-otp-secret={secrets.token_hex(32)}\napp.license-photo-directory={(out/"private-license-photos").as_posix()}\n')
+  config=out/'application.private.properties';config.write_text(f'server.port=8300\nspring.datasource.url=jdbc:mysql://127.0.0.1:33676/{schema}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC\nspring.datasource.username=root\nspring.datasource.password={password}\napp.jwt-secret=c14-only-test-secret-at-least-32-bytes\napp.seed-enabled=true\napp.seed-password=BranchBookingTestOnly123!\napp.cors-origin=http://127.0.0.1:5300\n{mail_config}app.email-otp-secret={secrets.token_hex(32)}\napp.license-photo-directory={(out/"private-license-photos").as_posix()}\n')
   with config.open('a') as h:h.write(settings)
   if a.qr_manual:
    with config.open('a') as h:h.write('app.deposit-enabled=true\napp.deposit-method=DEMO_QR_MANUAL\napp.payment-reconcile-ms=86400000\n')
@@ -144,14 +211,15 @@ def main():
     urllib.request.urlopen(request,timeout=2).close();break
    except OSError:time.sleep(1)
   else:raise RuntimeError('Services readiness deadline')
-  r=subprocess.run(['node',str(proof)],cwd=REPO,env=env,capture_output=True,creationflags=FLAGS,timeout=600)
-  (out/'browser.log').write_bytes(r.stdout+r.stderr);(out/'browser-exit.txt').write_text(str(r.returncode));assert r.returncode==0,'Browser failure; see browser.log'
+  run_browser(proof,a,env,out)
   for rel,sha in before.items():assert hashlib.sha256((REPO/rel).read_bytes()).hexdigest()==sha,rel
   result={'status':'PASS browser scoped' if a.browser_script else 'PASS C14 linked browser scoped','proofScript':str(proof.relative_to(REPO)),'assertions':len(json.loads((out/'browser-assertions.json').read_text(encoding='utf-8'))),'sourceMatch':True}
+  if a.mail=='smtp':result['checks']=json.loads((out/'browser-assertions.json').read_text(encoding='utf-8'))
  finally:
   for process in reversed(procs):
    if process.poll() is None:process.terminate();process.wait(timeout=20)
   for h in handles:h.close()
+  if a.mail=='smtp':scrub_mail_settings(out/'application.private.properties')
   if started:
    assert run(['docker','inspect','--format','{{.Id}}',f['name']]).decode().strip()==f['id'];run(['docker','stop',f['name']]);assert run(['docker','inspect','--format','{{.State.Running}}',f['name']]).decode().strip()=='false'
   for port in [8300,5300]:

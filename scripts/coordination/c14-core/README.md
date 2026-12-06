@@ -191,7 +191,40 @@ Live AI desktop proofs (Gemini chat; never in the default runs). RM-QWEN (05/12/
 - Chat search session (K5d): `run-browser.py --ai-chat --gemini-key-env-file <env file> --browser-script scripts/operations/verify-ai-chat-session.cjs`. A policy question inside a search keeps the session, changing only the pickup day keeps the other criteria, a stop message clears the session for free, a how-to question is answered and selling a car is not a search. It runs on its own fresh schema, so it has its own daily allowance.
 - Itinerary preview, save, saved list and detail, with the guest, other-customer, stale (409) and infeasible cases: run through the routing runner, which starts the registered OSRM fixture and passes `--itinerary` to `run-browser.py`: `python scripts/coordination/ai3/run-routing-proof.py ... --itinerary-live --itinerary-scope all --browser-script scripts/operations/verify-itinerary.cjs [--gemini-key-env-file <env file>]` (or `run-suite.py --profile routing --live ... [--gemini-key-env-file <env file>]`). Since G3 the order comes from the backend search, so no Qwen opt-in is needed; `run-browser.py --itinerary` refuses to start without OSRM on 127.0.0.1:5000. G5: the proof checks the "Giải thích" block; with `--gemini-key-env-file` (only its `GEMINI_API_KEY` line is read, and only this proof and the Gemini chat proof accept it) the backend gets a Gemini key and the block shows Gemini wording, otherwise the backend template. Visit hours and durations in this proof are synthetic test facts.
 
-Email OTP (EV1): the browser backend always runs with `app.mail.mode=dev-log` and a random per-run `app.email-otp-secret`; the backend refuses to start without a mail mode. For the sign-up proof select `--suites EmailVerificationHttpTest MySqlMigrationTest` natively, then `run-browser.py --browser-script scripts/operations/verify-email-otp.cjs`. The proof reads the code from the owned backend log (dev-log only, address masked); it never sends email.
+Email OTP (EV1): the browser backend defaults to `app.mail.mode=dev-log` and a random per-run `app.email-otp-secret`; the backend refuses to start without a mail mode. For the sign-up proof select `--suites EmailVerificationHttpTest MySqlMigrationTest` natively, then `run-browser.py --browser-script scripts/operations/verify-email-otp.cjs`. The proof reads the code from the owned backend log (dev-log only, address masked); it never sends email.
+
+## Manual SMTP registration proof
+
+With a verified backend copy/JAR and matching native evidence on the registered,
+stopped fixture, use a **new** browser evidence directory:
+
+```powershell
+python -X utf8 scripts/coordination/c14-core/run-browser.py --backend-root .runtime/<run>/backend-copy --backend-evidence .runtime/<run>/native --evidence .runtime/<run>/smtp-browser --browser-script scripts/operations/verify-email-otp-smtp.cjs --mail smtp --mail-env-file <local-mail-settings-file> --otp-recipient <your-email> --headed --manual-otp-timeout-seconds 600
+```
+
+SMTP requires the explicit SMTP proof, settings file, recipient and `--headed`.
+Only `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME`
+are loaded from that file (ambient MAIL settings are ignored). Username/password
+are required; host/port/from-name default to smtp.gmail.com/587/KDrive. Settings
+are escaped into the ignored `application.private.properties` only. Raw SMTP
+backend output is suppressed to prevent credential/address disclosure; safe
+assertions and runner status remain available. Do not publish the private file.
+
+After the wrong-code check, the visible browser waits for you to enter the code
+received in Gmail and click **Xác thực email**. Timeout is 1–1800 seconds (default
+600); the OTP itself expires after 10 minutes, and the UI supports resend. The
+proof never reads the code from logs or SQL and stores no screenshots, traces,
+password, OTP or full recipient in public evidence. `000000` has a 1e-6 chance of
+being the real code; in that case the negative assertion fails, not passes.
+
+Current contract permits login before verification and blocks protected operations
+with `EMAIL_NOT_VERIFIED`; the proof checks both, then independent UI login after
+verification. Registration has no phone field, so the random test phone is saved
+through the profile API. SQL readback checks pending/verified state and cleared
+OTP hash. The existing source/fixture guards and owned-process cleanup remain in
+force, with the volume retained. This manual live proof is invoked directly and
+is not included in unattended suite profiles; no manifest allowlist entry is
+needed (repository script paths are accepted by the runner).
 
 ## Suite runner (TS1)
 

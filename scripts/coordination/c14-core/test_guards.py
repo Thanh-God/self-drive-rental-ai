@@ -285,11 +285,16 @@ class RunnerGuards(unittest.TestCase):
         self.assertNotIn('AiChatLiveIT',module.SUITES)
 
     def test_browser_backend_starts_with_dev_log_mail_and_a_fresh_otp_secret(self):
-        # EV1: the backend refuses to start without MAIL_MODE; the browser run uses dev-log and a random per-run secret.
+        # Default remains dev-log; SMTP now requires an explicit bounded manual proof and settings.
+        module=load('run-browser')
+        import argparse
+        parser=argparse.ArgumentParser();module.add_mail_arguments(parser)
+        default=module.mail_settings(parser.parse_args([]),Path('verify-browser.cjs'))
         source=(Path(__file__).with_name('run-browser.py')).read_text(encoding='utf-8')
-        self.assertIn('app.mail.mode=dev-log',source)
+        self.assertEqual('app.mail.mode=dev-log\n',default)
+        self.assertIn('{mail_config}app.email-otp-secret=',source)
         self.assertIn('app.email-otp-secret={secrets.token_hex(32)}',source)
-        self.assertNotIn('app.mail.mode=smtp',source)
+        self.assertNotIn('app.mail.mode=smtp',default)
 
     def test_no_show_and_rental_balance_suites_run_by_default(self):
         # L2/L4: booking-flow suites without live providers are part of the default native set (EV1: email OTP too).
