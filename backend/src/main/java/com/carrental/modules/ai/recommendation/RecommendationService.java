@@ -110,10 +110,19 @@ public class RecommendationService {
                                long dailyPrice, long affordableDays) {}
 
     public List<CatalogPrice> chatCatalog(Actor actor, long budget, boolean daily, Integer people) {
+        return chatCatalog(actor, budget, daily, people, null);
+    }
+
+    /**
+     * DEMO-W5 (07/12/2026): with the pickup branch known, only the cars now at that branch are priced, so a customer
+     * picking up in Da Nang is not shown a car standing in Ho Chi Minh City. Null keeps the whole active catalog.
+     */
+    public List<CatalogPrice> chatCatalog(Actor actor, long budget, boolean daily, Integer people, String pickupBranchId) {
         requireChat(actor);
         // A model with several physical vehicles is shown once at each actual price.
         var distinct = new LinkedHashMap<String, CatalogPrice>();
-        search.activeCatalog().stream().filter(v -> (people == null || v.seats() >= people) && v.dailyPrice() <= budget)
+        search.activeCatalog().stream().filter(v -> (people == null || v.seats() >= people) && v.dailyPrice() <= budget
+                && (pickupBranchId == null || pickupBranchId.equals(v.currentBranchId())))
             .sorted(Comparator.comparingLong(com.carrental.modules.vehicle.service.VehicleService.View::dailyPrice).reversed()
                 .thenComparing(com.carrental.modules.vehicle.service.VehicleService.View::id))
             .forEach(v -> distinct.putIfAbsent(v.name() + "\u0000" + v.dailyPrice(),

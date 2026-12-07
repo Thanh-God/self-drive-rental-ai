@@ -109,13 +109,16 @@ final class StatedCriteria {
         return Pattern.compile("(?<![a-z0-9])(?:nhantra|nhan|tra)?"+namePattern(name,false)+"(?![a-z0-9])").matcher(words).find();
     }
     private static final Pattern RETURN_SIDE=Pattern.compile("\\b(?:tra|ket thuc)\\b");
+    private static final Pattern QUESTION_END=Pattern.compile("(?<! thi| la| cung)(?: (?:duoc|dc))? khong(?: (?:a|nhi|vay|ha|nhe|ta))?$");
     private static final Pattern CHANGE=Pattern.compile("\\b(?:hoac|hay|doi y|thay doi|thay vi|dinh chinh)\\b");
     /**
      * L15: the text names the branch as a bare place ("thuê xe ở đà nẵng", "tại KDrive Hà Nội"), with no word for the
      * return end, no negation and no alternative. The chat search may then take it as the pickup branch.
      */
     static boolean barePlace(String text,String branchName){
-        String w=words(text);
+        // DEMO-W5: a closing question word ("... co xe nao dang ranh khong", "duoc khong a") asks, it does not negate;
+        // "... thi khong" still does.
+        String w=QUESTION_END.matcher(words(text)).replaceFirst("");
         if(RETURN_SIDE.matcher(w).find()||NEGATED.matcher(w).find()||CHANGE.matcher(w).find())return false;
         // FT1: "ngoài HN", "ở ngoài Hà Nội" (spoken in the centre and south for "up in Hà Nội") is a bare place too;
         // "ngoài Đà Nẵng ra" (besides Đà Nẵng) is not.

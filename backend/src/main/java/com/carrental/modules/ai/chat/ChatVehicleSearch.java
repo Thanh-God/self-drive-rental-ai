@@ -399,11 +399,16 @@ public class ChatVehicleSearch {
                     + today.format(VN_DATE) + ") trở đi. " + ask;
             if (budget != null && problem == null && pastPickup == null) {
                 try {
-                    var prices = recommendations.chatCatalog(actor, budget, "DAILY".equals(budgetPeriod), passengers);
+                    var prices = recommendations.chatCatalog(actor, budget, "DAILY".equals(budgetPeriod), passengers,
+                        pickupBranch);
                     var cards = prices.stream().map(v -> new Card(v.vehicleId(), v.vehicleName(), v.seats(), v.transmission(),
                         1, v.dailyPrice(), 0, v.dailyPrice(), List.of("CATALOG_PRICE"), v.dailyPrice(), v.affordableDays())).toList();
-                    String intro = cards.isEmpty() ? "Chưa có mẫu xe đang hoạt động đủ chỗ với giá/ngày trong ngân sách này. "
-                        : "Giá tham khảo của các mẫu xe đang hoạt động; " + ("DAILY".equals(budgetPeriod)
+                    // DEMO-W5: the cards are the cars now at the pickup branch, and the reply names that branch.
+                    String branchId = pickupBranch;
+                    String at = branchId == null ? "" : active.stream().filter(b -> b.id().equals(branchId))
+                        .map(b -> " đang ở " + b.name()).findFirst().orElse("");
+                    String intro = cards.isEmpty() ? "Chưa có mẫu xe đang hoạt động" + at + " đủ chỗ với giá/ngày trong ngân sách này. "
+                        : "Giá tham khảo của các mẫu xe đang hoạt động" + at + "; " + ("DAILY".equals(budgetPeriod)
                             ? "lọc theo ngân sách mỗi ngày. " : "số ngày ước tính làm tròn xuống, chỉ tính tiền thuê. ");
                     return new Result("SEARCH_VEHICLES", intro + "Chưa kiểm tra lịch trống, chưa gồm phí tuyến. " + ask,
                         asking, List.copyOf(missing), cards);
