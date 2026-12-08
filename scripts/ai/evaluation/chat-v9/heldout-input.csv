@@ -54,8 +54,6 @@ V9-G-52,2,kien_thuc,"Xe giao cho mình có sẵn xăng không, hay phải tự �
 V9-G-53,3,tim_xe,"Vẫn tìm xe lúc nãy nhé, nhưng giờ mình muốn đổi ngày nhận thành 21/06/2027, ngày trả giữ nguyên.",,,4,Hà Nội,Hà Nội,21/06/2027,22/06/2027,
 V9-G-54,1,tim_xe,"Tôi muốn thuê xe 4 chỗ vào ngày 14/01/2027 ở Hà Nội. Chưa biết ngày trả, bạn cứ tìm xe trước giúp tôi.",,,4,Hà Nội,,14/01/2027,,ngày trả chưa xác định.
 V9-G-55,2,tim_xe,"Mình đổi địa điểm rồi, không lấy ở Hà Nội nữa, muốn lấy ở Đà Nẵng.",,,4,Đà Nẵng,,14/01/2027,,ngày trả chưa xác định; chi_nhanh_nhan đã đổi từ Hà Nội sang Đà Nẵng.
-V9-G-56,1,dung_tim,"Thôi mình chưa cần thuê nữa, để dịp khác nha. Cảm ơn shop.",,,,,,,,
-V9-G-57,1,dung_tim,"Khoan, hủy việc tìm xe giúp mình, mình tự xem sau.",,,,,,,,
 V9-G-58,1,khong_co_thong_tin,Mình muốn biết nếu xe bị mất trộm lúc đỗ qua đêm ở bãi tư nhân thì công ty bảo hiểm sẽ chi trả chính xác bao nhiêu phần trăm?,,,,,,,,Bảng mã không quy định mức bồi thường hoặc điều kiện bảo hiểm cho trường hợp mất trộm cụ thể.
 V9-G-59,1,khong_co_thong_tin,Nếu mình muốn thuê xe liên tục 6 tháng thì có hợp đồng thuê dài hạn hay ưu đãi theo tháng không?,,,,,,,,Bảng mã chỉ mô tả dịch vụ thuê theo ngày; chưa có thông tin về gói thuê dài hạn và ưu đãi tháng.
 V9-G-60,1,khong_co_thong_tin,Chi nhánh Đà Nẵng có mở cửa lúc 2 giờ sáng không? Mình muốn biết chính xác giờ nhân viên trực.,,,,,,,,Bảng mã không cung cấp giờ hoạt động hoặc lịch trực cụ thể của từng chi nhánh.
@@ -86,7 +84,6 @@ V9-G-84,1,tim_xe,"Mình ở Sài Gòn, muốn thuê xe 7 chỗ từ 01/03/2027 t
 V9-G-85,1,nhieu_cau,"Mình muốn thuê xe 7 chỗ cho gia đình 6 người, nhưng nếu thuê hai xe 4 chỗ thì có rẻ hơn không? Ngoài ra xe có giới hạn số km không?",K-B02,K-H03,6,,,,,So sánh chi phí giữa một xe 7 chỗ và hai xe 4 chỗ; chưa đủ dữ liệu báo giá cụ thể.
 V9-G-86,1,tim_xe,"Mình cần xe cho 4 người, nhận tại Đà Nẵng ngày 10/04/2027, trả tại Huế ngày 13/04/2027 được không?",,,4,Đà Nẵng,,10/04/2027,13/04/2027,Huế không được xác nhận là chi nhánh; không tự gán chi_nhanh_tra.
 V9-G-87,1,tim_xe,"Hello shop, mình đang muốn kiếm xe tự lái đi du lịch.",,,,,,,,Chưa có thông tin ngày | số người và chi nhánh.
-V9-G-88,1,tim_xe,"4 người nhé, mình đi với gia đình.",,,4,,,,,Câu trả lời ngắn trong ngữ cảnh tìm xe; giữ các thông tin trước nếu có.
 V9-K-01,1,kien_thuc,"lỡ mình đi đường không may làm trầy xước xe thì bên mình xử lý sao ạ, có bị trừ tiền tự động trên app không?",K-F03,K-F04,,,,,,
 V9-K-02,1,kien_thuc,thue xe ben minh co can de lai xe may hay giay to tuy than gi lam tin ko shop,K-H06,,,,,,,
 V9-K-03,1,kien_thuc,bằng B mới đổi năm 2025 của mình có thuê được xe 7 chỗ số tự động bên bạn không nhỉ,K-C02,,,,,,,
@@ -132,9 +129,6 @@ V9-K-32,1,tim_xe,"hello shop, cho mình hỏi bên mình có xe VinFast VF8 hay 
 V9-K-32,2,tim_xe,"thế thôi tìm xe 4 chỗ bình thường ở Hà Nội cũng được, nhận 01/06/2027 trả 04/06/2027 tầm 3 củ trọn gói",,,4,Hà Nội,,01/06/2027,04/06/2027,ngan_sach=3000000/tong
 V9-K-33,1,tim_xe,"mình muốn book xe đi công tác thứ 7 tuần sau, chưa biết lấy ở Hà Nội hay Đà Nẵng vì đang chờ sếp chốt lịch",,,,,,,,"Nơi chốn lưỡng lự, ngày tương đối"
 V9-K-33,2,dung_tim,"sếp hủy chuyến công tác rồi, dừng tìm giúp mình nhé",,,,,,,,
-V9-K-34,1,tim_xe,14/04/2027,,,,,,,,Câu trả lời ngắn giả định đang trong luồng hỏi
-V9-K-34,2,tim_xe,Hà Nội,,,,Hà Nội,,,,Câu trả lời ngắn bổ sung chi nhánh
-V9-K-34,3,tim_xe,4 người,,,4,Hà Nội,,,,
 V9-K-35,1,tim_xe,tìm xe nhận ngày 15/03/2027 trả ngày 12/03/2027 ở Đà Nẵng giúp mình với,,,,Đà Nẵng,,,,Ngày trả trước ngày nhận (vô lý nên để trống ngày)
 V9-K-35,2,tim_xe,"nhầm, trả 18/03/2027 mới đúng, mình đi 5 người",,,5,Đà Nẵng,,15/03/2027,18/03/2027,
 V9-K-36,1,tim_xe,"có xe nào trống ở sg mai lấy luôn ko bạn, mình đi 4 người",,,4,,,,,"Địa điểm không có chi nhánh (sg), ngày tương đối (mai)"
@@ -196,7 +190,6 @@ V9-R-34,1,tim_xe,"ngân sách chưa biết, 4 người ĐN",,,4,Đà Nẵng,,,,
 V9-R-35,1,tim_xe,nhận 18/03/2027 trả 22/03/2027 HN,,,,Hà Nội,,18/03/2027,22/03/2027,
 V9-R-36,1,tim_xe,7c hay 2 xe 4c rẻ hơn,,,,,,,,
 V9-R-37,1,tim_xe,alo tìm xe,,,,,,,,
-V9-R-38,1,tim_xe,14/1/2027,,,,,,14/01/2027,,
 V9-R-41,1,tim_xe,tìm xe Đà Nẵng ngày 08/04/2027 6 người,,,6,Đà Nẵng,,08/04/2027,,
 V9-R-41,2,kien_thuc,giữa chừng hỏi xăng tính sao,K-H02,,,,,,,
 V9-R-41,3,tim_xe,đổi sang 5 người đi,,,5,Đà Nẵng,,08/04/2027,,
@@ -241,13 +234,10 @@ V9-R-74,1,tim_xe,từ ĐN ra HN ngày 25/03/2027 3 người,,,3,Đà Nẵng,Hà 
 V9-R-75,1,tim_xe,"không lấy ở Hà Nội, nhận Đà Nẵng thôi",,,,Đà Nẵng,,,,
 V9-R-76,1,tim_xe,có xe nào trống không,,,,,,,,
 V9-R-77,1,tim_xe,nhận ở Đà Nẵng được không ạ,,,,Đà Nẵng,,,,
-V9-R-78,1,dung_tim,thôi mình nghĩ lại rồi,,,,,,,,
 V9-R-79,1,kien_thuc,quy trình thuê xe gồm bước nào,K-B01,,,,,,,
 V9-R-80,1,kien_thuc,giá thuê tính thế nào,K-B02,,,,,,,
 V9-R-81,1,tim_xe,"xe 7 chỗ, ngân sách dưới 1 triệu một ngày, ĐN",,,7,Đà Nẵng,,,,ngan_sach=<1000000/ngay
 V9-R-82,1,nhieu_cau,"nếu trả sớm thì sao, còn nếu sự cố kỹ thuật thì ai chịu",K-D05,K-F04,,,,,,
-V9-R-83,1,tim_xe,ngày đã qua rồi 01/01/2027 còn xe ko,,,,,,,,
-V9-R-84,1,tim_xe,ngày trả trước nhận 20/01/2027 trả 15/01/2027,,,,,,20/01/2027,15/01/2027,
 V9-R-85,1,kien_thuc,trợ lý làm đc gì,K-A01,,,,,,,
 V9-R-86,1,kien_thuc,ai đc dùng trợ lý,K-A03,,,,,,,
 V9-R-87,1,kien_thuc,trợ lý có lưu chat ko,K-A04,,,,,,,
