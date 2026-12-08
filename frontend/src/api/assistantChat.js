@@ -44,7 +44,8 @@ export function validCard(card) {
     && count(card.rentalTotal) && count(card.oneWayFee) && count(card.total) && card.total === card.rentalTotal + card.oneWayFee
     && Array.isArray(card.reasonCodes) && card.reasonCodes.every(code => typeof code === 'string')
     && (card.reasonCodes.includes('CATALOG_PRICE')
-      ? count(card.dailyPrice) && card.dailyPrice > 0 && count(card.affordableDays) && card.affordableDays > 0
+      // A model asked for before any budget is a list price only: no affordable-day estimate (DEMO-W6).
+      ? count(card.dailyPrice) && card.dailyPrice > 0 && (card.affordableDays == null || count(card.affordableDays) && card.affordableDays > 0)
         && card.rentalDays === 1 && card.total === card.dailyPrice && card.oneWayFee === 0
       : card.dailyPrice == null && card.affordableDays == null);
 }
@@ -57,7 +58,10 @@ export function validChatResponse(data) {
   if (!Array.isArray(data.missing) || data.missing.some(m => !FIELDS.includes(m))) return false;
   if (!Array.isArray(data.cards) || data.cards.length > 3 || !data.cards.every(validCard)
     || new Set(data.cards.map(card => card.vehicleId)).size !== data.cards.length) return false;
-  if (data.cards.length && data.intent !== 'SEARCH_VEHICLES') return false;
+  // DEMO-W6: while the trip is still asked (ASK_MISSING) the backend may add reference cards: catalog prices or the cars
+  // free on the pickup day. Any other card belongs to a search result only.
+  if (data.cards.length && data.intent !== 'SEARCH_VEHICLES' && !(data.intent === 'ASK_MISSING'
+    && data.cards.every(card => card.reasonCodes.includes('CATALOG_PRICE') || card.reasonCodes.includes('DAY_AVAILABLE')))) return false;
   if (!validCriteria(data.criteria)) return false;
   if (!validChatOptions(data.intent, data.options)) return false;
   if (data.options.length && data.citations.length) return false;
