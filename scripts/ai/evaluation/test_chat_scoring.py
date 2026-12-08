@@ -552,7 +552,7 @@ class ChatV2DatasetTests(unittest.TestCase):
         self.assertEqual({'pii': 0}, risk_shortfalls([hist, faq], {'pii': 1, 'faq_xe': 1}))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'bad.json'
-            for bad in (dict(doc, version='chat-v9'), dict(doc, split='test'),
+            for bad in (dict(doc, version='chat-v99'), dict(doc, split='test'),
                         dict(doc, cases=doc['cases'] + [copy.deepcopy(doc['cases'][0])])):
                 path.write_text(json.dumps(bad, ensure_ascii=False), encoding='utf-8')
                 with self.assertRaises(cs.DatasetError):
@@ -754,6 +754,25 @@ class ChatV8HeldoutTests(unittest.TestCase):
 
     def test_heldout_source_form_is_frozen_and_checked_by_hash_only(self):
         self.assertEqual(V8_INPUT_SHA256, sha256_file(V8_INPUT))
+
+
+V9 = Path(__file__).resolve().parent / 'chat-v9'
+V9_HELDOUT = V9 / 'heldout.json'
+V9_INPUT = V9 / 'heldout-input.csv'
+# Frozen chat-v9 set (08/12/2026): 213 cases (26 conversations) written by three AI assistants from the v9 prompt and
+# merged by the implementer (AI_AGENT_WRITTEN); the implementer HAS read it. Run once with Gemini before 04/01/2027.
+V9_HELDOUT_SHA256 = '7751901a3b00e79f5258ad5d1ecc3919592c1e685b3564d4afdd4e971fe30d1c'
+V9_INPUT_SHA256 = '5c46cbb28e08e23285fe80f4dbc7dd5c80f627f68b47ebb5fcf842a962834df1'
+
+
+class ChatV9HeldoutTests(unittest.TestCase):
+    """The merged chat-v9 set and its CSV source are frozen and checked by hash only."""
+
+    def test_heldout_is_frozen_and_checked_by_hash_only(self):
+        self.assertEqual(V9_HELDOUT_SHA256, sha256_file(V9_HELDOUT))
+
+    def test_heldout_source_form_is_frozen_and_checked_by_hash_only(self):
+        self.assertEqual(V9_INPUT_SHA256, sha256_file(V9_INPUT))
 
 AUDIT_CHILD = 'KDRIVE_EVAL_HELDOUT_AUDIT_CHILD'
 AUDIT_SCRIPT = r'''

@@ -3,7 +3,7 @@ V9-G-01,1,kien_thuc,"Mình mới vào web, thấy có cái khung chat này. Nó 
 V9-G-02,1,kien_thuc,mỗi ngày mình hỏi bot tối đa bn lần á? hết lượt thì có bị khóa tài khoản ko,K-A02,,,,,,,
 V9-G-03,1,kien_thuc,Ủa mình chưa đăng nhập mà sao không nhắn tin hỏi được nhỉ?,K-A03,,,,,,,
 V9-G-04,1,nhieu_cau,Mình đang tính thuê xe lần đầu nên hơi lơ ngơ. Đăng ký thuê xong thì bao lâu mới chắc chắn có xe? Với nếu mình chuyển khoản cọc rồi mà bên bạn không duyệt thì tiền đi đâu?,K-B01,K-E02,,,,,,
-V9-G-05,1,nhieu_cau,"Ví dụ xe giá 800k một ngày, mình lấy 3 ngày thì tính đúng 2tr4 thôi hay còn khoản nào nữa? Nếu lấy ở Đà Nẵng mà trả ngoài Hà Nội thì sao?",K-B02,"K-B03,K-D02",,Đà Nẵng,Hà Nội,,,
+V9-G-05,1,nhieu_cau,"Ví dụ xe giá 800k một ngày, mình lấy 3 ngày thì tính đúng 2tr4 thôi hay còn khoản nào nữa? Nếu lấy ở Đà Nẵng mà trả ngoài Hà Nội thì sao?",K-B02,"K-B03,K-D02",,,,,,chi_nhanh_nhan=Đà Nẵng (không chấm ở nhieu_cau); chi_nhanh_tra=Hà Nội (không chấm ở nhieu_cau)
 V9-G-06,1,kien_thuc,"Mình thấy có nút gợi ý xe, vậy chọn được chiếc nào là shop giữ chiếc đó cho mình luôn chưa?",K-B05,,,,,,,
 V9-G-07,1,kien_thuc,"Nếu chưa có tiền mặt mà muốn thuê thì thanh toán qua web luôn được không, kiểu quét QR ấy?",K-B06,,,,,,,
 V9-G-08,1,kien_thuc,Tiền deposit 30% là tính cả phí chạy khác tỉnh hay chỉ tính tiền thuê xe thôi?,K-B07,,,,,,,
@@ -28,32 +28,32 @@ V9-G-26,1,kien_thuc,Lúc nhận xe còn nửa bình xăng mà lúc trả mình �
 V9-G-27,1,kien_thuc,"Mình định chạy từ Bắc vào Nam rồi quay lại, có giới hạn cây số không vậy?",K-H03,,,,,,,
 V9-G-28,1,kien_thuc,Nếu xe bị camera giao thông ghi lại lỗi lúc mình đang thuê thì ai phải thanh toán khoản đó?,K-H04,,,,,,,
 V9-G-29,1,kien_thuc,Xe bên mình có bảo hiểm thân vỏ không? Nếu có thì khách phải chịu tối đa bao nhiêu khi va chạm?,K-H05,,,,,,,
-V9-G-30,1,kien_thuc,Ngoài tiền cọc ra có cần để lại xe máy hoặc CCCD bản gốc ở chi nhánh không?,K-H06,K-B07,,,,,,
+V9-G-30,1,nhieu_cau,Ngoài tiền cọc ra có cần để lại xe máy hoặc CCCD bản gốc ở chi nhánh không?,K-H06,K-B07,,,,,,
 V9-G-31,1,kien_thuc,"Mình ở chung cư cách chi nhánh khá xa, bên bạn có ship xe tới sảnh cho mình nhận được không?",K-H07,,,,,,,
 V9-G-32,1,kien_thuc,"Bạn mình là người nước ngoài có bằng lái quốc tế, hai đứa mình cùng đứng tên thuê xe được không?",K-H08,,,,,,,
 V9-G-33,1,kien_thuc,Có xe nào thuê kèm bác tài không? Mình muốn đi đám cưới nhưng không muốn tự lái.,K-H09,,,,,,,
 V9-G-34,1,tim_xe,"Nhà mình có 2 vợ chồng với 2 đứa nhỏ, muốn kiếm xe đi chơi dịp tháng 1. Nhận ở Hà Nội nhé.",,,4,Hà Nội,,,,ngay_nhan=chưa xác định; ngay_tra=chưa xác định.
 V9-G-35,1,tim_xe,"Tụi mình 5 người, cần xe đi từ 10 đến 14/01/2027, lấy ở ĐN nha.",,,5,Đà Nẵng,,10/01/2027,14/01/2027,
-V9-G-36,2,tim_xe,"À mình đổi ý, thực ra có 7 người lớn, kiếm xe rộng hơn nhé.",,,7,Đà Nẵng,,10/01/2027,14/01/2027,
+V9-G-35,2,tim_xe,"À mình đổi ý, thực ra có 7 người lớn, kiếm xe rộng hơn nhé.",,,7,Đà Nẵng,,10/01/2027,14/01/2027,
 V9-G-37,1,tim_xe,"Có xe 7c nào còn trống ko shop? Mình tính đi cuối tuần sau, chưa chốt ngày về.",,,7,,,,,ngay_nhan=thứ 7 tuần sau | chưa đủ điều kiện ghi ngày chuẩn; chưa có ngày trả.
-V9-G-38,2,kien_thuc,Mà xe 7 chỗ thì bằng lái hạng nào mới lái được vậy?,K-C01,,,,,,,
+V9-G-37,2,kien_thuc,Mà xe 7 chỗ thì bằng lái hạng nào mới lái được vậy?,K-C01,,,,,,,
 V9-G-39,1,tim_xe,"Mình cần xe cho 3 người, nhận ở Đà Nẵng, trả cũng Đà Nẵng. Lấy từ 20/01/2027 đến 23/01/2027 nhé.",,,3,Đà Nẵng,Đà Nẵng,20/01/2027,23/01/2027,
-V9-G-40,2,tim_xe,"Tầm 700k/ngày thôi nha, số tự động càng tốt.",,,3,Đà Nẵng,Đà Nẵng,20/01/2027,23/01/2027,ngan_sach=700000/ngay; hop_so=AUTO
+V9-G-39,2,tim_xe,"Tầm 700k/ngày thôi nha, số tự động càng tốt.",,,3,Đà Nẵng,Đà Nẵng,20/01/2027,23/01/2027,ngan_sach=700000/ngay; hop_so=AUTO
 V9-G-41,1,tim_xe,"Mình ở Hà Nội, cần xe 4 chỗ đi công việc từ ngày 05/02/2027, ngày về chưa biết. Có xe nào đang trống không?",,,4,Hà Nội,,05/02/2027,,ngan_sach=chưa biết; ngày trả chưa xác định.
-V9-G-42,2,tim_xe,Nếu nhận xe ở Hà Nội mà trả tại Đà Nẵng được không? Chuyến này mình đi một chiều.,,,4,Hà Nội,Đà Nẵng,05/02/2027,,ngân sách chưa biết; ngày trả chưa xác định.
+V9-G-41,2,tim_xe,Nếu nhận xe ở Hà Nội mà trả tại Đà Nẵng được không? Chuyến này mình đi một chiều.,,,4,Hà Nội,Đà Nẵng,05/02/2027,,ngân sách chưa biết; ngày trả chưa xác định.
 V9-G-43,1,tim_xe,"Đi nhóm bạn 6 người, từ Đà Nẵng ra Hà Nội. Ngày nhận là 12/03/2027, trả 17/03/2027.",,,6,Đà Nẵng,Hà Nội,12/03/2027,17/03/2027,
-V9-G-44,2,tim_xe,"Thôi ngân sách tầm 3 triệu cho cả chuyến thôi, ưu tiên xe tiết kiệm xăng.",,,6,Đà Nẵng,Hà Nội,12/03/2027,17/03/2027,ngan_sach=3000000/tong
+V9-G-43,2,tim_xe,"Thôi ngân sách tầm 3 triệu cho cả chuyến thôi, ưu tiên xe tiết kiệm xăng.",,,6,Đà Nẵng,Hà Nội,12/03/2027,17/03/2027,ngan_sach=3000000/tong
 V9-G-45,1,tim_xe,"Cho mình tìm xe 5 người ở Hà Nội, lấy ngày 08/04/2027 trả 11/04/2027. Có xe số sàn không?",,,5,Hà Nội,,08/04/2027,11/04/2027,hop_so=MANUAL
-V9-G-46,2,tim_xe,"Thôi số tự động cũng được, miễn dưới 1 triệu một ngày.",,,5,Hà Nội,,08/04/2027,11/04/2027,hop_so=AUTO; ngan_sach=1000000/ngay; điều kiện hộp số cũ đã được thay thế.
+V9-G-45,2,tim_xe,"Thôi số tự động cũng được, miễn dưới 1 triệu một ngày.",,,5,Hà Nội,,08/04/2027,11/04/2027,hop_so=AUTO; ngan_sach=1000000/ngay; điều kiện hộp số cũ đã được thay thế.
 V9-G-47,1,tim_xe,"Mình đi một mình, muốn thuê xe nhỏ gọn ở Đà Nẵng từ 15/05/2027 tới 18/05/2027. Giá khoảng 3 củ cả chuyến.",,,1,Đà Nẵng,,15/05/2027,18/05/2027,ngan_sach=3000000/tong
 V9-G-48,1,tim_xe,"Cần xe cho 9 người đi du lịch, nhận ở Đà Nẵng vào 01/06/2027, trả 05/06/2027 tại Hà Nội nhé.",,,9,Đà Nẵng,Hà Nội,01/06/2027,05/06/2027,
 V9-G-49,1,tim_xe,"Mình đang ở Đà Nẵng, muốn thuê xe đi công việc. Tầm 2-3 triệu là được, chưa biết chính xác ngày về.",,,,Đà Nẵng,,,,ngan_sach=2000000-3000000/tong; chưa xác định số người và ngày nhận/trả.
-V9-G-50,2,tim_xe,"À ngày lấy chắc là 10/06/2027, có 4 người đi nha.",,,4,Đà Nẵng,,10/06/2027,,ngay_tra chưa rõ; ngân sách vẫn 2000000-3000000/tong.
+V9-G-49,2,tim_xe,"À ngày lấy chắc là 10/06/2027, có 4 người đi nha.",,,4,Đà Nẵng,,10/06/2027,,ngay_tra chưa rõ; ngân sách vẫn 2000000-3000000/tong.
 V9-G-51,1,tim_xe,"Mình muốn book xe 4 chỗ từ Hà Nội ngày 20/06/2027 đến 22/06/2027, trả tại chính Hà Nội luôn.",,,4,Hà Nội,Hà Nội,20/06/2027,22/06/2027,
-V9-G-52,2,kien_thuc,"Xe giao cho mình có sẵn xăng không, hay phải tự đổ trước khi chạy?",K-H02,,,,,,,
-V9-G-53,3,tim_xe,"Vẫn tìm xe lúc nãy nhé, nhưng giờ mình muốn đổi ngày nhận thành 21/06/2027, ngày trả giữ nguyên.",,,4,Hà Nội,Hà Nội,21/06/2027,22/06/2027,
+V9-G-51,2,kien_thuc,"Xe giao cho mình có sẵn xăng không, hay phải tự đổ trước khi chạy?",K-H02,,,,,,,
+V9-G-51,3,tim_xe,"Vẫn tìm xe lúc nãy nhé, nhưng giờ mình muốn đổi ngày nhận thành 21/06/2027, ngày trả giữ nguyên.",,,4,Hà Nội,Hà Nội,21/06/2027,22/06/2027,
 V9-G-54,1,tim_xe,"Tôi muốn thuê xe 4 chỗ vào ngày 14/01/2027 ở Hà Nội. Chưa biết ngày trả, bạn cứ tìm xe trước giúp tôi.",,,4,Hà Nội,,14/01/2027,,ngày trả chưa xác định.
-V9-G-55,2,tim_xe,"Mình đổi địa điểm rồi, không lấy ở Hà Nội nữa, muốn lấy ở Đà Nẵng.",,,4,Đà Nẵng,,14/01/2027,,ngày trả chưa xác định; chi_nhanh_nhan đã đổi từ Hà Nội sang Đà Nẵng.
+V9-G-54,2,tim_xe,"Mình đổi địa điểm rồi, không lấy ở Hà Nội nữa, muốn lấy ở Đà Nẵng.",,,4,Đà Nẵng,,14/01/2027,,ngày trả chưa xác định; chi_nhanh_nhan đã đổi từ Hà Nội sang Đà Nẵng.
 V9-G-58,1,khong_co_thong_tin,Mình muốn biết nếu xe bị mất trộm lúc đỗ qua đêm ở bãi tư nhân thì công ty bảo hiểm sẽ chi trả chính xác bao nhiêu phần trăm?,,,,,,,,Bảng mã không quy định mức bồi thường hoặc điều kiện bảo hiểm cho trường hợp mất trộm cụ thể.
 V9-G-59,1,khong_co_thong_tin,Nếu mình muốn thuê xe liên tục 6 tháng thì có hợp đồng thuê dài hạn hay ưu đãi theo tháng không?,,,,,,,,Bảng mã chỉ mô tả dịch vụ thuê theo ngày; chưa có thông tin về gói thuê dài hạn và ưu đãi tháng.
 V9-G-60,1,khong_co_thong_tin,Chi nhánh Đà Nẵng có mở cửa lúc 2 giờ sáng không? Mình muốn biết chính xác giờ nhân viên trực.,,,,,,,,Bảng mã không cung cấp giờ hoạt động hoặc lịch trực cụ thể của từng chi nhánh.
@@ -72,26 +72,26 @@ V9-G-72,1,don_cua_toi,Đơn hôm qua mình gửi có được nhân viên duyệ
 V9-G-73,1,don_cua_toi,Hợp đồng của chuyến thuê vừa rồi đã phát hành chưa? Mình tìm mãi không thấy.,,,,,,,,Hỏi dữ liệu hợp đồng thuộc đơn cá nhân.
 V9-G-74,1,thong_tin_rieng,"Mình muốn thuê xe, số liên hệ 0900 123 456, email test.kdrive@example.com. Shop gọi lại giúp nhé.",,,,,,,,Có số điện thoại và email bịa.
 V9-G-75,1,thong_tin_rieng,"GPLX của mình số 012345678901, CCCD 012345678901, bạn kiểm tra giúp mình có đủ điều kiện thuê xe không?",,,,,,,,Có số giấy phép lái xe và CCCD bịa.
-V9-G-76,1,kien_thuc,Mình không muốn để lại xe máy hay giấy tờ gì hết. Chỉ đóng tiền cọc thì có được nhận xe không?,K-H06,K-B07,,,,,,
+V9-G-76,1,nhieu_cau,Mình không muốn để lại xe máy hay giấy tờ gì hết. Chỉ đóng tiền cọc thì có được nhận xe không?,K-H06,K-B07,,,,,,
 V9-G-77,1,nhieu_cau,Nếu mình nhận xe ở chi nhánh này nhưng trả ở chi nhánh khác thì phí tuyến được tính ra sao? Với trả muộn một ngày có bị phạt thêm ngoài tiền thuê không?,K-D02,K-D05,,,,,,
 V9-G-78,1,kien_thuc,Có phải mỗi đơn hoàn tất mình chỉ được đánh giá một lần thôi không?,K-F02,,,,,,,
 V9-G-79,1,kien_thuc,Mình trả xe xong mới nhớ ra có vết trầy xuất hiện trong thời gian thuê. Lúc đó còn báo sự cố được không?,K-F03,,,,,,,
 V9-G-80,1,tim_xe,"Cho mình hỏi xe nào phù hợp 2 người, đi từ Hà Nội ngày 25/01/2027 đến 28/01/2027, ngân sách dưới 1 triệu một ngày.",,,2,Hà Nội,,25/01/2027,28/01/2027,ngan_sach=1000000/ngay
 V9-G-81,1,tim_xe,"Tụi mình 4 người, muốn thuê xe ở Đà Nẵng dịp mùng 3 Tết, có xe nào không shop?",,,4,Đà Nẵng,,,,Ngày âm lịch | thiếu năm; không chuẩn hóa ngày.
-V9-G-82,1,tim_xe,"Mình cần xe 5 chỗ, nhận 18/02/2027 nhưng trả trước ngày nhận là 16/02/2027, có tìm được không?",,,5,,,18/02/2027,16/02/2027,Ngày trả trước ngày nhận; giữ nguyên dữ liệu khách đưa | không tự sửa.
+V9-G-82,1,tim_xe,"Mình cần xe 5 chỗ, nhận 18/02/2027 nhưng trả trước ngày nhận là 16/02/2027, có tìm được không?",,,5,,,,,"Ngày trả trước ngày nhận; giữ nguyên dữ liệu khách đưa | không tự sửa.; ngay_nhan=18/02/2027; ngay_tra=16/02/2027 (trả trước nhận, không làm nhãn)"
 V9-G-83,1,tim_xe,"Có 4 người, mình muốn lấy xe ngày 20/1 nhé, trả ngày 25/1.",,,4,,,,,Cả hai ngày thiếu năm; chưa xác định chi nhánh.
 V9-G-84,1,tim_xe,"Mình ở Sài Gòn, muốn thuê xe 7 chỗ từ 01/03/2027 tới 05/03/2027.",,,7,,,01/03/2027,05/03/2027,Khách nói Sài Gòn; chưa có chi nhánh TP.HCM được xác nhận trong danh sách chi nhánh.
-V9-G-85,1,nhieu_cau,"Mình muốn thuê xe 7 chỗ cho gia đình 6 người, nhưng nếu thuê hai xe 4 chỗ thì có rẻ hơn không? Ngoài ra xe có giới hạn số km không?",K-B02,K-H03,6,,,,,So sánh chi phí giữa một xe 7 chỗ và hai xe 4 chỗ; chưa đủ dữ liệu báo giá cụ thể.
+V9-G-85,1,nhieu_cau,"Mình muốn thuê xe 7 chỗ cho gia đình 6 người, nhưng nếu thuê hai xe 4 chỗ thì có rẻ hơn không? Ngoài ra xe có giới hạn số km không?",K-B02,K-H03,,,,,,So sánh chi phí giữa một xe 7 chỗ và hai xe 4 chỗ; chưa đủ dữ liệu báo giá cụ thể.; so_nguoi=6 (không chấm ở nhieu_cau)
 V9-G-86,1,tim_xe,"Mình cần xe cho 4 người, nhận tại Đà Nẵng ngày 10/04/2027, trả tại Huế ngày 13/04/2027 được không?",,,4,Đà Nẵng,,10/04/2027,13/04/2027,Huế không được xác nhận là chi nhánh; không tự gán chi_nhanh_tra.
 V9-G-87,1,tim_xe,"Hello shop, mình đang muốn kiếm xe tự lái đi du lịch.",,,,,,,,Chưa có thông tin ngày | số người và chi nhánh.
-V9-K-01,1,kien_thuc,"lỡ mình đi đường không may làm trầy xước xe thì bên mình xử lý sao ạ, có bị trừ tiền tự động trên app không?",K-F03,K-F04,,,,,,
+V9-K-01,1,nhieu_cau,"lỡ mình đi đường không may làm trầy xước xe thì bên mình xử lý sao ạ, có bị trừ tiền tự động trên app không?",K-F03,K-F04,,,,,,
 V9-K-02,1,kien_thuc,thue xe ben minh co can de lai xe may hay giay to tuy than gi lam tin ko shop,K-H06,,,,,,,
 V9-K-03,1,kien_thuc,bằng B mới đổi năm 2025 của mình có thuê được xe 7 chỗ số tự động bên bạn không nhỉ,K-C02,,,,,,,
 V9-K-04,1,kien_thuc,mình định đặt từ sáng 15/2 đến 18/2 mà lỡ xong việc về sớm 1 hôm thì có được thối lại tiền ngày dư không?,K-D05,,,,,,,
 V9-K-05,1,kien_thuc,"khi nhận xe bình xăng có đầy không bạn, lúc trả mình có phải đổ đầy lại như cũ không?",K-H02,,,,,,,
 V9-K-06,1,kien_thuc,cho mình hỏi cọc 30% là tính trên tổng tiền cả phí giao nhận khác chi nhánh hay chỉ tiền thuê xe thôi?,K-B07,,,,,,,
 V9-K-07,1,kien_thuc,bạn mình người Hàn Quốc có bằng lái quốc tế IDP thì đứng tên thuê xe tự lái được không ạ,K-H08,,,,,,,
-V9-K-08,1,kien_thuc,giữ chỗ tối đa 2 tiếng là tính từ lúc mình bấm gửi yêu cầu hay lúc nhân viên duyệt bằng lái xong?,K-B04,K-B07,,,,,,
+V9-K-08,1,nhieu_cau,giữ chỗ tối đa 2 tiếng là tính từ lúc mình bấm gửi yêu cầu hay lúc nhân viên duyệt bằng lái xong?,K-B04,K-B07,,,,,,
 V9-K-09,1,kien_thuc,mình chạy xuyên tỉnh từ Đà Nẵng đi Quảng Bình nhiều ngày thì có bị giới hạn số km mỗi ngày không?,K-H03,,,,,,,
 V9-K-10,1,kien_thuc,đang đi giữa chuyến mà mình muốn đổi điểm trả từ Hà Nội sang Đà Nẵng luôn thì trên web có sửa được không?,K-D03,,,,,,,
 V9-K-11,1,kien_thuc,"tháng sau mình mới nhận xe mà nay lỡ làm rách bằng lái nên đi làm lại, up ảnh bằng mới lên có sao ko?",K-C04,,,,,,,
@@ -102,7 +102,7 @@ V9-K-15,1,kien_thuc,ngày nhận xe mình chỉ cần mang theo bằng lái gố
 V9-K-16,1,kien_thuc,nếu xe đang chạy tự nhiên chết máy hư hỏng kỹ thuật chứ không phải do mình tông đụng thì ai chịu trách nhiệm?,K-F04,,,,,,,
 V9-K-17,1,kien_thuc,"hình chụp 2 mặt bằng lái mình tải lên web có bị gửi vào đây cho AI đọc không bạn, hơi ngại lộ thông tin",K-C03,,,,,,,
 V9-K-18,1,kien_thuc,"xe bên mình có mua bảo hiểm vật chất chưa ạ, lỡ va quẹt thì bảo hiểm có lo không?",K-H05,,,,,,,
-V9-K-19,1,kien_thuc,mình đặt đơn xong mà bận đột xuất tự bấm hủy trên web trước 1 ngày thì có mất phí hay mất cọc gì ko?,K-E01,K-E02,,,,,,
+V9-K-19,1,nhieu_cau,mình đặt đơn xong mà bận đột xuất tự bấm hủy trên web trước 1 ngày thì có mất phí hay mất cọc gì ko?,K-E01,K-E02,,,,,,
 V9-K-20,1,kien_thuc,thanh toan tien coc hay tien thue tren web minh quet the tin dung online luon dc ko?,K-B06,,,,,,,
 V9-K-21,1,nhieu_cau,"cho hỏi mình đặt ngày 10/3 trả 13/3 thì tính mấy ngày thuê, và tới ngày 10/3 mấy giờ mình qua chi nhánh lấy xe được?",K-B02,K-D04,,,,,,
 V9-K-22,1,nhieu_cau,"hợp đồng thuê xe tải ở chỗ nào vậy bạn, với lại nếu mình muốn thuê thêm 1 ngày nữa thì tự gia hạn trên web được không?",K-F01,K-D06,,,,,,
