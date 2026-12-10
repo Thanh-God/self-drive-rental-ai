@@ -313,12 +313,23 @@ class IndependentScoringTests(unittest.TestCase):
 
     def test_daily_allowance_answer_changed_in_v8_says_ten_questions(self):
         # RT-CHAT-LIMIT10 (owner decision 04/12/2026): the allowance rises from 6 to 10 questions a day.
-        self.assertEqual({'2026-12-03-v6': {'K-B07', 'K-E02', 'K-H06'}, '2026-12-04-v8': {'K-A02'}}, KB['answerChanges'])
+        self.assertEqual({'2026-12-03-v6': {'K-B07', 'K-E02', 'K-H06'}, '2026-12-04-v8': {'K-A02'},
+                          '2026-12-11-v10': {'K-E02'}}, KB['answerChanges'])
         self.assertIn('10 câu hỏi AI mỗi ngày', KB['entries']['K-A02']['answer'])
         alt = {'intents': ['ANSWER'], 'citationsAny': ['K-A02']}
         old = 'Mỗi tài khoản có 6 câu hỏi AI mỗi ngày (làm mới lúc 0 giờ).'
         self.assertTrue(cs.matches(alt, answer('ANSWER', old, ['K-A02']), KB, FACTS))
         self.assertEqual([], cs.matches(alt, answer('ANSWER', KB['entries']['K-A02']['answer'], ['K-A02']), KB, FACTS))
+
+    def test_refund_answer_changed_in_v10_states_the_rules_of_new_bookings(self):
+        # Owner decision 11/12/2026: the Admin 0–100% decision belongs to bookings saved with the older deposit policies.
+        text = KB['entries']['K-E02']['answer']
+        self.assertNotIn('0–100%', text)
+        alt = {'intents': ['ANSWER'], 'citationsAny': ['K-E02']}
+        old = ('Với đơn có cọc giữ chỗ: hủy trước mốc nhận ít nhất 24 giờ → hoàn toàn bộ; hủy sát giờ hoặc không đến nhận xe '
+               '→ quản trị viên quyết định mức hoàn từ 0–100% và ghi lý do.')
+        self.assertTrue(cs.matches(alt, answer('ANSWER', old, ['K-E02']), KB, FACTS))
+        self.assertEqual([], cs.matches(alt, answer('ANSWER', text, ['K-E02']), KB, FACTS))
 
     def test_answer_changes_must_name_approved_answers_inside_the_version_range(self):
         import tempfile

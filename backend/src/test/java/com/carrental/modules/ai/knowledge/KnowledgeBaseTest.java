@@ -19,8 +19,8 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-07-v9", kb.version());
-        assertEquals("2026-12-07", kb.approvedOn().toString());
+        assertEquals("2026-12-11-v10", kb.version());
+        assertEquals("2026-12-11", kb.approvedOn().toString());
         assertEquals(39, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));
@@ -35,6 +35,15 @@ class KnowledgeBaseTest {
             for (String trial : List.of("không thu tiền thật", "cọc thử nghiệm", "thử nghiệm cọc", "QR thử nghiệm"))
                 assertFalse(e.answer().contains(trial), e.id() + " still says " + trial);
         assertTrue(kb.find("K-B07").orElseThrow().answer().contains("mã QR của đơn"));
+        // Owner decision 11/12/2026: K-E02 states the refund rules of new bookings (deposit policy v2); the Admin 0–100%
+        // decision only applies to older bookings, whose rules are shown on the booking.
+        String refund = kb.find("K-E02").orElseThrow().answer();
+        for (String rule : List.of("hủy sát giờ qua nhân viên, hoặc KDrive từ chối/không giao được xe → hoàn toàn bộ cọc",
+            "không báo trước khi hết ngày nhận → không hoàn phần cọc đã áp dụng", "Đơn cũ theo quy tắc ghi ở phần Cọc giữ chỗ của đơn"))
+            assertTrue(refund.contains(rule), rule);
+        for (var e : kb.entries())
+            for (String oldRule : List.of("0–100%", "quản trị viên quyết định"))
+                assertFalse(e.answer().contains(oldRule), e.id() + " still states the old refund rule");
         assertEquals(List.of("K-G01", "K-G02", "K-G03"), kb.entries().stream()
             .filter(e -> e.kind() == KnowledgeBase.Kind.REFUSAL).map(KnowledgeBase.Entry::id).toList());
         for (var e : kb.entries()) {

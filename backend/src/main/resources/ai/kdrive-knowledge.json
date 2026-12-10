@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-07-v9",
-  "approvedOn": "2026-12-07",
+  "version": "2026-12-11-v10",
+  "approvedOn": "2026-12-11",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -12,6 +12,11 @@
       "version": "2026-12-04-v8",
       "entries": ["K-A02"],
       "reason": "Chủ dự án 04/12/2026: hạn mức hỏi trợ lý tăng từ 6 lên 10 câu mỗi ngày cho mỗi tài khoản."
+    },
+    {
+      "version": "2026-12-11-v10",
+      "entries": ["K-E02"],
+      "reason": "Chủ dự án 11/12/2026: câu trả lời theo chính sách cọc của đơn mới (chốt 12/11/2026): hủy sát giờ qua nhân viên hoàn toàn bộ cọc, không đến nhận và không báo thì không hoàn phần cọc đã áp dụng; đơn cũ theo quy tắc lưu trên đơn."
     }
   ],
   "hotline": {
@@ -433,7 +438,7 @@
         "Hủy chuyến thì tiền giữ chỗ bao lâu được trả lại?",
         "Hủy rồi thì tiền cọc được hoàn về như thế nào?"
       ],
-      "answer": "Với đơn có cọc giữ chỗ: chưa có khoản nào được ghi nhận thì không có gì để hoàn; bạn hủy trước mốc nhận ít nhất 24 giờ hoặc KDrive từ chối/không cung cấp được xe → hoàn toàn bộ; hủy sát giờ hoặc không đến nhận xe → quản trị viên quyết định mức hoàn từ 0–100% và ghi lý do; tiền đến muộn, đơn không xác nhận được hoặc chuyển thừa → hoàn toàn bộ phần không áp dụng. Yêu cầu hoàn đã được duyệt hay đang xử lý chưa có nghĩa là đã hoàn xong.",
+      "answer": "Với đơn mới có cọc giữ chỗ: hủy trước mốc nhận ít nhất 24 giờ, hủy sát giờ qua nhân viên, hoặc KDrive từ chối/không giao được xe → hoàn toàn bộ cọc; không đến nhận xe và không báo trước khi hết ngày nhận → không hoàn phần cọc đã áp dụng vào đơn. Tiền đến muộn, đơn không xác nhận được hoặc chuyển thừa → hoàn toàn bộ phần không áp dụng. Chưa có khoản nào được ghi nhận thì không có gì để hoàn. Đơn cũ theo quy tắc ghi ở phần Cọc giữ chỗ của đơn. Yêu cầu hoàn đã được duyệt hay đang xử lý chưa có nghĩa là đã hoàn xong.",
       "sources": [
         "booking-deposit.md (Hủy và hoàn)"
       ]

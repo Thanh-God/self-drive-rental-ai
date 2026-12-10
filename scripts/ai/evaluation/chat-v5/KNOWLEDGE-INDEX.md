@@ -1,4 +1,4 @@
-# Mã kiến thức KDrive (2026-12-07-v9) — dùng để ghi cột ma_kien_thuc
+# Mã kiến thức KDrive (2026-12-11-v10) — dùng để ghi cột ma_kien_thuc
 
 Sinh tự động bởi `compile_heldout_v5.py index`; không sửa tay.
 Mỗi dòng là một mục mà trợ lý có câu trả lời: mã, nhóm, chủ đề và phần đầu câu trả lời.
@@ -28,7 +28,7 @@ Bảng chỉ để tra mã **sau khi** bạn đã viết câu hỏi theo cách c
 | K-D05 | Nhận và trả xe | Trả xe sớm có được giảm tiền không? Trả muộn bị tính thế nào? | KDrive đang thử nghiệm chính sách trả xe cho đơn theo ngày nhận và trả cùng một chi … |
 | K-D06 | Nhận và trả xe | Có gia hạn thuê được không? | Hiện chưa hỗ trợ gia hạn hoặc dời lịch trong hệ thống; liên hệ chi nhánh để được hướng … |
 | K-E01 | Hủy đơn, hoàn tiền | Tôi có tự hủy đơn được không? | Bạn tự hủy được nếu còn ít nhất 24 giờ trước mốc nhận xe (đơn theo ngày lấy đầu ngày nhận … |
-| K-E02 | Hủy đơn, hoàn tiền | Hủy đơn có được hoàn tiền không? | Với đơn có cọc giữ chỗ: chưa có khoản nào được ghi nhận thì không có gì để hoàn; bạn hủy … |
+| K-E02 | Hủy đơn, hoàn tiền | Hủy đơn có được hoàn tiền không? | Với đơn mới có cọc giữ chỗ: hủy trước mốc nhận ít nhất 24 giờ, hủy sát giờ qua nhân viên, … |
 | K-F01 | Hợp đồng, đánh giá, sự cố | Tôi xem hợp đồng và hóa đơn ở đâu? | Trong mục đơn thuê của bạn: hợp đồng có khi đơn được xác nhận, hóa đơn có khi đơn hoàn … |
 | K-F02 | Hợp đồng, đánh giá, sự cố | Tôi đánh giá xe được không? | Được, mỗi đơn đã hoàn tất được gửi một đánh giá. |
 | K-F03 | Hợp đồng, đánh giá, sự cố | Xe gặp sự cố thì sao? | Bạn có thể báo sự cố cho chuyến đã nhận xe, kể cả sau khi trả, miễn thời điểm xảy ra nằm … |
