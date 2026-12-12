@@ -250,14 +250,15 @@ public class BookingService {
     public SchedulePolicy.Slot slot(Booking b) {
         boolean calendar = RentalTerms.CALENDAR_POLICY.equals(b.policyVersion);
         boolean received = calendar && Set.of("RETURNED", "COMPLETED").contains(b.status);
-        return new SchedulePolicy.Slot(b.id, received ? b.returnBranchId : b.pickupBranchId, b.returnBranchId, b.startAt, b.endAt, b.status, b.expiresAt, calendar);
+        return new SchedulePolicy.Slot(b.id, received ? b.returnBranchId : b.pickupBranchId, b.returnBranchId, b.startAt, b.endAt, b.status, b.expiresAt, calendar, b.userId);
     }
 
     public void schedule(Vehicle v, Booking added, String excluded) {
         var existing = repo.lockScheduleByVehicleId(v.id);
         var rows = new ArrayList<>(existing.stream().filter(b -> !b.id.equals(excluded)).map(this::slot).toList());
-        if (added != null) rows.add(slot(added));
-        SchedulePolicy.validate(v.currentBranchId, rows, clock.instant());
+        var addedSlot = added == null ? null : slot(added);
+        if (addedSlot != null) rows.add(addedSlot);
+        SchedulePolicy.validate(v.currentBranchId, rows, clock.instant(), addedSlot);
     }
 
     private Booking prepare(Actor a, Input i, Vehicle v, boolean quote) {
@@ -308,8 +309,9 @@ public class BookingService {
         }
         if (quote) {
             var rows = new ArrayList<>(repo.findByVehicleIdOrderByStartAtAsc(v.id).stream().map(this::slot).toList());
-            rows.add(slot(b));
-            SchedulePolicy.validate(v.currentBranchId, rows, now);
+            var addedSlot = slot(b);
+            rows.add(addedSlot);
+            SchedulePolicy.validate(v.currentBranchId, rows, now, addedSlot);
         } else {
             schedule(v, b, null);
         }

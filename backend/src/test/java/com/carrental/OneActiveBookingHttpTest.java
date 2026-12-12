@@ -161,6 +161,56 @@ class OneActiveBookingHttpTest {
     }
 
     @Test
+    void otherCustomersHoldNoticeIsPrivateAndExpiryReleasesQuoteAndCreate() throws Exception {
+        var pickup = LocalDate.of(2026, 10, 26);
+        var ret = LocalDate.of(2026, 10, 28);
+        JsonNode first = createCalendarBooking(userToken, "v1", pickup, ret);
+        String firstId = first.path("id").asText();
+        String ownerName = jdbc.queryForObject("select customer_name from bookings where id=?", String.class, firstId);
+        assertNotNull(ownerName);
+        assertFalse(ownerName.isBlank());
+        int count = bookingCount();
+        String notice = "Xe đang được giữ tạm cho một yêu cầu khác trong thời gian này. Lượt giữ có thể hết hạn trong tối đa 2 giờ; bạn có thể thử lại sau hoặc chọn xe khác.";
+        for (String path : List.of("/api/v1/bookings/quote", "/api/v1/bookings")) {
+            JsonNode error = postJson(path, otherUserToken,
+                calendarInput("v1", pickup, ret, first.path("total").asLong()), 409);
+            assertEquals(notice, error.path("message").asText());
+            String body = error.toString();
+            assertFalse(body.contains(firstId));
+            assertFalse(body.contains(ownerName));
+            assertFalse(body.contains(user.id()));
+            assertFalse(body.contains(first.path("expiresAt").asText()));
+        }
+        assertEquals(count, bookingCount(), "Rejected requests must not insert bookings");
+        assertEquals("PENDING", jdbc.queryForObject("select status from bookings where id=?", String.class, firstId));
+        jdbc.update("update bookings set expires_at=? where id=?",
+            java.time.LocalDateTime.ofInstant(clock.instant().minusSeconds(1), ZoneOffset.UTC), firstId);
+        JsonNode replacement = createCalendarBooking(otherUserToken, "v1", pickup, ret);
+        assertEquals("PENDING", replacement.path("status").asText());
+        assertNotEquals(firstId, replacement.path("id").asText());
+        assertEquals(otherUserId, jdbc.queryForObject("select user_id from bookings where id=?",
+            String.class, replacement.path("id").asText()));
+        assertEquals(count + 1, bookingCount());
+    }
+
+    @Test
+    void otherCustomersConfirmedBookingKeepsGenericQuoteAndCreateConflict() throws Exception {
+        var pickup = LocalDate.of(2026, 10, 26);
+        var ret = LocalDate.of(2026, 10, 28);
+        JsonNode first = createCalendarBooking(userToken, "v1", pickup, ret);
+        JsonNode confirmed = postJson("/api/v1/bookings/" + first.path("id").asText() + "/actions", staffDnToken,
+            Map.of("next", "CONFIRMED", "version", first.path("version").asLong()), 200);
+        assertEquals("CONFIRMED", confirmed.path("status").asText());
+        int count = bookingCount();
+        for (String path : List.of("/api/v1/bookings/quote", "/api/v1/bookings")) {
+            JsonNode error = postJson(path, otherUserToken,
+                calendarInput("v1", pickup, ret, first.path("total").asLong()), 409);
+            assertEquals("Xe đã có đơn trùng khoảng thuê.", error.path("message").asText());
+        }
+        assertEquals(count, bookingCount());
+    }
+
+    @Test
     void activePendingBlocksOverlappingQuoteAndCreateOnDifferentVehicleWithoutIncrementingBookings() throws Exception {
         JsonNode first = createCalendarBooking(userToken, "v1", LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28));
         String firstId = first.path("id").asText();
