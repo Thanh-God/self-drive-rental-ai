@@ -264,6 +264,7 @@ public class BookingService {
     private Booking prepare(Actor a, Input i, Vehicle v, boolean quote) {
         a.require("USER");
         Instant now = clock.instant();
+        ensureNotPausedForLapses(a.id(), now);
         boolean calendar = i.pickupDate() != null || i.returnDate() != null;
         if (calendar && (i.startAt() != null || i.endAt() != null))
             throw DomainException.bad("Không trộn ngày thuê với thời gian thuê cũ.");
@@ -523,6 +524,15 @@ public class BookingService {
         "BRANCH", "Tại chi nhánh", "OTHER", "Khác");
     private static final java.time.format.DateTimeFormatter REPORT_TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private static final java.time.format.DateTimeFormatter VN_DATE = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** P5-LAPSE-LIMIT: a customer who let two approved deposit holds lapse within 24 hours waits before a new request. */
+    private void ensureNotPausedForLapses(String userId, Instant now) {
+        var until = DepositPolicy.requestsPausedUntil(repo.findLapsedDepositHolds(userId, now, now.minus(DepositPolicy.LAPSE_WINDOW)));
+        if (until != null && until.isAfter(now))
+            throw DomainException.conflict("Bạn đã để quá hạn đóng cọc " + DepositPolicy.LAPSE_LIMIT
+                + " lần trong 24 giờ qua nên tạm thời chưa thể gửi yêu cầu thuê mới. Bạn có thể đặt lại sau "
+                + REPORT_TIME.format(until.atZone(RentalTerms.VIETNAM)) + ".");
+    }
 
     private void ensureNoActiveUserOverlap(String userId, Instant start, Instant end, String excludedId, Instant now, boolean customerFacing) {
         for (Booking other : repo.findActiveByUserId(userId, now)) {

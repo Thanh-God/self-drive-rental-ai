@@ -461,4 +461,50 @@ class OneActiveBookingHttpTest {
         }
     }
 
+
+    /** P5-LAPSE-LIMIT: an approved, unreported deposit hold of this customer that lapsed {@code agoSeconds} ago. */
+    private void lapsedHold(String userId, long agoSeconds, boolean approved, boolean reported, String status) {
+        String id = java.util.UUID.randomUUID().toString();
+        Instant start = LocalDate.of(2026, 11, 2).atStartOfDay(RentalTerms.VIETNAM).toInstant();
+        jdbc.update(
+            "insert into bookings(id,user_id,vehicle_id,customer_name,vehicle_name,pickup_branch_id,return_branch_id,pickup_name,return_name,start_at,end_at,expires_at,daily_price,rental_days,rental_total,one_way_fee,total,status,policy_version,created_at,version,deposit_required,deposit_amount,deposit_approved_at,reported_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            id, userId, "v2", "Khách", "Xe", "dn", "dn", "DN", "DN",
+            java.time.LocalDateTime.ofInstant(start, ZoneOffset.UTC), java.time.LocalDateTime.ofInstant(start.plusSeconds(86399), ZoneOffset.UTC),
+            java.time.LocalDateTime.ofInstant(clock.instant().minusSeconds(agoSeconds), ZoneOffset.UTC),
+            650000L, 1, 650000L, 0L, 650000L, status, RentalTerms.CALENDAR_POLICY,
+            java.time.LocalDateTime.ofInstant(clock.instant().minusSeconds(agoSeconds + 3600), ZoneOffset.UTC), 0L, true, 195000L,
+            approved ? java.time.LocalDateTime.ofInstant(clock.instant().minusSeconds(agoSeconds + 1800), ZoneOffset.UTC) : null,
+            reported ? java.time.LocalDateTime.ofInstant(clock.instant().minusSeconds(agoSeconds + 600), ZoneOffset.UTC) : null);
+    }
+
+    @Test
+    void twoLapsedDepositHoldsIn24HoursPauseQuoteAndCreateForEveryCar() throws Exception {
+        var pickup = LocalDate.of(2026, 10, 26);
+        var ret = LocalDate.of(2026, 10, 28);
+        lapsedHold(user.id(), 5 * 3600, true, false, "PENDING");
+        assertEquals(650000L * 2, postJson("/api/v1/bookings/quote", userToken, calendarInput("v1", pickup, ret, null), 200).path("rentalTotal").asLong(),
+            "one lapse does not pause requests");
+        lapsedHold(user.id(), 3600, true, false, "PENDING");
+        String until = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+            .format(clock.instant().minusSeconds(5 * 3600).plus(java.time.Duration.ofHours(24)).atZone(RentalTerms.VIETNAM));
+        String expected = "Bạn đã để quá hạn đóng cọc 2 lần trong 24 giờ qua nên tạm thời chưa thể gửi yêu cầu thuê mới. Bạn có thể đặt lại sau " + until + ".";
+        int count = bookingCount();
+        for (String vehicle : List.of("v1", "v3"))
+            for (String path : List.of("/api/v1/bookings/quote", "/api/v1/bookings"))
+                assertEquals(expected, postJson(path, userToken, calendarInput(vehicle, pickup, ret, 1300000L), 409).path("message").asText(), vehicle + path);
+        assertEquals(count, bookingCount(), "paused requests write nothing");
+        assertNotNull(createCalendarBooking(otherUserToken, "v1", pickup, ret).path("id").asText(), "another customer is not paused");
+    }
+
+    @Test
+    void holdsNotApprovedReportedOrNoLongerPendingAndOldLapsesDoNotCount() throws Exception {
+        lapsedHold(user.id(), 3600, false, false, "PENDING");   // Staff never approved the deposit
+        lapsedHold(user.id(), 3600, true, true, "PENDING");     // the customer reported a transfer
+        lapsedHold(user.id(), 3600, true, false, "CANCELLED");  // cancelled, not lapsed
+        lapsedHold(user.id(), 3600, true, false, "CONFIRMED");  // paid and confirmed
+        lapsedHold(user.id(), 25 * 3600, true, false, "PENDING"); // outside the 24-hour window
+        lapsedHold(user.id(), 2 * 3600, true, false, "PENDING");  // the only lapse that counts
+        JsonNode created = createCalendarBooking(userToken, "v1", LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28));
+        assertEquals("PENDING", created.path("status").asText());
+    }
 }

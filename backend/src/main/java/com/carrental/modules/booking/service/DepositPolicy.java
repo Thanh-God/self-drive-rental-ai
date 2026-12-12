@@ -27,6 +27,19 @@ public final class DepositPolicy {
             .divide(BigInteger.valueOf(DEPOSIT_RATE_DENOMINATOR)).longValueExact();
     }
 
+    /** P5-LAPSE-LIMIT (owner, 12/12/2026): two lapsed deposit holds within 24 hours pause new requests for every car. */
+    public static final int LAPSE_LIMIT = 2;
+    public static final Duration LAPSE_WINDOW = Duration.ofHours(24);
+
+    /**
+     * When the customer may request again, given the lapse times inside the window in ascending order; null when
+     * fewer than {@link #LAPSE_LIMIT}. The pause ends when the second most recent lapse leaves the window.
+     */
+    public static Instant requestsPausedUntil(java.util.List<Instant> lapses) {
+        if (lapses.size() < LAPSE_LIMIT) return null;
+        return lapses.get(lapses.size() - LAPSE_LIMIT).plus(LAPSE_WINDOW);
+    }
+
     public static Instant paymentDueAt(Instant now, Instant originalHoldUntil) {
         return now.plus(PAYMENT_WINDOW).isBefore(originalHoldUntil) ? now.plus(PAYMENT_WINDOW) : originalHoldUntil;
     }
