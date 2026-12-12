@@ -19,12 +19,12 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-11-v10", kb.version());
-        assertEquals("2026-12-11", kb.approvedOn().toString());
-        assertEquals(39, kb.entries().size());
+        assertEquals("2026-12-12-v11", kb.version());
+        assertEquals("2026-12-12", kb.approvedOn().toString());
+        assertEquals(41, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));
-        assertEquals(Map.of("A", 4L, "B", 7L, "C", 4L, "D", 6L, "E", 2L, "F", 4L, "G", 3L, "H", 9L), perGroup);
+        assertEquals(Map.of("A", 4L, "B", 7L, "C", 4L, "D", 8L, "E", 2L, "F", 4L, "G", 3L, "H", 9L), perGroup);
         assertEquals("10008888", kb.hotline());
         assertTrue(kb.hotlineSample());
         assertTrue(kb.fallbackReply().contains("10008888 (số mẫu"));
@@ -67,6 +67,25 @@ class KnowledgeBaseTest {
         entries.add(entry("K-A01", "A"));
         entries.add(entry("K-B01", "B"));
         return root;
+    }
+
+    @Test void routeGuidanceEntriesAreBoundedAndDoNotInventPlacesOrStationCounts() {
+        var kb = new KnowledgeBase(json);
+        for (String id : List.of("K-D07", "K-D08")) {
+            var e = kb.find(id).orElseThrow();
+            assertEquals(KnowledgeBase.Kind.ANSWER, e.kind());
+            String combined = String.join(" ", e.questions()) + " " + e.answer() + " " + String.join(" ", e.sources());
+            assertTrue(combined.length() <= 1000, id + ": " + combined.length());
+        }
+        String places = kb.find("K-D07").orElseThrow().answer();
+        for (String required : List.of("mục \"Lập hành trình\" trên thanh menu", "Lộ trình chuyến đi", "chi nhánh nhận", "chi nhánh trả", "danh mục gần tuyến"))
+            assertTrue(places.contains(required), required);
+        for (String forbidden : List.of("nổi bật", "nổi tiếng", "Đà Nẵng", "Huế")) assertFalse(places.contains(forbidden));
+        String fuel = kb.find("K-D08").orElseThrow().answer();
+        assertTrue(fuel.contains("chưa có dữ liệu"));
+        assertTrue(fuel.contains("ứng dụng bản đồ"));
+        assertFalse(fuel.matches(".*[0-9].*"));
+        assertTrue(kb.find("K-H02").orElseThrow().answer().contains("50% nhiên liệu"));
     }
 
     ObjectNode entry(String id, String group) {

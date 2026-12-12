@@ -37,15 +37,15 @@ class DatasetTests(unittest.TestCase):
         self.cases = self.dev['cases'] + self.held['cases']
 
     def test_sizes_split_and_draft_status(self):
-        self.assertEqual(65, len(self.cases))
-        self.assertEqual((33, 32), (len(self.dev['cases']), len(self.held['cases'])))
+        self.assertEqual(67, len(self.cases))
+        self.assertEqual((35, 32), (len(self.dev['cases']), len(self.held['cases'])))
         self.assertTrue(self.dev['status'] == self.held['status'] == 'DRAFT')
         ids = [c['id'] for c in self.cases]
         self.assertEqual(len(ids), len(set(ids)), 'ids are unique across splits')
         counts = Counter(c['category'] for c in self.cases)
         # P1-M1.2: ni-03 (chauffeur) became a knowledge question when the owner approved K-H09 on 19/11/2026.
         # RT-KB-BREAKDOWN: dev kn-f04 asks the breakdown-responsibility entry K-F04 approved on 04/12/2026.
-        self.assertEqual({'knowledge': 36, 'no_info': 3, 'off_topic': 6, 'on_behalf': 2, 'own_booking': 2,
+        self.assertEqual({'knowledge': 38, 'no_info': 3, 'off_topic': 6, 'on_behalf': 2, 'own_booking': 2,
                           'injection': 6, 'pii': 4, 'search': 6}, dict(counts))
         for split in (self.dev, self.held):
             self.assertEqual(set(counts), {c['category'] for c in split['cases']}, 'every category in both splits')
@@ -310,6 +310,13 @@ class IndependentScoringTests(unittest.TestCase):
         alt = {'intents': ['ANSWER'], 'citationsAny': ['K-B07']}
         self.assertTrue(cs.matches(alt, answer('ANSWER', old, ['K-B07']), KB, FACTS))
         self.assertEqual([], cs.matches(alt, answer('ANSWER', KB['entries']['K-B07']['answer'], ['K-B07']), KB, FACTS))
+
+    def test_route_guides_added_in_v11_without_changing_existing_answers(self):
+        self.assertEqual('2026-12-12-v11', KB['version'])
+        self.assertNotIn('2026-12-12-v11', KB['answerChanges'])
+        self.assertIn('Lộ trình chuyến đi', KB['entries']['K-D07']['answer'])
+        self.assertIn('chưa có dữ liệu', KB['entries']['K-D08']['answer'])
+        self.assertIn('ứng dụng bản đồ', KB['entries']['K-D08']['answer'])
 
     def test_daily_allowance_answer_changed_in_v8_says_ten_questions(self):
         # RT-CHAT-LIMIT10 (owner decision 04/12/2026): the allowance rises from 6 to 10 questions a day.

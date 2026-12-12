@@ -423,6 +423,12 @@ public class ChatService {
                 clock.answeredWithoutModel = true;
                 return done("OUT_OF_SCOPE", refusal("K-G03"), List.of(), guards);
             }
+            String routeGuide = ChatRouteGuide.entry(message);
+            if (routeGuide != null) {
+                guards.add(Guard.ANSWERED_WITHOUT_MODEL);
+                clock.answeredWithoutModel = true;
+                return done("ANSWER", approvedText(List.of(routeGuide)), List.of(routeGuide), guards);
+            }
         }
         if (!injection && session == null) {
             // L2: nothing asked, or too little to tell which entry: ask back with suggestions; no model, no allowance.

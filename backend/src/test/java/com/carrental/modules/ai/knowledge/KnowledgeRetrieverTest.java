@@ -35,6 +35,14 @@ class KnowledgeRetrieverTest {
         return retriever.retrieve(text).stream().map(m -> m.entry().id()).toList();
     }
 
+    @Test void routeStopsAndFuelStationsReachSeparateEntries() {
+        for (String q : List.of("Xem điểm tham quan dọc đường ở đâu?", "co cho ghe choi giua hai chi nhanh khong",
+                "Địa điểm tham quan trên tuyến đi")) assertEquals("K-D07", ids(q).get(0), q);
+        for (String q : List.of("Trên tuyến có trạm đổ xăng không?", "tim cay xang doc duong o dau",
+                "Có trạm sạc xe trên đường không?")) assertEquals("K-D08", ids(q).get(0), q);
+        assertEquals("K-H02", ids("Giao xe còn bao nhiêu xăng?").get(0));
+    }
+
     @Test
     void synonymsMeetOnBothSidesWithoutTouchingOtherWords() {
         var licence = KnowledgeRetriever.features("Bằng lái quốc tế");

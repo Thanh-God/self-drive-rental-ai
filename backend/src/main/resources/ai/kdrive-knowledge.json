@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-11-v10",
-  "approvedOn": "2026-12-11",
+  "version": "2026-12-12-v11",
+  "approvedOn": "2026-12-12",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -404,6 +404,38 @@
       "answer": "Hiện chưa hỗ trợ gia hạn hoặc dời lịch trong hệ thống; liên hệ chi nhánh để được hướng dẫn.",
       "sources": [
         "decisions.md OP-04 \"chưa hỗ trợ gia hạn\""
+      ]
+    },
+    {
+      "id": "K-D07",
+      "group": "D",
+      "kind": "ANSWER",
+      "status": "APPROVED",
+      "experimental": false,
+      "questions": [
+        "Có điểm tham quan nào dọc tuyến đường?",
+        "Dọc tuyến đường có chỗ ghé chơi nào?",
+        "Xem địa điểm tham quan trên tuyến đi ở đâu?"
+      ],
+      "answer": "Bạn mở mục \"Lập hành trình\" trên thanh menu, chọn tab \"Lộ trình chuyến đi\", rồi chọn chi nhánh nhận và chi nhánh trả để xem các điểm trong danh mục gần tuyến. Trợ lý chat hiện chưa tự liệt kê các điểm này.",
+      "sources": [
+        "docs/modules/ai-chat.md"
+      ]
+    },
+    {
+      "id": "K-D08",
+      "group": "D",
+      "kind": "ANSWER",
+      "status": "APPROVED",
+      "experimental": false,
+      "questions": [
+        "Trên tuyến đường có bao nhiêu trạm đổ xăng?",
+        "Tìm cây xăng dọc đường ở đâu?",
+        "Có trạm sạc xe trên đường đi không?"
+      ],
+      "answer": "KDrive chưa có dữ liệu trạm xăng, cây xăng hoặc trạm sạc trên đường, nên chưa thể liệt kê, đếm hay ước lượng số trạm. Bạn hãy xem ứng dụng bản đồ để tìm nơi đổ xăng hoặc sạc phù hợp trên tuyến. Thông tin này khác với quy định mức nhiên liệu khi giao và nhận xe.",
+      "sources": [
+        "docs/modules/ai-chat.md"
       ]
     },
     {
