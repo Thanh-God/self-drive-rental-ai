@@ -9,7 +9,7 @@ def resolve_proof(value):
  return proof
 
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
-AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs'}
+AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs','verify-p8-quality-chat.cjs'}
 SIX_TURN_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 # RT-CHAT-LIMIT10 (04/12/2026): the default allowance is now 10; the chat proofs script exactly six questions
 # (the 6/6 counter, the last-question notice, the exhausted notice), so they pin the allowance they were written for.

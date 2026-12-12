@@ -79,6 +79,9 @@ class RunnerGuards(unittest.TestCase):
     def test_p0_chat_uses_default_allowance_and_explicit_exclusive_mode(self):
         module=load('run-browser');proof=Path('verify-p0-chat.cjs')
         self.assertIn(proof.name,module.AI_CHAT_PROOFS)
+        # P8: the quality-wish proof is a chat proof on the default allowance.
+        self.assertIn('verify-p8-quality-chat.cjs',module.AI_CHAT_PROOFS)
+        self.assertNotIn('verify-p8-quality-chat.cjs',module.SIX_TURN_CHAT_PROOFS)
         self.assertEqual(module.SIX_TURN_CHAT_PROOFS,{'verify-ai-chat.cjs','verify-ai-chat-session.cjs'})
         for provider in ('gemini',):
             settings=module.proof_settings(proof,ai_chat=True,chat_provider=provider)
