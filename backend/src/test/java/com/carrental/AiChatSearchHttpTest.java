@@ -478,6 +478,16 @@ class AiChatSearchHttpTest {
             var kept = chat(again, wished.path("criteria")).getBody();
             assertEquals(tagged, kept.path("cards").get(0).path("vehicleId").asText(), "the wish stays with the search: " + kept);
 
+            // NEWFEATURES: declining the wish later takes it out of the search and says so.
+            String drop = "Tìm xe nhận tại " + DN + " từ 22/10/2026 đến 26/10/2026, không cần tiết kiệm xăng nữa";
+            SCRIPT.put(drop, JSON.writeValueAsString(Map.of("intent", "OUT_OF_SCOPE", "reply", "NGOAI_LE", "citations", List.of())));
+            var dropped = chat(drop, kept.path("criteria")).getBody();
+            assertTrue(dropped.path("criteria").path("qualityTags").isMissingNode(), dropped.path("criteria").toString());
+            var back = new java.util.ArrayList<String>();
+            dropped.path("cards").forEach(c -> back.add(c.path("vehicleId").asText()));
+            assertEquals(order, back, "the plain order is back");
+            assertTrue(dropped.path("reply").asText().endsWith("Mình đã bỏ ưu tiên \"Tiết kiệm nhiên liệu\"."), dropped.path("reply").asText());
+
             var unknown = wishSearch(", cần cốp rộng và chạy êm không xóc");
             var plain = new java.util.ArrayList<String>();
             unknown.path("cards").forEach(c -> plain.add(c.path("vehicleId").asText()));

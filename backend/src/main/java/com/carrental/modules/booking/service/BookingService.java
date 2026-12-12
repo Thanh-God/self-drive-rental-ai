@@ -531,7 +531,7 @@ public class BookingService {
         if (until != null && until.isAfter(now))
             throw DomainException.conflict("Bạn đã để quá hạn đóng cọc " + DepositPolicy.LAPSE_LIMIT
                 + " lần trong 24 giờ qua nên tạm thời chưa thể gửi yêu cầu thuê mới. Bạn có thể đặt lại sau "
-                + REPORT_TIME.format(until.atZone(RentalTerms.VIETNAM)) + ".");
+                + REPORT_TIME.format(DepositPolicy.nextMinute(until).atZone(RentalTerms.VIETNAM)) + ".");
     }
 
     private void ensureNoActiveUserOverlap(String userId, Instant start, Instant end, String excludedId, Instant now, boolean customerFacing) {

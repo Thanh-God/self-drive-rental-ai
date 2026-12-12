@@ -69,4 +69,10 @@ public final class DepositPolicy {
     public static boolean adminDecides(String policy, String cancellationKind) {
         return !fixedCancellationRules(policy) && ("NO_SHOW".equals(cancellationKind) || "LATE_CUSTOMER".equals(cancellationKind));
     }
+
+    /** NEWFEATURES P5: a time shown to the minute is never before {@code at} (10:20:59 is shown as 10:21). */
+    public static java.time.Instant nextMinute(java.time.Instant at) {
+        var minute = at.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        return minute.equals(at) ? at : minute.plus(java.time.Duration.ofMinutes(1));
+    }
 }

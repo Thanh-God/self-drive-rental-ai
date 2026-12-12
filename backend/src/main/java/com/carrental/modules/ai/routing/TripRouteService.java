@@ -176,6 +176,9 @@ public class TripRouteService {
                 double extra = Math.max(0, via.distanceMeters() - estimate.distanceMeters());
                 places.add(new AlongPlace(n.item().id(), n.item().name(), n.item().categoryName(), round(n.alongKm()), Math.round(extra)));
             }
+            // NEWFEATURES F2: places near the road whose detour could not be verified are not "no place in the catalog".
+            if (places.isEmpty() && !near.isEmpty())
+                return new AlongRoute(AlongStatus.UNAVAILABLE, a, b, corridorKm, List.of(), estimate.attribution());
             return new AlongRoute(AlongStatus.VERIFIED, a, b, corridorKm, List.copyOf(places), estimate.attribution());
         } catch (AiProviderCapacity.CapacityExceededException error) {
             return new AlongRoute(AlongStatus.UNAVAILABLE, a, b, corridorKm, List.of(), null);

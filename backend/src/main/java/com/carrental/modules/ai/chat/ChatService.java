@@ -398,8 +398,9 @@ public class ChatService {
             return answer;
         var kept = search.kept(session, read);
         if (kept == null) return answer;
+        // NEWFEATURES F1: the places listed along a route stay with the answer when the search is kept.
         return new Answer(answer.intent(), answer.reply(), answer.citations(), answer.knowledgeVersion(), answer.guards(),
-            kept, List.of(), List.of(), answer.options(), answer.followUps());
+            kept, List.of(), List.of(), answer.options(), answer.followUps(), answer.routePlaces());
     }
 
     private Answer respond(String message, List<ChatPromptBuilder.Turn> history, AiRequestDeadline deadline, Actor actor,

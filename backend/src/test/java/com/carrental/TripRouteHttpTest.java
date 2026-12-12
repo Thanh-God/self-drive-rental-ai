@@ -489,4 +489,32 @@ class TripRouteHttpTest {
             assertTrue(answer.path("reply").asText().contains("Lộ trình chuyến đi"), guide);
         }
     }
+
+    // NEWFEATURES F1: a route-places question during a search keeps the search and still carries the places and link.
+    @Test
+    void routePlacesDuringASearchKeepBothTheSearchAndThePlaces() throws Exception {
+        var criteria = new java.util.LinkedHashMap<String, Object>();
+        criteria.put("pickupDate", "2027-01-10"); criteria.put("returnDate", "2027-01-12");
+        criteria.put("pickupBranchId", "dn"); criteria.put("returnBranchId", "dn");
+        var answer = ok(send(post("/api/v1/ai/chat"), user, Map.of("message",
+            "Từ Đà Nẵng · mẫu đến Hà Nội · mẫu có chỗ nào tham quan ghé được không?", "criteria", criteria)));
+        assertEquals("VERIFIED", answer.path("routePlaces").path("status").asText(), answer.toString());
+        assertEquals(List.of(near1), ids(answer.path("routePlaces").path("places")));
+        assertEquals("2027-01-10", answer.path("criteria").path("pickupDate").asText(), "the search stays: " + answer.path("criteria"));
+        assertEquals("dn", answer.path("criteria").path("pickupBranchId").asText());
+        assertEquals(0, answer.path("quota").path("used").asInt());
+    }
+
+    // NEWFEATURES F2: places near the road whose detours all fail are not reported as an empty catalog.
+    @Test
+    void placesNearTheRoadWithNoVerifiedDetourAreReportedAsUnavailable() throws Exception {
+        when(osrm.route(anyList(), any(AiRequestDeadline.class)))
+            .thenReturn(new OsrmRoutingClient.Estimate(Status.UNAVAILABLE, null, null, "© OpenStreetMap contributors"));
+        var answer = chat("Từ Đà Nẵng · mẫu đến Hà Nội · mẫu có chỗ nào tham quan ghé được không?");
+        assertEquals("UNAVAILABLE", answer.path("routePlaces").path("status").asText(), answer.toString());
+        assertEquals(0, answer.path("routePlaces").path("places").size());
+        String reply = answer.path("reply").asText();
+        assertTrue(reply.startsWith("Dịch vụ định tuyến chưa phản hồi lúc này"), reply);
+        assertFalse(reply.contains("chưa có điểm tham quan"), reply);
+    }
 }

@@ -364,11 +364,14 @@ public class ChatVehicleSearch {
     public Result run(Actor actor, String message, ChatContract.Criteria drafted, Session session,
                       List<RentalBranchCatalog.Item> active) {
         var wishes = ChatQualityWishes.read(message);
-        var tags = ChatQualityWishes.merged(sanitize(session, ids(active)).qualityTags(), wishes.tags());
+        var tags = ChatQualityWishes.merged(sanitize(session, ids(active)).qualityTags(), wishes.tags(), wishes.declined());
         var known = knownTags(tags);
         var r = search(actor, message, drafted, session, active, known);
         var criteria = r.criteria() == null ? null : r.criteria().withQualityTags(tags);
         String note = qualityNote(r, tags, known, wishes);
+        var dropped = wishes.declined().stream().filter(d -> sanitize(session, ids(active)).qualityTags() != null
+            && sanitize(session, ids(active)).qualityTags().contains(d)).toList();
+        if (!dropped.isEmpty()) note = ("Mình đã bỏ ưu tiên " + quoted(dropped) + ". " + note).strip();
         return new Result(r.intent(), note.isEmpty() ? r.reply() : r.reply() + " " + note, criteria, r.missing(), r.cards());
     }
 
@@ -642,7 +645,9 @@ public class ChatVehicleSearch {
             .min(Comparator.comparingLong(RecommendationService.CatalogModel::dailyPrice)).orElse(null);
         if (target == null) return items;
         var sorted = new ArrayList<>(items);
+        // NEWFEATURES F3: after the model asked for, cars carrying more wished quality tags (P8) come first.
         sorted.sort(Comparator.<RecommendationModels.Item>comparingInt(i -> i.vehicleName().equals(target.name()) ? 0 : 1)
+            .thenComparingLong(i -> -i.reasonCodes().stream().filter(c -> c.startsWith(QUALITY_CODE)).count())
             .thenComparingInt(i -> byId.containsKey(i.vehicleId())
                 && Objects.equals(byId.get(i.vehicleId()).categoryId(), target.categoryId()) ? 0 : 1)
             .thenComparingLong(i -> byId.containsKey(i.vehicleId())
