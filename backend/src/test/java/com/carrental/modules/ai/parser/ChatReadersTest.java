@@ -38,6 +38,29 @@ class ChatReadersTest {
     }
 
     @Test
+    void p4DayRangeInOneMonthReadsBothDays() {
+        var both = List.of("2027-01-10", "2027-01-14");
+        for (String text : List.of("từ 10 đến 14/01/2027", "từ ngày 10 tới 14/01/2027", "10-14/01/2027", "10 – 14/1/2027",
+                "từ 10 đến 14 tháng 1 năm 2027", "ngày 10 đến ngày 14/01/2027", "tu 10 den 14/01/2027", "Tôi thuê từ 10 đến 14.01.2027 nhé"))
+            assertEquals(both, CriteriaResolver.fullDates(text), text);
+        var today = java.time.LocalDate.of(2026, 12, 12);
+        assertEquals(List.of("2027-01-10", "2027-01-14"), CriteriaResolver.fullDates(CriteriaResolver.withYears("từ 10 đến 14/1", java.time.LocalDate.of(2027, 1, 2))));
+        assertEquals(List.of("2026-12-20", "2026-12-24"), CriteriaResolver.fullDates(CriteriaResolver.withYears("từ 20 đến 24 tháng 12", today)));
+        assertNotNull(CriteriaResolver.pastDayWithoutYear("từ 1 đến 5/12", today), "a past range still asks about next year");
+    }
+
+    @Test
+    void p4DayRangeNeverMovesOrInventsDays() {
+        assertEquals(List.of("2027-01-10"), CriteriaResolver.fullDates("từ 14 đến 10/01/2027"), "reversed: left as written");
+        assertEquals(List.of("2027-01-10"), CriteriaResolver.fullDates("từ 10 đến 10/01/2027"));
+        assertEquals(List.of(), CriteriaResolver.fullDates("từ 30 đến 31/02/2027"));
+        assertTrue(CriteriaResolver.hasInvalidFullDate("từ 30 đến 31/02/2027"));
+        assertEquals(List.of("2027-02-02"), CriteriaResolver.fullDates("từ 30/01 đến 02/02/2027"), "a day with its own month keeps its reading");
+        for (String text : List.of("từ 2 đến 4 người", "từ 8 đến 10 giờ", "từ 500 đến 700k", "2027-01-10 đến 2027-01-14 nhé"))
+            assertEquals(CriteriaResolver.fullDates(text.replace("đến", "và")), CriteriaResolver.fullDates(text), text);
+    }
+
+    @Test
     void p3ShortUnitsReadAsAmounts() {
         assertEquals(700_000L, CriteriaResolver.chatBudget("dưới 700k/ngày"));
         assertTrue(CriteriaResolver.chatDailyBudget("dưới 700k/ngày"));

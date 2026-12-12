@@ -189,6 +189,20 @@ class AiChatSearchHttpTest {
         assertEquals(2_600_000L, halves.path("criteria").path("budgetVndTotal").asLong());
     }
 
+    @Test void p4DayRangeBecomesPickupAndReturnEvenWhenTheModelMisplacesIt() throws Exception {
+        String wrongModel = "Tìm xe nhận tại " + DN + " từ 22 đến 26/10/2026";
+        draft(wrongModel, "SEARCH_VEHICLES", "2026-10-26", null, DN, null, null, null, null);
+        var corrected = chat(wrongModel, null).getBody();
+        assertEquals("2026-10-22", corrected.path("criteria").path("pickupDate").asText(), corrected.toString());
+        assertEquals("2026-10-26", corrected.path("criteria").path("returnDate").asText(), corrected.toString());
+        var noModelDates = searchWithWrongModelLabel("").path("criteria");
+        String rangeOnly = "Tìm xe nhận tại " + DN + " 22-26/10/2026";
+        SCRIPT.put(rangeOnly, JSON.writeValueAsString(Map.of("intent", "OUT_OF_SCOPE", "reply", "NGOAI_LE", "citations", List.of())));
+        var fromText = chat(rangeOnly, null).getBody();
+        assertEquals(noModelDates.path("pickupDate").asText(), fromText.path("criteria").path("pickupDate").asText(), fromText.toString());
+        assertEquals(noModelDates.path("returnDate").asText(), fromText.path("criteria").path("returnDate").asText());
+    }
+
     @Test void ts7DailyBudgetSurvivesFollowUpAndNewUnqualifiedAmountBecomesTotal() throws Exception {
         String message = "Tôi có 1 triệu mỗi ngày, gợi ý xe";
         SCRIPT.put(message, JSON.writeValueAsString(Map.of("intent", "OUT_OF_SCOPE", "reply", "NGOAI_LE", "citations", List.of())));

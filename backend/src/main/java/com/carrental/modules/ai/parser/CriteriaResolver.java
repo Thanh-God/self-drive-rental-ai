@@ -588,7 +588,29 @@ public final class CriteriaResolver {
     /** The text with every date written in words rewritten as day/month/year, so one numeric rule reads both. */
     static String numericDates(String text) {
         if (text == null) return "";
-        return WRITTEN_DATE.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).replaceAll("$1/$2/$3");
+        return dayRanges(WRITTEN_DATE.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).replaceAll("$1/$2/$3"));
+    }
+
+    private static final String RANGE_JOIN = "\\s*(?:-|–|—|đến|tới|den|toi)\\s*(?:(?:ngày|ngay)\\s+)?";
+    /** "10 đến 14/01/2027", "10-14/1": a first day with no month of its own, then a day with month (and year). */
+    private static final java.util.regex.Pattern DAY_RANGE = java.util.regex.Pattern.compile(
+        "(?iu)(?<![0-9/.\\-–—])([0-9]{1,2})" + RANGE_JOIN + "([0-9]{1,2})(\\s*[/.-]\\s*[0-9]{1,2}(?:\\s*[/.-]\\s*[0-9]{4})?)(?![0-9])");
+    /** "10 đến 14 tháng 1" without a year (with a year it is already numeric). */
+    private static final java.util.regex.Pattern DAY_RANGE_MONTH = java.util.regex.Pattern.compile(
+        "(?iu)(?<![0-9/.\\-–—])([0-9]{1,2})" + RANGE_JOIN + "([0-9]{1,2})(\\s+th[aá]ng\\s+[0-9]{1,2})(?![0-9/])");
+
+    /**
+     * P4-DAY-RANGE: in a range whose first day has no month ("từ 10 đến 14/01/2027"), the first day takes the month
+     * and year of the second, so both are read as full dates. Only when the first day is earlier than the second; a
+     * reversed or equal range is left as written for the usual checks, never moved to another month.
+     */
+    static String dayRanges(String text) {
+        java.util.function.Function<java.util.regex.MatchResult, String> join = m -> {
+            int first = Integer.parseInt(m.group(1)), second = Integer.parseInt(m.group(2));
+            return java.util.regex.Matcher.quoteReplacement(first >= second ? m.group()
+                : m.group(1) + m.group(3) + " đến " + m.group(2) + m.group(3));
+        };
+        return DAY_RANGE.matcher(DAY_RANGE_MONTH.matcher(text).replaceAll(join)).replaceAll(join);
     }
 
     /**

@@ -174,6 +174,12 @@ public class ChatVehicleSearch {
             return new ChatContract.Criteria(dates.get(0), null, c.pickupBranchName(), c.returnBranchName(),
                 c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
         }
+        if (dates.size() == 2 && dates.get(0).compareTo(dates.get(1)) < 0 && misplaced(c, dates.get(0), dates.get(1))) {
+            // P4-DAY-RANGE: two written days in order ("từ 10 đến 14/01/2027") are the pickup and the return; a model
+            // that took the second as the pickup or the first as the return is corrected by the text.
+            return new ChatContract.Criteria(dates.get(0), dates.get(1), c.pickupBranchName(), c.returnBranchName(),
+                c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
+        }
         if (c.pickupDate() != null || c.returnDate() != null) {
             // N2: the smaller model reads 06/12/2026 as 2026-06-12; two written days replace days that are not written.
             if (dates.size() != 2 || dates.contains(c.pickupDate()) || dates.contains(c.returnDate())
@@ -182,6 +188,11 @@ public class ChatVehicleSearch {
         if (dates.isEmpty() || dates.size() > 2) return c;
         return new ChatContract.Criteria(dates.get(0), dates.size() == 2 ? dates.get(1) : null, c.pickupBranchName(),
             c.returnBranchName(), c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
+    }
+
+    private static boolean misplaced(ChatContract.Criteria c, String first, String second) {
+        String pickup = c.pickupDate(), ret = c.returnDate();
+        return second.equals(pickup) || first.equals(ret); // a model that kept one day in place is left as it is (N2)
     }
 
     /**

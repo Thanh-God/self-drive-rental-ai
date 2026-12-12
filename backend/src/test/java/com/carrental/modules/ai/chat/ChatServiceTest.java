@@ -531,5 +531,14 @@ class ChatServiceTest {
         var written = new ChatContract.Criteria("2026-12-06", null, null, null, null, null, null, List.of());
         assertSame(written, ChatVehicleSearch.withTextDates(written, text));
         assertSame(swapped, ChatVehicleSearch.withTextDates(swapped, "Thuê xe ngày 06/12/2026"));
+        // P4-DAY-RANGE: the second written day taken as the pickup, or the first as the return, is put back in order.
+        for (var reversed : List.of(new ChatContract.Criteria("2026-12-08", null, null, null, 4, null, null, List.of()),
+                new ChatContract.Criteria("2026-12-08", "2026-12-06", null, null, 4, null, null, List.of()),
+                new ChatContract.Criteria(null, "2026-12-06", null, null, 4, null, null, List.of()))) {
+            var put = ChatVehicleSearch.withTextDates(reversed, "Thuê xe từ 6 đến 8/12/2026");
+            assertEquals("2026-12-06", put.pickupDate(), reversed.toString());
+            assertEquals("2026-12-08", put.returnDate(), reversed.toString());
+            assertEquals(4, put.passengers());
+        }
     }
 }
