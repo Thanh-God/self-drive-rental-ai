@@ -9,8 +9,12 @@ import java.util.regex.Pattern;
 
 /**
  * P8 (owner, 12/12/2026): quality wishes in the customer's words, read by rules (no model). Three wishes map to the
- * amenity tags Admin attaches to cars; a few others are recognised only to say the chat cannot sort by them yet.
- * A wish the customer declines ("không cần cốp rộng") is not read.
+ * amenity tags Admin attaches to cars; other quality wishes are recognised only to say the chat cannot sort by them yet.
+ *
+ * <p>P8-RULES (13/12/2026): the message is read part by part (split at punctuation and at "nhưng", "chỉ cần", "vẫn
+ * cần", "mà cần"), so "không cần", "khỏi", "bỏ" decline only the wishes said in their own part. A bad quality said
+ * with a negation ("đừng chọn cốp bé", "không ngốn xăng") is the wish itself; "không phải không cần" is a wish; a part
+ * asking what a word means or where to tap on screen is not a wish.
  */
 final class ChatQualityWishes {
     static final String FUEL = "Tiết kiệm nhiên liệu", SEATS = "Ghế êm, rộng", TRUNK = "Cốp rộng";
@@ -23,79 +27,157 @@ final class ChatQualityWishes {
         boolean any() { return !tags.isEmpty() || !unsupported.isEmpty(); }
     }
 
+    private static final String FUEL_WORD = "(?:xang|xag|xan|dau|nhien lieu)";
+    private static final String NEG = "(?:khong|ko|k|dung|do|it|chang|hong|tranh)";
+    private static final String STUFF = "(?:hanh ly|do dac|do|vali|va li|tui do|tui|qua)";
+    private static final String MANY = "(?:nhieu|ca dong|mot dong|het|[3-9]|\\d\\d)";
+
     private static final Map<String, Pattern> TAGGED = new LinkedHashMap<>();
     private static final Map<String, Pattern> UNSUPPORTED = new LinkedHashMap<>();
     static {
-        TAGGED.put(FUEL, Pattern.compile("\\b(?:tiet kiem (?:xang|nhien lieu|dau|nang luong)"
-            + "|(?:it|do|khong|ko)(?: muon)? (?:hao|ton|an|uong) (?:xang|nhien lieu|dau)|(?:hao|ton|an|uong) (?:xang|nhien lieu|dau) it)\\b"));
-        TAGGED.put(SEATS, Pattern.compile("\\b(?:ghe (?:ngoi )?(?:em|rong|thoai mai|de chiu)|ngoi (?:em|thoai mai|rong|de chiu)"
-            + "|rong rai|khong gian (?:rong|thoai mai)|di xa (?:khong|ko|it) (?:moi|met))\\b"));
-        TAGGED.put(TRUNK, Pattern.compile("\\b(?:cop (?:xe )?(?:rong|to|lon|chua nhieu)|nhieu (?:hanh ly|do dac|vali|va li)"
-            + "|(?:cho|chat|de) (?:nhieu |duoc )?(?:hanh ly|do dac|vali|va li))\\b"));
-        UNSUPPORTED.put("chạy êm, ít xóc", Pattern.compile("\\b(?:chay em|em ai|(?:it|khong|ko|do)(?: qua)? (?:soc|xoc|rung|on)|cach am)\\b"));
-        UNSUPPORTED.put("động cơ mạnh", Pattern.compile("\\b(?:(?:may|dong co) (?:manh|khoe|boc)|chay boc)\\b"));
-        UNSUPPORTED.put("xe đời mới", Pattern.compile("\\b(?:doi moi|doi xe moi|xe moi tinh)\\b"));
+        TAGGED.put(FUEL, Pattern.compile(String.join("|",
+            "\\btiet ?kiem+ (?:tien )?(?:xang|xag|nhien lieu|dau|nang luong)\\b",
+            "\\b(?:it|do|bot|giam|khong|ko|k|chang|hong)(?: muon)? (?:hao|ton|an|uong|ngon|ngot) (?:tien )?" + FUEL_WORD + "\\b",
+            "\\b(?:hao|ton|an|uong) " + FUEL_WORD + " it\\b",
+            "\\b(?:muc )?(?:hao|tieu hao)(?: xang| nhien lieu| dau)? (?:thap|it)\\b",
+            "\\b(?:nhien lieu|xang|dau) (?:thi )?(?:tieu hao|hao|ton) (?:cang |rat )?it\\b",
+            "\\b(?:nhe|do|bot|giam|tiet kiem) tien (?:do |doi )?" + FUEL_WORD + "\\b",
+            "\\btien (?:xang|dau|nhien lieu) nhe\\b",
+            "\\bton it (?:lit )?(?:xang|dau)\\b",
+            "\\b(?:dung|khong|ko)(?: (?!can\\b|yeu\\b|uu\\b|loc\\b|muon\\b)\\S+){0,6}? (?:hao|ton|ngon|an|uong) " + FUEL_WORD + "\\b")));
+        TAGGED.put(SEATS, Pattern.compile(String.join("|",
+            "\\bghe(?: ngoi| sau| truoc)?(?: (?:phai|that|hoi|can|duoc|thi|that su))? (?:em|rong|thoai mai|de chiu|mem)\\b",
+            "\\bngoi(?: \\S+)? (?:em lung|em|thoai mai|rong|de chiu|suong|duoi chan)\\b",
+            "\\b(?:em|suong) lung\\b",
+            "\\b(?:cho ngoi|khoa?n?g (?:ngoi|hanh khach)|khong gian(?: ngoi)?|hang ghe(?: sau)?)(?: \\S+)?? (?:rong|thoai mai|thoang|rong rai)\\b",
+            "\\brong (?:cho ngoi|khoang ngoi|chan|cho de chan)\\b",
+            "\\b(?:thoang|rong) cho de chan\\b",
+            "\\b(?:khong|ko|do|it|chang|dung)(?: bi)? (?:moi|met|e|dau|nhuc) (?:lung|nguoi|chan)\\b",
+            "\\b(?:di xa|ngoi lau|ngoi \\d+ tieng)(?: \\S+){0,2}? (?:khong|ko|it|do) (?:moi|met)\\b",
+            "\\b(?:ghe|cho ngoi|hang ghe|khoang ngoi)(?: \\S+){0,2}? (?:dung|do|khong|ko|it|chang) (?:qua )?(?:chat|cung|bo goi|bo chan|ep)\\b",
+            "\\b(?:dung|do|khong|ko|it)(?: bi)? (?:bo goi|bo chan|chat chan)\\b",
+            "\\bxe rong rai\\b")));
+        TAGGED.put(TRUNK, Pattern.compile(String.join("|",
+            "\\bcop+(?: xe)?(?: (?:phai|du|that|hoi|thi|can|cung))? (?:rong rai|rong|to|lon|bu)\\b",
+            "\\bcop+(?: \\S+){0,2}? (?:chua|de|bo|dung|cho)(?: duoc| dc| vua| het)? " + MANY + "\\b",
+            "\\b(?:khoang|cho|ngan)(?: de| chua| dung)? (?:hanh ly|do dac|do)(?: \\S+){0,2}? (?:rong rai|rong|lon|to|thoang|bu)\\b",
+            "\\bnhieu cho (?:de |chua )?(?:hanh ly|do)\\b",
+            "\\b(?:de|chua|bo|cho|mang|dem|chat|dung)(?: duoc| dc| vua| het| theo)? " + MANY + "(?: \\S+)?? " + STUFF + "\\b",
+            "\\b(?:cho|mang|dem) (?:do|hanh ly|do dac) nhieu\\b",
+            "\\bnhieu (?:hanh ly|do dac|vali|va li)\\b",
+            "\\bcho chua het\\b",
+            "\\b(?:bo|de|cho) vua(?: \\S+){0,6}? (?:trong )?cop\\b",
+            "\\b(?:dung|khong|ko)(?: \\S+){0,3}? (?:cop|cho hanh ly|khoang hanh ly|khoang de do)(?: \\S+)?? (?:be|chat|nho)\\b",
+            "\\b(?:cop|cho hanh ly|khoang hanh ly|khoang de do)(?: \\S+)?? (?:dung|khong|ko) (?:qua )?(?:be|chat|nho)\\b")));
+        UNSUPPORTED.put("chạy êm, ít xóc", Pattern.compile("\\b(?:chay em|xe di em|em (?:ai )?qua duong|giam xoc (?:tot|em)"
+            + "|(?:it|khong|ko|do|giam|bot|chang)(?: bi| qua)? (?:soc|xoc|rung lac|rung|dan xoc|giat))\\b"));
+        UNSUPPORTED.put("động cơ mạnh", Pattern.compile("\\b(?:(?:may|dong co)(?: \\S+){0,2}? (?:manh|khoe|boc)|(?:ga|chay) boc)\\b"));
+        UNSUPPORTED.put("xe đời mới", Pattern.compile("\\b(?:doi moi|doi xe moi|xe moi tinh|doi 20\\d\\d|(?:muon|can|uu tien|lay|chon) xe moi)\\b"));
+        UNSUPPORTED.put("cách âm, yên tĩnh", Pattern.compile("\\b(?:cach am|yen tinh|on ao|it (?:nghe )?tieng (?:on|lop|dong))\\b"));
+        UNSUPPORTED.put("điều hòa mát", Pattern.compile("\\b(?:dieu hoa|may lanh)(?: \\S+)?? mat\\b"));
+        UNSUPPORTED.put("màu xe", Pattern.compile("\\b(?:xe mau \\S+|mau (?:xanh|do|trang|den|bac|xam|vang|nau|cam|tim|hong)(?: \\S+)? (?:nha|nhe|nhen|di|giup|cho|nghe))\\b"));
+        UNSUPPORTED.put("cửa sổ trời", Pattern.compile("\\bcua so troi\\b"));
+        UNSUPPORTED.put("camera 360", Pattern.compile("\\bcamera\\b"));
+        UNSUPPORTED.put("gầm cao", Pattern.compile("\\bgam cao\\b"));
+        UNSUPPORTED.put("nội thất sạch", Pattern.compile("\\b(?:noi that sach|(?:khong|ko) (?:am |bi )?mui)\\b"));
+        UNSUPPORTED.put("sưởi ghế", Pattern.compile("\\b(?:suoi ghe|ghe (?:co )?suoi)\\b"));
+        UNSUPPORTED.put("ghế chỉnh điện", Pattern.compile("\\bghe chinh dien\\b"));
+        UNSUPPORTED.put("cốp điện", Pattern.compile("\\b(?:cop dien|(?:mo )?cop (?:mo )?tu dong)\\b"));
     }
-    private static final Pattern DECLINED = Pattern.compile("\\b(?:khong|ko|khoi|chang) (?:can|quan trong|yeu cau|bat buoc|muon)(?: \\S+){0,2} $");
+
+    /** "không cần", "khỏi", "bỏ yêu cầu": the wishes of the same part are declined. */
+    private static final Pattern DECLINED = Pattern.compile("\\b(?:(?:khong|ko|k|hong|hok|chang|dau co)(?: \\S+)?? "
+        + "(?:can|yeu cau|bat buoc|quan trong|uu tien|muon|loc)|khoi|bo (?:yeu cau|tieu chi|loc|muc|di|qua)"
+        + "|dung (?:chon|loc|tim|uu tien) theo)\\b");
+    /** "hai cái đó / đều không cần": every wish of the sentence is declined. */
+    private static final Pattern DECLINED_ALL = Pattern.compile("\\b(?:deu|ca hai|ca ba|hai cai do|ba cai do)(?: \\S+){0,3}? "
+        + "(?:khong|ko|k|chang|hong) (?:can|yeu cau|uu tien)\\b");
+    /** "không phải (em) không cần": a wish. */
+    private static final Pattern DOUBLE_NEGATION = Pattern.compile("\\b(?:khong|ko) phai(?: la)?(?: \\S+)?? (?:khong|ko|k) (?:can|muon)\\b");
+    /** Asking what a word means or where it is on screen is not a wish. */
+    private static final Pattern META = Pattern.compile("\\b(?:nghia la gi|la gi|giai thich|bam vao|nhan vao|man hinh)\\b");
+    private static final Pattern SENTENCES = Pattern.compile("[.;!?\\n]+");
+    /** The word a part was split at; it goes with the wish when the wish is blanked. */
+    private static final Pattern CONNECTOR = Pattern.compile("^ *(?:nhung|chi can|van can|ma can)\\b");
+    private static final Pattern PARTS = Pattern.compile("[,:()\\[\\]]+| (?=(?:nhung|chi can|van can|ma can)\\b)");
 
     private ChatQualityWishes() {}
 
-    static Read read(String message) {
-        if (message == null) return new Read(List.of(), List.of());
-        var text = folded(message);
-        var tags = new ArrayList<String>();
-        var declined = new ArrayList<String>();
-        for (var e : TAGGED.entrySet()) {
-            int seen = found(e.getValue(), text);
-            if ((seen & WANTED) != 0) tags.add(e.getKey());
-            else if ((seen & DECLINED_SEEN) != 0) declined.add(e.getKey());
+    /** A part of the message, folded to bare words, with each wish found in it. */
+    private record Part(String text, Map<String, List<int[]>> tagged, Map<String, List<int[]>> unsupported) {
+        boolean any() { return !tagged.isEmpty() || !unsupported.isEmpty(); }
+        StringBuilder withoutMatches() {
+            var b = new StringBuilder(text);
+            for (var spans : List.of(tagged.values(), unsupported.values()).stream().flatMap(java.util.Collection::stream).toList())
+                for (var s : spans) for (int i = s[0]; i < s[1]; i++) b.setCharAt(i, ' ');
+            return b;
         }
-        var unsupported = new ArrayList<String>();
-        for (var e : UNSUPPORTED.entrySet()) if ((found(e.getValue(), text) & WANTED) != 0) unsupported.add(e.getKey());
-        return new Read(List.copyOf(tags), List.copyOf(unsupported), List.copyOf(declined));
+        boolean declined() { return DECLINED.matcher(withoutMatches()).find(); }
     }
 
-    private static StringBuilder folded(String message) {
-        return new StringBuilder(" " + ChatService.fold(message).replaceAll("[^a-z0-9]+", " ").strip() + " ");
+    private static List<List<Part>> sentences(String message) {
+        var out = new ArrayList<List<Part>>();
+        for (var sentence : SENTENCES.split(message)) {
+            var parts = new ArrayList<Part>();
+            for (var raw : PARTS.split(ChatService.fold(sentence))) {
+                var text = " " + raw.replaceAll("[^a-z0-9]+", " ").strip() + " ";
+                text = DOUBLE_NEGATION.matcher(text).replaceAll("can");
+                if (text.isBlank()) continue;
+                parts.add(new Part(text, spans(TAGGED, text), spans(UNSUPPORTED, text)));
+            }
+            if (!parts.isEmpty()) out.add(parts);
+        }
+        return out;
+    }
+
+    private static Map<String, List<int[]>> spans(Map<String, Pattern> patterns, String text) {
+        var out = new LinkedHashMap<String, List<int[]>>();
+        for (var e : patterns.entrySet()) {
+            Matcher m = e.getValue().matcher(text);
+            while (m.find()) out.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(new int[] {m.start(), m.end()});
+        }
+        return out;
+    }
+
+    static Read read(String message) {
+        if (message == null) return new Read(List.of(), List.of());
+        var wanted = new java.util.LinkedHashSet<String>();
+        var declined = new java.util.LinkedHashSet<String>();
+        var unsupported = new java.util.LinkedHashSet<String>();
+        for (var sentence : sentences(message)) {
+            boolean allDeclined = sentence.stream().anyMatch(p -> DECLINED_ALL.matcher(p.text()).find());
+            if (sentence.stream().anyMatch(p -> META.matcher(p.text()).find())) continue;
+            for (var part : sentence) {
+                if (!part.any()) continue;
+                boolean no = allDeclined || part.declined();
+                for (var tag : part.tagged().keySet()) (no ? declined : wanted).add(tag);
+                if (!no) unsupported.addAll(part.unsupported().keySet());
+            }
+        }
+        declined.removeAll(wanted);
+        return new Read(TAGS.stream().filter(wanted::contains).toList(), List.copyOf(unsupported),
+            TAGS.stream().filter(declined::contains).toList());
     }
 
     /**
-     * The message folded, with every wish phrase (and a "không" just before it) blanked, so "chạy êm không xóc" is not
-     * read as a negation of the branch named in the same message. Null stays null.
+     * The message folded, with every wish phrase blanked, and in a part that holds a wish also its "không cần", so
+     * "chạy êm không xóc" or "không cần cốp rộng" is not read as a negation of the branch named in the same message.
+     * Null stays null.
      */
     static String withoutWishes(String message) {
         if (message == null) return null;
-        var text = folded(message);
-        for (var p : List.of(TAGGED.values(), UNSUPPORTED.values()).stream().flatMap(java.util.Collection::stream).toList()) {
-            Matcher m = p.matcher(text);
-            while (m.find()) {
-                // NEWFEATURES F4: "không cần" said of the wish goes with it, so it does not negate the place.
-                int start = m.start();
-                var declined = DECLINED.matcher(text.substring(Math.max(0, start - 30), start));
-                if (declined.find()) start = Math.max(0, start - 30) + declined.start();
-                for (int i = start; i < m.end(); i++) text.setCharAt(i, ' ');
-                m = p.matcher(text);
+        var out = new StringBuilder();
+        for (var sentence : sentences(message))
+            for (var part : sentence) {
+                var text = part.any() ? part.withoutMatches() : new StringBuilder(part.text());
+                if (part.any()) {
+                    Matcher m = DECLINED.matcher(text);
+                    while (m.find()) for (int i = m.start(); i < m.end(); i++) text.setCharAt(i, ' ');
+                    text = new StringBuilder(CONNECTOR.matcher(text).replaceFirst(" "));
+                }
+                out.append(text).append(' ');
             }
-        }
-        return text.toString().replaceAll(" +", " ").strip();
-    }
-
-    /**
-     * Whether the wish was said (WANTED) and/or declined just before it (DECLINED_SEEN); its words are blanked so
-     * "ghế ngồi êm ái" is not read again as a ride wish.
-     */
-    private static final int WANTED = 1, DECLINED_SEEN = 2;
-
-    private static int found(Pattern p, StringBuilder text) {
-        int any = 0;
-        Matcher m = p.matcher(text);
-        while (m.find()) {
-            String before = text.substring(Math.max(0, m.start() - 30), m.start());
-            any |= DECLINED.matcher(before).find() ? DECLINED_SEEN : WANTED;
-            for (int i = m.start(); i < m.end(); i++) text.setCharAt(i, ' ');
-            m = p.matcher(text);
-        }
-        return any;
+        return out.toString().replaceAll(" +", " ").strip();
     }
 
     /** Tags kept from the search so far plus those read now, approved names only, in the approved order. */

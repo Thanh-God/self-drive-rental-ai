@@ -16,9 +16,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * P8 held-out (13/12/2026): messages written independently of the rules (scripts/ai/evaluation/chat-p8) are read by
- * ChatQualityWishes and scored. The data's shape is asserted; the scores are measured and written to
- * target/p8-heldout/report.md, not used as a gate, so a held-out miss never turns into a lowered label.
+ * P8 held-out (13/12/2026): messages written independently of the rules are read by ChatQualityWishes and scored.
+ * chat-p8 (v1) was scored once and then used to improve the rules (P8-RULES), so it is now a regression set;
+ * chat-p8-v2 was written after that, without seeing the rules or v1, and is the held-out. The data's shape is
+ * asserted; the scores are measured and written to target/p8-heldout/report-<set>.md, not used as a gate, so a
+ * held-out miss never turns into a lowered label.
  */
 class ChatQualityWishesHeldoutTest {
     static final List<String> HEADER = List.of("ma_ca", "nhom", "tin_nhan", "nhan", "tu_choi", "ngoai_nhan", "ghi_chu");
@@ -26,11 +28,17 @@ class ChatQualityWishesHeldoutTest {
 
     record Case(String id, String group, String message, Set<String> tags, Set<String> declined, boolean outside) {}
 
-    static Path dataset() {
-        for (var p : List.of(Path.of("../scripts/ai/evaluation/chat-p8/heldout-input.csv"),
-                             Path.of("scripts/ai/evaluation/chat-p8/heldout-input.csv")))
+    /** A data set: its folder, its case id pattern and the SHA-256 (LF) its labels were locked at before scoring. */
+    record Set8(String dir, String idPattern, String sha256) {}
+    static final Set8 V1 = new Set8("chat-p8", "P8H-\\d{3}", "c6f7f8ffabe47e3636a19433e721a7acbfdb0e29c42767c8d5674cb1c5c3b966");
+    static final Set8 V2 = new Set8("chat-p8-v2", "P8V2-\\d{3}", "bb1af70291796ee3a2d8e3b666ca3cf499df9e08fdf54605378a7e009b20f0a1");
+    static final List<Set8> SETS = List.of(V1, V2);
+
+    static Path dataset(Set8 set) {
+        for (var p : List.of(Path.of("../scripts/ai/evaluation/" + set.dir() + "/heldout-input.csv"),
+                             Path.of("scripts/ai/evaluation/" + set.dir() + "/heldout-input.csv")))
             if (Files.exists(p)) return p;
-        return fail("chat-p8/heldout-input.csv not found");
+        return fail(set.dir() + "/heldout-input.csv not found");
     }
 
     /** RFC 4180 rows: commas, double quotes around a cell, "" for a quote inside it. */
@@ -70,8 +78,8 @@ class ChatQualityWishesHeldoutTest {
         return out;
     }
 
-    static List<Case> cases() throws IOException {
-        var text = Files.readString(dataset(), StandardCharsets.UTF_8);
+    static List<Case> cases(Set8 set) throws IOException {
+        var text = Files.readString(dataset(set), StandardCharsets.UTF_8);
         assertFalse(text.startsWith("﻿"), "no BOM");
         var rows = csv(text);
         assertEquals(HEADER, rows.get(0), "header");
@@ -80,7 +88,7 @@ class ChatQualityWishesHeldoutTest {
         for (var r : rows.subList(1, rows.size())) {
             assertEquals(HEADER.size(), r.size(), "columns in " + r);
             String id = r.get(0);
-            assertTrue(id.matches("P8H-\\d{3}"), "id " + id);
+            assertTrue(id.matches(set.idPattern()), "id " + id);
             assertTrue(ids.add(id), "duplicate " + id);
             assertTrue(GROUPS.contains(r.get(1)), id + ": group " + r.get(1));
             assertFalse(r.get(2).isBlank(), id + ": empty message");
@@ -94,8 +102,18 @@ class ChatQualityWishesHeldoutTest {
     }
 
     @Test
-    void theHeldoutIsWellFormedAndCoversEveryGroupAndTag() throws IOException {
-        var cases = cases();
+    void theSetsAreWellFormedAndCoverEveryGroupAndTag() throws IOException {
+        for (var set : SETS) wellFormed(set);
+    }
+
+    @Test
+    void theHeldoutSharesNoMessageWithTheRegressionSet() throws IOException {
+        var v1 = cases(V1).stream().map(c -> ChatService.fold(c.message())).collect(java.util.stream.Collectors.toSet());
+        assertTrue(cases(V2).stream().noneMatch(c -> v1.contains(ChatService.fold(c.message()))));
+    }
+
+    static void wellFormed(Set8 set) throws IOException {
+        var cases = cases(set);
         assertTrue(cases.size() >= 100, "at least 100 cases, got " + cases.size());
         for (var g : GROUPS) assertTrue(cases.stream().anyMatch(c -> c.group().equals(g)), "group " + g);
         for (var t : ChatQualityWishes.TAGS)
@@ -107,8 +125,12 @@ class ChatQualityWishesHeldoutTest {
 
     /** Measures the rules on the held-out; writes the report and the misses. Asserts the scoring ran on every case. */
     @Test
-    void scoreTheRulesOnTheHeldout() throws IOException {
-        var cases = cases();
+    void scoreTheRulesOnBothSets() throws IOException {
+        for (var set : SETS) score(set);
+    }
+
+    static void score(Set8 set) throws IOException {
+        var cases = cases(set);
         int tagsOk = 0, declinedOk = 0, outsideOk = 0, allOk = 0;
         Map<String, int[]> perTag = new LinkedHashMap<>(); // tp, fp, fn
         for (var t : ChatQualityWishes.TAGS) perTag.put(t, new int[3]);
@@ -138,7 +160,7 @@ class ChatQualityWishesHeldoutTest {
                 .append(read.declined()).append(" / ").append(outside ? 1 : 0).append(" |\n");
         }
         int n = cases.size();
-        var report = new StringBuilder("# P8 held-out: ChatQualityWishes\n\n")
+        var report = new StringBuilder("# P8 " + set.dir() + ": ChatQualityWishes\n\n")
             .append("Cases: ").append(n).append("\n\n")
             .append("| Measure | Correct | Rate |\n|---|---|---|\n")
             .append(row("All three right", allOk, n)).append(row("Wanted tags (exact set)", tagsOk, n))
@@ -152,8 +174,8 @@ class ChatQualityWishesHeldoutTest {
             .append(misses);
         var out = Path.of("target", "p8-heldout");
         Files.createDirectories(out);
-        Files.writeString(out.resolve("report.md"), report, StandardCharsets.UTF_8);
-        System.out.println("P8 held-out: all right " + allOk + "/" + n + ", tags " + tagsOk + "/" + n
+        Files.writeString(out.resolve("report-" + set.dir() + ".md"), report, StandardCharsets.UTF_8);
+        System.out.println("P8 " + set.dir() + ": all right " + allOk + "/" + n + ", tags " + tagsOk + "/" + n
             + ", declined " + declinedOk + "/" + n + ", outside " + outsideOk + "/" + n);
         assertEquals(n, perGroup.values().stream().mapToInt(v -> v[1]).sum(), "every case scored");
     }
@@ -166,14 +188,14 @@ class ChatQualityWishesHeldoutTest {
         return b == 0 ? "-" : String.format(java.util.Locale.ROOT, "%.1f%%", 100.0 * a / b);
     }
 
-    /** The labels were locked on 13/12/2026, before the first score; a change shows here instead of passing silently. */
-    static final String LOCKED_SHA256 = "c6f7f8ffabe47e3636a19433e721a7acbfdb0e29c42767c8d5674cb1c5c3b966";
-
+    /** The labels were locked before each set's first score; a change shows here instead of passing silently. */
     @Test
-    void theHeldoutIsLocked() throws Exception {
-        var text = Files.readString(dataset(), StandardCharsets.UTF_8).replace("\r\n", "\n");
-        var digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-        assertEquals(LOCKED_SHA256, java.util.HexFormat.of().formatHex(digest));
+    void theSetsAreLocked() throws Exception {
+        for (var set : SETS) {
+            var text = Files.readString(dataset(set), StandardCharsets.UTF_8).replace("\r\n", "\n");
+            var digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            assertEquals(set.sha256(), java.util.HexFormat.of().formatHex(digest), set.dir());
+        }
     }
 
     @Test

@@ -1,4 +1,7 @@
-# Bộ dữ liệu held-out P8
+# Bộ dữ liệu P8 v1 (nay là bộ regression)
+
+> 13/12/2026: bộ này đã được chấm một lần rồi dùng để chỉnh luật (P8-RULES), nên không còn là held-out. Số đo độc lập
+> sau khi chỉnh luật nằm ở [chat-p8-v2](../chat-p8-v2/README.md).
 
 [heldout-input.csv](heldout-input.csv) gồm 135 tin nhắn tiếng Việt để đánh giá việc nhận diện mong muốn chất lượng xe trong chat KDrive. Nhãn đích chỉ gồm **Tiết kiệm nhiên liệu**, **Ghế êm, rộng**, **Cốp rộng**; cột `tu_choi` ghi nhãn bị khách từ chối, `ngoai_nhan` đánh dấu mong muốn chất lượng ngoài ba nhãn.
 
@@ -28,5 +31,9 @@ cd backend
 ./mvnw -o -B -ntp test -Dtest=ChatQualityWishesHeldoutTest
 ```
 
+Báo cáo: `backend/target/p8-heldout/report-chat-p8.md`.
+
 Lần chấm đầu (13/12/2026, HEAD ffa85d57): đúng cả ba phần 41/135 (30,4%); nhãn muốn 67/135; nhãn từ chối 110/135;
 nhận ra mong muốn ngoài nhãn 113/135.
+
+Sau khi chỉnh luật (P8-RULES, 13/12/2026): 134/135 trên bộ này. Con số này không độc lập vì luật được chỉnh theo chính bộ này.

@@ -73,6 +73,51 @@ class ChatQualityWishesTest {
         assertEquals(List.of(), ChatQualityWishes.read("không muốn cốp rộng").tags());
     }
 
+    // P8-RULES: more everyday wordings, each with its own part of the message.
+    @Test
+    void everydayWordingsOfTheThreeWishes() {
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("xe nào không ngốn xăng vậy").tags());
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("muốn đỡ tiền nhiên liệu khi đi xa").tags());
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("chọn mẫu có mức tiêu hao thấp").tags());
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("đừng đưa con xe nào ăn xăng quá").tags());
+        assertEquals(List.of(SEATS), ChatQualityWishes.read("ghế phải mềm một chút").tags());
+        assertEquals(List.of(SEATS), ChatQualityWishes.read("ông bà ngồi lâu cần đỡ mỏi lưng").tags());
+        assertEquals(List.of(SEATS), ChatQualityWishes.read("hàng ghế sau rộng chân một chút").tags());
+        assertEquals(List.of(SEATS), ChatQualityWishes.read("ghế đừng chật quá").tags());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("cần cốp bự").tags());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("khoang hành lý lớn một chút").tags());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("đừng lấy xe cốp nhỏ").tags());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("cốp phải chứa được nhiều đồ").tags());
+        assertEquals(List.of(FUEL, SEATS, TRUNK), ChatQualityWishes.read("ít hao xăng, ghế mềm và cốp to").tags());
+    }
+
+    @Test
+    void aDeclineCountsOnlyInItsOwnPartAndADoubleNegationIsAWish() {
+        var r = ChatQualityWishes.read("cốp to giúp mình, còn ghế rộng thì không cần");
+        assertEquals(List.of(TRUNK), r.tags());
+        assertEquals(List.of(SEATS), r.declined());
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("bỏ tiêu chí tiết kiệm xăng nhé").declined());
+        assertEquals(List.of(), ChatQualityWishes.read("bỏ tiêu chí tiết kiệm xăng nhé").tags());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("cốp rộng thì khỏi").declined());
+        assertEquals(List.of(FUEL), ChatQualityWishes.read("không cần xe ít hao xăng").declined());
+        assertEquals(List.of(SEATS, TRUNK), ChatQualityWishes.read("ghế êm với cốp lớn, cả hai đều không cần").declined());
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read("không phải không cần cốp rộng đâu").tags());
+    }
+
+    @Test
+    void otherQualityWishesAreNamedAndQuestionsAboutWordsAreNotWishes() {
+        assertEquals(List.of("cách âm, yên tĩnh"), ChatQualityWishes.read("muốn xe cách âm tốt").unsupported());
+        assertEquals(List.of("điều hòa mát", "cửa sổ trời"), ChatQualityWishes.read("điều hòa thật mát, có cửa sổ trời").unsupported());
+        assertEquals(List.of("chạy êm, ít xóc"), ChatQualityWishes.read("cần giảm xóc tốt").unsupported());
+        assertEquals(List.of("cốp điện"), ChatQualityWishes.read("thích cốp điện").unsupported());
+        assertEquals(List.of(), ChatQualityWishes.read("thích cốp điện").tags(), "how the trunk opens is not its size");
+        assertEquals(List.of(), ChatQualityWishes.read("không cần cách âm").unsupported(), "a declined other wish is not named");
+        assertFalse(ChatQualityWishes.read("cốp rộng nghĩa là gì vậy").any());
+        assertFalse(ChatQualityWishes.read("tháng trước thuê xe hao xăng quá").any(), "a past complaint is not a wish");
+        assertFalse(ChatQualityWishes.read("ghế xe hôm qua màu đen nhỉ").any());
+        assertEquals("thue xe o hue", ChatQualityWishes.withoutWishes("thuê xe ở Huế, cốp to nhưng không cần ghế êm"));
+    }
+
     @Test
     void keptTagsMergeWithNewOnesInTheApprovedOrderAndUnknownNamesAreDropped() {
         assertEquals(List.of(FUEL, TRUNK), ChatQualityWishes.merged(List.of(TRUNK, "Hack"), List.of(FUEL)));
