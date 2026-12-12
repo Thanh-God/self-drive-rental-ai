@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listActiveLocations, previewItinerary, saveItinerary } from "../../api/itineraries";
 import { listBranches } from "../../api/rental";
 import { Page, Field } from "../../components/common/PageKit";
@@ -36,6 +36,9 @@ export default function ApiItineraryPlannerPage() {
   const { user } = useAuth();
   const pendingEmailVerification = user?.role === "USER" && user.emailVerified === false;
   const navigate = useNavigate();
+  // P7b: the chat links here with ?tab=route&pickupBranchId=…&returnBranchId=… to open the trip route filled in.
+  const [query] = useSearchParams();
+  const routeLink = routeTabQuery(query);
 
   const [locations, setLocations] = useState([]);
   // Names come from every active location, not only the selectable ones: the backend explains the
@@ -599,15 +602,23 @@ export default function ApiItineraryPlannerPage() {
       {user?.role === "USER" && !pendingEmailVerification ? (
         <Tabs
           label="Phần của trang lập hành trình"
-          defaultValue="plan"
+          defaultValue={routeLink ? "route" : "plan"}
           tabs={[
             { id: "plan", label: "Kế hoạch tham quan", content: planContent },
-            { id: "route", label: "Lộ trình chuyến đi", content: <TripRoutePanel /> },
+            { id: "route", label: "Lộ trình chuyến đi", content: <TripRoutePanel initialPickupBranchId={routeLink?.pickupBranchId} initialReturnBranchId={routeLink?.returnBranchId} /> },
           ]}
         />
       ) : planContent}
     </Page>
   );
+}
+
+/** P7b: the branches of a chat link to the trip route tab, or null when the link is not one (both ids short and set). */
+export function routeTabQuery(query) {
+  if (query.get("tab") !== "route") return null;
+  const id = (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,36}$/.test(v) ? v : "");
+  const pickupBranchId = id(query.get("pickupBranchId")), returnBranchId = id(query.get("returnBranchId"));
+  return { pickupBranchId, returnBranchId };
 }
 
 /** G5: who wrote the wording of a VALIDATED plan; the schedule itself always comes from the backend. */

@@ -84,3 +84,31 @@ export function chatRequestBody({ message, history = [], criteria = null, choice
   if (choice) body.choice = choice;
   return body;
 }
+
+/** P7b: the chat lists at most this many catalog places along a branch-to-branch route. */
+export const CHAT_MAX_ROUTE_PLACES = 5;
+const ROUTE_STATUSES = ['VERIFIED', 'NO_ROUTE', 'UNAVAILABLE'];
+const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+
+/**
+ * P7b: the places along a route the backend may attach to an ANSWER (null when there are none). Two different
+ * branches, at most five distinct places, each with a non-negative detour; places only when the route was verified.
+ */
+export function validRoutePlaces(routePlaces, intent) {
+  if (routePlaces === null || routePlaces === undefined) return true;
+  const r = routePlaces;
+  if (intent !== 'ANSWER' || typeof r !== 'object' || Array.isArray(r) || !ROUTE_STATUSES.includes(r.status)) return false;
+  if (!text(r.pickupBranchId, 36) || !text(r.returnBranchId, 36) || r.pickupBranchId === r.returnBranchId
+    || !text(r.pickupName, 200) || !text(r.returnName, 200)) return false;
+  if (!Number.isFinite(r.corridorKm) || r.corridorKm <= 0 || !Array.isArray(r.places) || r.places.length > CHAT_MAX_ROUTE_PLACES) return false;
+  if (r.status !== 'VERIFIED' && r.places.length) return false;
+  if (r.places.some(p => !p || !text(p.locationId, 36) || !text(p.name, 200) || !(p.categoryName === null || text(p.categoryName, 200))
+    || !Number.isFinite(p.detourKm) || p.detourKm < 0)) return false;
+  return new Set(r.places.map(p => p.locationId)).size === r.places.length;
+}
+
+/** P7b: the trip route tab of the itinerary page, with both branches filled in. */
+export function routeTabLink(routePlaces) {
+  const query = new URLSearchParams({ tab: 'route', pickupBranchId: routePlaces.pickupBranchId, returnBranchId: routePlaces.returnBranchId });
+  return `/ai/itinerary?${query}`;
+}

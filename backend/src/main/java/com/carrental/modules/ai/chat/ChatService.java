@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.carrental.modules.ai.knowledge.KnowledgeBase;
 import com.carrental.modules.ai.knowledge.KnowledgeRetriever;
 import com.carrental.modules.ai.parser.CriteriaResolver;
+import com.carrental.modules.ai.routing.TripRouteService;
 import com.carrental.modules.booking.service.RentalBranchCatalog;
 import java.text.Normalizer;
 import java.util.*;
@@ -111,7 +112,13 @@ public class ChatService {
      */
     public record Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
                          ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
-                         List<Option> options, List<Option> followUps) {
+                         List<Option> options, List<Option> followUps, ChatRoutePlaces.View routePlaces) {
+        public Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
+                      ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
+                      List<Option> options, List<Option> followUps) {
+            this(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, options, followUps, null);
+        }
+
         public Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
                       ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
                       List<Option> options) {
@@ -128,7 +135,8 @@ public class ChatService {
         }
 
         Answer withOptions(List<Option> more) {
-            return new Answer(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, List.copyOf(more), followUps);
+            return new Answer(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, List.copyOf(more), followUps,
+                routePlaces);
         }
 
         /**
@@ -144,7 +152,7 @@ public class ChatService {
             marked.add(Guard.MULTI_QUESTION);
             if (kept.stream().anyMatch(o -> suggested.contains(o.id()))) marked.add(Guard.FOLLOW_UP_SUGGESTED);
             return new Answer(intent, reply, citations, knowledgeVersion, List.copyOf(marked), criteria, missing, cards, options,
-                List.copyOf(kept));
+                List.copyOf(kept), routePlaces);
         }
     }
 
@@ -205,6 +213,9 @@ public class ChatService {
     private final ObjectProvider<ChatModel> model;
     private final AiDailyQuota quota;
     @Autowired private VerifiedEmailGuard emailVerification;
+    /** P7b: lists catalog places along a branch-to-branch route; absent in unit tests built without Spring. */
+    @Autowired(required = false) private TripRouteService routes;
+    void routes(TripRouteService routes) { this.routes = routes; }
     private final ChatVehicleSearch search;
     private final ChatTimings timings;
     /** L5: per-day outcome counts, no content. */
@@ -427,6 +438,10 @@ public class ChatService {
             if (routeGuide != null) {
                 guards.add(Guard.ANSWERED_WITHOUT_MODEL);
                 clock.answeredWithoutModel = true;
+                var listed = ChatRouteGuide.PLACES.equals(routeGuide) ? placesAlong(actor, message, deadline) : null;
+                if (listed != null)
+                    return new Answer("ANSWER", ChatRoutePlaces.reply(listed), List.of(routeGuide), knowledge.version(), List.copyOf(guards),
+                        null, List.of(), List.of(), List.of(), List.of(), listed);
                 return done("ANSWER", approvedText(List.of(routeGuide)), List.of(routeGuide), guards);
             }
         }
@@ -892,6 +907,23 @@ public class ChatService {
         }
         return String.join("\n\n", parts);
     }
+
+    /**
+     * P7b: the places along "từ A đến B" for a signed-in renter, or null to keep the approved guide (no route service,
+     * a guest, ends not two different ACTIVE branches, routing off, an unverified email, a closed or unlocated branch).
+     */
+    private ChatRoutePlaces.View placesAlong(Actor actor, String message, AiRequestDeadline deadline) {
+        if (routes == null || search == null || actor == null || !"USER".equals(actor.role())) return null;
+        var ends = ChatRoutePlaces.ends(message, search.activeBranches(), PLACE_NAMES);
+        if (ends == null) return null;
+        try {
+            return ChatRoutePlaces.view(routes.placesAlong(actor, ends.pickupId(), ends.returnId(), deadline));
+        } catch (DomainException e) {
+            return null;
+        }
+    }
+
+    private static final CriteriaResolver PLACE_NAMES = new CriteriaResolver(null);
 
     private Answer done(String intent, String reply, List<String> citations, List<Guard> guards) {
         return new Answer(intent, reply, citations, knowledge.version(), List.copyOf(guards));

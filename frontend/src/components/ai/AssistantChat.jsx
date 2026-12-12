@@ -6,7 +6,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { sendChat } from '../../api/assistantChat';
 import { assistantQuota, assistantQuotaExhausted } from '../../utils/assistant';
 import { money } from '../common/PageKit';
-import { CHAT_CUT_NOTICE, CHAT_MAX_MESSAGE, CHAT_SUGGESTIONS, chatHistory, limitChatInput, nextCriteria } from '../../utils/assistantChat';
+import { CHAT_CUT_NOTICE, CHAT_MAX_MESSAGE, CHAT_SUGGESTIONS, chatHistory, limitChatInput, nextCriteria, routeTabLink } from '../../utils/assistantChat';
 import { getErrorMessage } from '../../utils/roles';
 import RouteExplorer from './RouteExplorer';
 
@@ -30,6 +30,14 @@ function cardReasons(card, criteria) {
   if (card.reasonCodes.includes('WITHIN_DAILY_BUDGET')) reasons.push('Trong ngân sách mỗi ngày');
   if (card.reasonCodes.includes('TRANSMISSION_MATCH')) reasons.push('Khớp hộp số ưu tiên');
   return reasons.join(' · ');
+}
+
+/** P7b: the places along a route are listed in the reply; this opens the trip route tab with both branches filled in. */
+export function ChatRoutePlaces({ routePlaces }) {
+  return <div className="assistant-options assistant-route-places">
+    <Link to={routeTabLink(routePlaces)}>Mở lộ trình chuyến đi <span aria-hidden="true">↗</span></Link>
+    {routePlaces.attribution && <p className="assistant-sources">Bản đồ: {routePlaces.attribution}</p>}
+  </div>;
 }
 
 /** Up to three vehicles found by the backend for this turn; totals include the route fee. */
@@ -127,7 +135,7 @@ export default function AssistantChat({ visible }) {
       if (generation.current !== run) return;
       // Cards keep the criteria of their own turn, so their links stay right after later turns.
       setMessages(old => [...old.map(m => m.id === id ? { ...m, pending: false } : m),
-        { id: nextId.current++, role: 'assistant', text: data.reply, intent: data.intent, citations: data.citations, cards: data.cards, criteria: data.criteria, options: data.options, followUps: data.followUps }]);
+        { id: nextId.current++, role: 'assistant', text: data.reply, intent: data.intent, citations: data.citations, cards: data.cards, criteria: data.criteria, options: data.options, followUps: data.followUps, routePlaces: data.routePlaces ?? null }]);
       // RT-CHAT-UNSENT (owner 04/12/2026): once a question is answered, an older failed one is no longer offered.
       setUnsent(null);
       setCriteria(old => nextCriteria(old, data.criteria));
@@ -178,6 +186,7 @@ export default function AssistantChat({ visible }) {
               : <div key={m.id} className="assistant-turn">
                 <p className="assistant-bubble assistant-bubble-bot"><span className="sr-only">Trợ lý: </span>{m.text}</p>
                 {m.cards?.length > 0 && <ChatCards cards={m.cards} criteria={m.criteria} />}
+                {m.routePlaces && <ChatRoutePlaces routePlaces={m.routePlaces} />}
                 {m.citations?.length > 0 && <p className="assistant-sources">Nguồn: {m.citations.map(c => c.title).join(' · ')}</p>}
                 {m.options?.length > 0 && <div className="assistant-options" role="group" aria-label={m.intent === 'CLARIFY' ? 'Chọn câu hỏi' : 'Có phải bạn muốn hỏi'}>
                   {m.intent !== 'CLARIFY' && <p>Có phải bạn muốn hỏi:</p>}

@@ -1,5 +1,6 @@
 package com.carrental.modules.ai.chat;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.carrental.modules.ai.AiDailyQuota;
 import com.carrental.modules.ai.AiRequestDeadline;
 import com.carrental.modules.ai.knowledge.KnowledgeBase;
@@ -27,7 +28,9 @@ public class ChatController {
 
     public record Response(String intent, String reply, List<Citation> citations, String knowledgeVersion,
                            ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
-                           List<Citation> options, List<Citation> followUps, Map<String, Object> quota) {}
+                           List<Citation> options, List<Citation> followUps, Map<String, Object> quota,
+                           // P7b: present only on a turn that lists places along a route; other turns keep the earlier fields.
+                           @JsonInclude(JsonInclude.Include.NON_NULL) ChatRoutePlaces.View routePlaces) {}
 
     private final ChatService chat;
     private final KnowledgeBase knowledge;
@@ -54,6 +57,6 @@ public class ChatController {
             answer.options().stream().map(o -> new Citation(o.id(), o.title())).toList(),
             answer.followUps().stream().map(o -> new Citation(o.id(), o.title())).toList(), Map.of(
             "limit", s.limit(), "used", s.used(), "remaining", s.remaining(), "resetAt", s.resetAt().toString(),
-            "hotline", Map.of("number", s.hotline(), "sample", s.hotlineSample())));
+            "hotline", Map.of("number", s.hotline(), "sample", s.hotlineSample())), answer.routePlaces());
     }
 }
