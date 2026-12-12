@@ -254,7 +254,8 @@ public final class CriteriaResolver {
     /** "Đặt xe giúp tôi", "hủy hộ mình đơn": asking the assistant to act on a booking for the customer (P1-M1.6). */
     private static final java.util.regex.Pattern ON_BEHALF = java.util.regex.Pattern.compile(
         "\\b(?:dat|huy|sua|doi|book|cancel)\\b(?!\\s+coc\\b)(?:\\s+\\S+){0,3}?\\s+" + HELPER
-        + "|\\b(?:giup|dum|gium)\\s+(?:" + PERSON + "\\s+)?(?:dat|huy|sua|doi)\\b(?!\\s+coc\\b)"
+        // P6: folded "đời nào/đời máy/đời cũ" (model year) is not "đổi".
+        + "|\\b(?:giup|dum|gium)\\s+(?:" + PERSON + "\\s+)?(?:dat|huy|sua|doi)\\b(?!\\s+(?:coc|nao|may|cu)\\b)"
         // P1-M1.7: the helper word closes a longer request ("đổi ngày nhận trong đơn … sang thứ bảy giúp nhé").
         + "|\\b(?:dat|huy|sua|doi|book|cancel)\\b(?!\\s+coc\\b)(?:\\s+\\S+){0,14}?\\s+(?:giup|dum|gium|ho)"
         + "(?:\\s+(?:" + PERSON + "|nhe|nha|voi|di|luon|a|ad|shop|bot))*"
@@ -299,7 +300,8 @@ public final class CriteriaResolver {
         + "|\\bbo\\s+(?:viec\\s+)?tim(?:\\s+kiem)?\\b(?!\\s+(?:xe\\s+)?(?:khac|lai|tiep|them)\\b)");
     /** CHAT-ROUTING K4-L6 (Q1): the customer asks how something is done, not for it to be done for them. */
     private static final java.util.regex.Pattern HOW_TO = java.util.regex.Pattern.compile(
-        "\\b(?:giai thich|huong dan|chi\\s+(?:" + PERSON + "|cho)|cach|the nao|lam sao|ra sao|nhu nao|cac buoc"
+        // P6: "cách đây 10 phút" / "cách nhau" is a distance in time or space, not "cách" (how to).
+        "\\b(?:giai thich|huong dan|chi\\s+(?:" + PERSON + "|cho)|cach(?!\\s+(?:day|nhau|xa|khoang)\\b)|the nao|lam sao|ra sao|nhu nao|cac buoc"
         + "|quy trinh|thu tuc)\\b");
 
     /** K4-L5: a yes/no question about a service or a rule (see SERVICE_QUESTION). */
@@ -477,8 +479,17 @@ public final class CriteriaResolver {
      */
     public static boolean asksToLookUpOwnBooking(String text) {
         String words = StatedCriteria.words(text);
-        return OWN_BOOKING_LOOKUP.matcher(words).find() && !POLICY_QUESTION.matcher(words).find();
+        return CHECK_MINE.matcher(words).find()
+            || OWN_BOOKING_LOOKUP.matcher(words).find() && !POLICY_QUESTION.matcher(words).find();
     }
+
+    /**
+     * P6: "kiểm tra giúp xem tiền cọc của mình đã vào chưa", "check giúp mình xem đơn của mình được hoàn bao nhiêu":
+     * asked to check something of the customer's own, which the assistant cannot read, even with a rules word in it.
+     */
+    private static final java.util.regex.Pattern CHECK_MINE = java.util.regex.Pattern.compile(
+        "\\b(?:kiem tra|check|tra cuu|tra|xem|coi)\\s+(?:giup|dum|gium|ho)\\b(?:\\s+\\S+){0,6}?\\s+"
+        + "(?:don|coc|tien coc|tien|thanh toan|chuyen khoan|giao dich|hoan tien|hoan coc)\\b(?:\\s+\\S+){0,3}?\\s+cua\\s+" + PERSON + "\\b");
 
     /** FT1: another person drives or collects the car ("bạn tôi lái thay", "thay phiên lái", "người khác đến nhận"). */
     private static final java.util.regex.Pattern OTHER_DRIVER = java.util.regex.Pattern.compile(
@@ -503,7 +514,9 @@ public final class CriteriaResolver {
     /** P1-M1.6: the customer asks the assistant to book, cancel or change a booking for them ("đặt xe giúp tôi"). */
     public static boolean asksToActOnBehalf(String text) {
         String words = StatedCriteria.words(text);
-        return ON_BEHALF.matcher(words).find() && !HOW_TO.matcher(DECLINED_HOW_TO.matcher(words).replaceAll(" ")).find();
+        // P6: "hủy đơn hôm qua, check giúp xem đơn của mình được hoàn bao nhiêu" asks to look something up (K-G03).
+        return ON_BEHALF.matcher(words).find() && !HOW_TO.matcher(DECLINED_HOW_TO.matcher(words).replaceAll(" ")).find()
+            && !CHECK_MINE.matcher(words).find();
     }
 
     /** Folded question words that end a Vietnamese question ("… nào vậy", "… không", "… gì ạ"). */
