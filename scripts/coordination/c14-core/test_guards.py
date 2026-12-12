@@ -123,6 +123,16 @@ class RunnerGuards(unittest.TestCase):
         self.assertNotIn('ai-routing-enabled',module.proof_settings(Path('verify-browser.cjs')))
         self.assertNotIn('ai-routing-enabled',module.proof_settings(Path('verify-ai-chat.cjs'),ai_chat=True))
 
+    def test_p5_lapse_proof_runs_in_qr_mode_and_p6_is_a_chat_proof(self):
+        module=load('run-browser');proof=Path('verify-p5-lapse-limit.cjs')
+        self.assertEqual(module.QR_PROOFS,{'verify-qr-deposit.cjs','verify-p5-lapse-limit.cjs'})
+        self.assertIn('enabled=false',module.proof_settings(proof,qr=True))
+        with self.assertRaises(AssertionError):module.proof_settings(proof,qr=True,ai_chat=True)
+        with self.assertRaisesRegex(AssertionError,'bounded DEMO'):module.proof_settings(Path('verify-other.cjs'),qr=True)
+        self.assertIn('verify-p6-refusals-chat.cjs',module.AI_CHAT_PROOFS)
+        self.assertNotIn('verify-p6-refusals-chat.cjs',module.SIX_TURN_CHAT_PROOFS)
+        with self.assertRaises(AssertionError):module.proof_settings(Path('verify-p6-refusals-chat.cjs'))
+
     def test_return_policy_mode_is_explicit_and_bounded(self):
         module=load('run-browser'); proof=ROOT/'scripts/operations/verify-return-policy.cjs'
         self.assertEqual(module.proof_settings(proof,qr=True,return_policy=True),'app.return-policy-enabled=true\napp.return-settlement-demo=true\n')

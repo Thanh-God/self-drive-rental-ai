@@ -9,7 +9,7 @@ def resolve_proof(value):
  return proof
 
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
-AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs','verify-p8-quality-chat.cjs'}
+AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs','verify-p8-quality-chat.cjs','verify-p6-refusals-chat.cjs'}
 SIX_TURN_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 # RT-CHAT-LIMIT10 (04/12/2026): the default allowance is now 10; the chat proofs script exactly six questions
 # (the 6/6 counter, the last-question notice, the exhausted notice), so they pin the allowance they were written for.
@@ -23,6 +23,9 @@ RENTAL_BALANCE_SETTINGS='app.rental-balance-enabled=true\napp.rental-balance-dem
 # RT-G2: the chat proof runs on Gemini (app.ai-chat-provider=gemini, no fallback); the key reaches only the
 # backend process environment, never the properties file or logs. RM-QWEN: gemini is the only chat provider.
 CHAT_PROVIDERS=('gemini',)
+
+# P5-BROWSER: the deposit lapse-limit proof needs approved QR deposit holds, so it runs in the same QR DEMO mode.
+QR_PROOFS={'verify-qr-deposit.cjs','verify-p5-lapse-limit.cjs'}
 
 def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_chat=False, itinerary=False, rental_balance=False, chat_provider=None):
  return_proofs={'verify-return-policy.cjs','verify-return-late.cjs'}
@@ -44,7 +47,7 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  assert not(qr and synthetic),'Choose one payment proof'
  if return_policy:
   assert qr and not synthetic and proof.name in return_proofs,'Return policy requires bounded QR DEMO return proof'
- elif qr:assert proof.name=='verify-qr-deposit.cjs','QR mode requires bounded DEMO proof'
+ elif qr:assert proof.name in QR_PROOFS,'QR mode requires bounded DEMO proof'
  if proof.name in return_proofs:assert return_policy,'Return proof requires explicit policy mode'
  if synthetic:assert proof.name=='verify-booking-deposit.cjs','Synthetic payment requires the bounded deposit proof'
  return 'app.return-policy-enabled='+str(return_policy).lower()+'\napp.return-settlement-demo=true\n'
