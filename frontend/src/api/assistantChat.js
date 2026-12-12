@@ -10,11 +10,13 @@ const FIELDS = ['pickupDate', 'returnDate', 'pickupBranchId', 'returnBranchId', 
 const MODEL = /^[\p{L}\p{N} .-]{2,60}$/u;
 const REQUIRED = ['pickupDate', 'returnDate', 'pickupBranchId'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** P8 (owner, 12/12/2026): the approved quality tags; the backend sorts cars carrying them first. */
+export const QUALITY_TAGS = ['Tiết kiệm nhiên liệu', 'Ghế êm, rộng', 'Cốp rộng'];
 
 /** Search criteria the client will store and send back: known fields only, each null or of the right shape. */
 export function validCriteria(c) {
   if (c === null) return true;
-  if (typeof c !== 'object' || Array.isArray(c) || Object.keys(c).some(k => !FIELDS.includes(k) && k !== 'askedField' && k !== 'vehicleModel')) return false;
+  if (typeof c !== 'object' || Array.isArray(c) || Object.keys(c).some(k => !FIELDS.includes(k) && k !== 'askedField' && k !== 'vehicleModel' && k !== 'qualityTags')) return false;
   const nullOr = (v, ok) => v === null || v === undefined || ok(v);
   return nullOr(c.pickupDate, v => typeof v === 'string' && ISO_DATE.test(v))
     && nullOr(c.returnDate, v => typeof v === 'string' && ISO_DATE.test(v))
@@ -25,7 +27,9 @@ export function validCriteria(c) {
     && nullOr(c.budgetPeriod, v => v === 'TOTAL' || v === 'DAILY')
     && nullOr(c.transmission, v => v === 'AUTO' || v === 'MANUAL')
     && nullOr(c.askedField, v => REQUIRED.includes(v))
-    && nullOr(c.vehicleModel, v => typeof v === 'string' && MODEL.test(v));
+    && nullOr(c.vehicleModel, v => typeof v === 'string' && MODEL.test(v))
+    // P8: the approved quality tags read so far, carried back like the other criteria.
+    && nullOr(c.qualityTags, v => Array.isArray(v) && v.length > 0 && v.every(t => QUALITY_TAGS.includes(t)) && new Set(v).size === v.length);
 }
 
 /** One chat turn. The history and search criteria live only in the browser and are sent back each turn. */

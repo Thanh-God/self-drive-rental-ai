@@ -37,7 +37,20 @@ public class ChatVehicleSearch {
      */
     public record Session(String pickupDate, String returnDate, String pickupBranchId, String returnBranchId,
                           Integer passengers, Long budgetVndTotal, String transmission, String askedField, String budgetPeriod,
-                          String vehicleModel) {
+                          String vehicleModel,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          List<String> qualityTags) {
+        /** P8: {@code qualityTags} are the approved quality wishes read so far (ChatQualityWishes.TAGS), null when none. */
+        public Session(String pickupDate, String returnDate, String pickupBranchId, String returnBranchId,
+                       Integer passengers, Long budgetVndTotal, String transmission, String askedField, String budgetPeriod,
+                       String vehicleModel) {
+            this(pickupDate, returnDate, pickupBranchId, returnBranchId, passengers, budgetVndTotal, transmission, askedField,
+                budgetPeriod, vehicleModel, null);
+        }
+        Session withQualityTags(List<String> tags) {
+            return new Session(pickupDate, returnDate, pickupBranchId, returnBranchId, passengers, budgetVndTotal, transmission,
+                askedField, budgetPeriod, vehicleModel, tags == null || tags.isEmpty() ? null : List.copyOf(tags));
+        }
         /** RT-CHAT-MODEL-SEATS: {@code vehicleModel} is the model asked for, as the backend named it; re-read every turn. */
         public Session(String pickupDate, String returnDate, String pickupBranchId, String returnBranchId,
                        Integer passengers, Long budgetVndTotal, String transmission, String askedField, String budgetPeriod) {
@@ -334,11 +347,65 @@ public class ChatVehicleSearch {
         var read = ChatVehicleModels.asked(s.vehicleModel(), models.get());
         String model = read == null ? null : read.display();
         return new Session(s.pickupDate(), s.returnDate(), s.pickupBranchId(), s.returnBranchId(), s.passengers(),
-            s.budgetVndTotal(), s.transmission(), s.askedField(), s.budgetPeriod(), model);
+            s.budgetVndTotal(), s.transmission(), s.askedField(), s.budgetPeriod(), model, s.qualityTags());
     }
 
+    /**
+     * P8: the approved amenity names Admin has created; null when the catalog cannot be read here (unit tests), and
+     * then every approved tag is taken as available.
+     */
+    @Autowired(required = false) private com.carrental.modules.vehicle.service.VehicleCatalogService amenityCatalog;
+    void amenityCatalog(com.carrental.modules.vehicle.service.VehicleCatalogService catalog) { this.amenityCatalog = catalog; }
+
+    /**
+     * P8: quality wishes ride along with the search: the approved tags read so far are kept in the session and put the
+     * cars carrying them first; nothing is hidden for lacking a tag. The reply says what was and was not sorted by.
+     */
     public Result run(Actor actor, String message, ChatContract.Criteria drafted, Session session,
                       List<RentalBranchCatalog.Item> active) {
+        var wishes = ChatQualityWishes.read(message);
+        var tags = ChatQualityWishes.merged(sanitize(session, ids(active)).qualityTags(), wishes.tags());
+        var known = knownTags(tags);
+        var r = search(actor, message, drafted, session, active, known);
+        var criteria = r.criteria() == null ? null : r.criteria().withQualityTags(tags);
+        String note = qualityNote(r, tags, known, wishes);
+        return new Result(r.intent(), note.isEmpty() ? r.reply() : r.reply() + " " + note, criteria, r.missing(), r.cards());
+    }
+
+    private List<String> knownTags(List<String> tags) {
+        if (tags.isEmpty() || amenityCatalog == null) return tags;
+        var names = amenityCatalog.publicCatalog().amenities().stream().map(a -> a.name()).toList();
+        return tags.stream().filter(names::contains).toList();
+    }
+
+    static String qualityNote(Result r, List<String> tags, List<String> known, ChatQualityWishes.Read wishes) {
+        var parts = new ArrayList<String>();
+        boolean searched = "SEARCH_VEHICLES".equals(r.intent()) && !r.cards().isEmpty()
+            && r.cards().stream().noneMatch(c -> c.reasonCodes().contains("CATALOG_PRICE"));
+        if (!known.isEmpty() && (searched || wishes.any())) {
+            String names = quoted(known);
+            if (!searched) parts.add("Mình ghi nhận mong muốn " + names + "; khi tìm theo lịch, xe có nhãn này được xếp trước.");
+            else if (r.cards().stream().anyMatch(c -> c.reasonCodes().stream().anyMatch(code -> code.startsWith(QUALITY_CODE))))
+                parts.add("Xe có nhãn " + names + " được xếp trước; xe chưa có nhãn vẫn hiện để bạn so sánh.");
+            else parts.add("Chưa xe nào trong kết quả có nhãn " + names + "; mình vẫn hiện các xe hợp lịch.");
+        }
+        var missingTags = tags.stream().filter(t -> !known.contains(t)).toList();
+        if (!missingTags.isEmpty() && (searched || wishes.any()))
+            parts.add("Hệ thống chưa có dữ liệu nhãn " + quoted(missingTags) + " nên chưa ưu tiên được theo ý này.");
+        if (!wishes.unsupported().isEmpty())
+            parts.add("Mình chưa lọc được theo: " + String.join("; ", wishes.unsupported()) + ".");
+        return String.join(" ", parts);
+    }
+
+    /** P8: the reason code of a car carrying a wished tag, followed by the tag name. */
+    static final String QUALITY_CODE = "QUALITY_MATCH:";
+
+    private static String quoted(List<String> names) {
+        return String.join(", ", names.stream().map(n -> "\"" + n + "\"").toList());
+    }
+
+    private Result search(Actor actor, String message, ChatContract.Criteria drafted, Session session,
+                          List<RentalBranchCatalog.Item> active, List<String> qualityTags) {
         var base = withReadModel(sanitize(session, ids(active)));
         var c = drafted == null ? new ChatContract.Criteria(null, null, null, null, null, null, null, List.of()) : drafted;
         var resolved = resolve(message, c, base, active);
@@ -360,7 +427,8 @@ public class ChatVehicleSearch {
         // L15: "thuê xe ở đà nẵng ngày 22/12/2026" names one branch with no end; the model may leave both ends empty.
         // With no branch yet in the search, the backend takes it as pickup; return defaults there below.
         if (pickupBranch == null && returnBranch == null && base.pickupBranchId() == null && base.returnBranchId() == null)
-            pickupBranch = resolver.barePlace(message, active);
+            // P8: wish phrases ("chạy êm không xóc") are not a negation of the place.
+            pickupBranch = resolver.barePlace(ChatQualityWishes.withoutWishes(message), active);
         Integer passengers = pick(resolved.passengers(), base.passengers(), undecided.contains("passengers"));
         Long budget = pick(resolved.budgetVndTotal(), base.budgetVndTotal(), undecided.contains("budgetVndTotal"));
         // REVIEW #7: "loại số nào cũng được" drops an earlier preference; not mentioning the gearbox keeps it.
@@ -441,8 +509,12 @@ public class ChatVehicleSearch {
             new RecommendationModels.Preferences(transmission, List.of())));
         RecommendationModels.Response found;
         try {
-            found = model != null && model.inCatalog()
-                ? recommendations.recommendChat(actor, request, "DAILY".equals(budgetPeriod), model.catalogName())
+            // P8: with no quality wish the search is exactly the one before P8.
+            String preferred = model != null && model.inCatalog() ? model.catalogName() : null;
+            found = !qualityTags.isEmpty()
+                ? recommendations.recommendChat(actor, request, "DAILY".equals(budgetPeriod), preferred, qualityTags)
+                : preferred != null
+                ? recommendations.recommendChat(actor, request, "DAILY".equals(budgetPeriod), preferred)
                 : recommendations.recommendChat(actor, request, "DAILY".equals(budgetPeriod));
         } catch (DomainException e) {
             if (e.status.value() == 400)
@@ -702,8 +774,11 @@ public class ChatVehicleSearch {
             s.askedField() != null && List.of("pickupDate", "returnDate", "pickupBranchId", "returnBranchId", "passengers", "budgetVndTotal").contains(s.askedField()) ? s.askedField() : null,
             s.budgetVndTotal() == null || s.budgetVndTotal() < 0 || s.budgetVndTotal() > 9007199254740991L
                 ? null : "DAILY".equals(s.budgetPeriod()) ? "DAILY" : "TOTAL",
-            s.vehicleModel() != null && s.vehicleModel().matches("[\\p{L}\\p{N} .-]{2,60}") ? s.vehicleModel() : null);
+            s.vehicleModel() != null && s.vehicleModel().matches("[\\p{L}\\p{N} .-]{2,60}") ? s.vehicleModel() : null,
+            s.qualityTags() == null ? null : nullIfEmpty(ChatQualityWishes.merged(s.qualityTags(), List.of())));
     }
+
+    private static List<String> nullIfEmpty(List<String> list) { return list.isEmpty() ? null : list; }
 
     private static String date(String value) {
         if (value == null || value.length() != 10) return null;

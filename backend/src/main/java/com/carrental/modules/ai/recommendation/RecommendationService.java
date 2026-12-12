@@ -67,6 +67,16 @@ public class RecommendationService {
      * cut to twenty, so a free car of that model is never dropped for cheaper ones.
      */
     public Response recommendChat(Actor actor, Request request, boolean dailyBudget, String preferredModel) {
+        return recommendChat(actor, request, dailyBudget, preferredModel, List.of());
+    }
+
+    /**
+     * P8: as above, and cars carrying more of the wished amenity names come next (after the model asked for); a car
+     * without them is never dropped. Each wished name a car carries adds the code QUALITY_MATCH:&lt;name&gt;.
+     */
+    public Response recommendChat(Actor actor, Request request, boolean dailyBudget, String preferredModel,
+                                  List<String> wishedAmenities) {
+        var wished = wishedAmenities == null ? List.<String>of() : wishedAmenities;
         requireChat(actor);
         var c = request.criteria();
         VehicleSearchService.Result available;
@@ -81,6 +91,7 @@ public class RecommendationService {
         var matching = seats.stream().filter(i -> c.budgetVndTotal() == null
             || (dailyBudget ? i.vehicle().dailyPrice() : i.rentalTotal()) <= c.budgetVndTotal())
             .sorted(Comparator.<VehicleSearchService.Item>comparingInt(i -> i.vehicle().name().equals(preferredModel) ? 0 : 1)
+                .thenComparingInt(i -> -carried(i, wished).size())
                 .thenComparingLong(i -> c.budgetVndTotal() == null
                 ? i.rentalTotal() : -(dailyBudget ? i.vehicle().dailyPrice() : i.rentalTotal()))
                 .thenComparing(i -> c.preferences() != null && c.preferences().transmission() != null
@@ -100,10 +111,18 @@ public class RecommendationService {
             if (c.passengers() != null) codes.add("ENOUGH_SEATS");
             if (c.budgetVndTotal() != null) codes.add(dailyBudget ? "WITHIN_DAILY_BUDGET" : "WITHIN_TOTAL_BUDGET");
             if (c.preferences() != null && v.transmission().equals(c.preferences().transmission())) codes.add("TRANSMISSION_MATCH");
+            carried(i, wished).forEach(name -> codes.add("QUALITY_MATCH:" + name));
             return new Item(v.id(), v.name(), v.seats(), v.transmission(), i.rentalDays(), i.rentalTotal(),
                 i.oneWayFee(), i.total(), 0, List.copyOf(codes));
         }).toList();
         return chatResponse(request, items, items.isEmpty() ? reason + alternative(c) : "", available.checkedAt());
+    }
+
+    /** The wished amenity names this car carries, in the wished order. */
+    private static List<String> carried(VehicleSearchService.Item i, List<String> wished) {
+        if (wished.isEmpty() || i.vehicle().amenities() == null) return List.of();
+        var names = i.vehicle().amenities().stream().map(a -> a.name()).toList();
+        return wished.stream().filter(names::contains).toList();
     }
 
     public record CatalogPrice(String vehicleId, String vehicleName, int seats, String transmission,
