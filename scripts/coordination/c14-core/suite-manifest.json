@@ -542,6 +542,25 @@
           "needs": "native-base"
         }
       ]
+    },
+    "routing-places": {
+      "description": "P7b: chat lists places along a branch route on the regional OSRM graph (registered OSRM fixture through ai3/run-routing-proof.py). Runs only with --live.",
+      "steps": [
+        {
+          "id": "native-base",
+          "kind": "native",
+          "suites": [
+            "EmailVerificationHttpTest"
+          ]
+        },
+        {
+          "id": "routing-places-chat",
+          "kind": "routing",
+          "live": "routing",
+          "needs": "native-base",
+          "script": "scripts/operations/verify-route-places-chat.cjs"
+        }
+      ]
     }
   }
 }
