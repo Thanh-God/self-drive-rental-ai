@@ -159,8 +159,8 @@ public class ChatVehicleSearch {
 
     private static boolean budgetOnly(String message) {
         return CriteriaResolver.chatBudget(message) != null && ChatService.fold(message).matches(
-            "(?:(?:(?:toi|minh|em) co|(?:tong )?ngan sach(?: la)?)\\s+)?[0-9]+(?:[.,][0-9]+)?\\s*"
-                + "(?:trieu|nghin|dong|vnd)(?:\\s*(?:moi ngay|mot ngay|/\\s*ngay))?");
+            "(?:(?:(?:toi|minh|em) co|(?:tong )?ngan sach(?: la)?)\\s+)?(?:[0-9]{1,3}\\s*tr[0-9]{1,3}|[0-9]+(?:[.,][0-9]+)?\\s*"
+                + "(?:trieu|nghin|dong|vnd|k|tr))(?:\\s*(?:moi ngay|mot ngay|/\\s*ngay))?");
     }
 
     /** P4-M4.4-F3: the model's criteria, with the full dates written in the message when the model gave none. */

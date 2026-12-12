@@ -174,6 +174,21 @@ class AiChatSearchHttpTest {
         assertTrue(tooLow.path("reply").asText().contains("2.400.000 đ"));
     }
 
+    @Test void p3ShortDailyAndTotalBudgetsFilterLikeTheLongUnits() throws Exception {
+        for (String budget : List.of(", dưới 1000k/ngày", ", 1tr mỗi ngày")) {
+            var daily = searchWithWrongModelLabel(budget);
+            assertEquals("DAILY", daily.path("criteria").path("budgetPeriod").asText(), budget);
+            assertEquals(1_000_000L, daily.path("criteria").path("budgetVndTotal").asLong(), budget);
+            assertEquals(2, daily.path("cards").size(), daily.toString());
+        }
+        var total = searchWithWrongModelLabel(", 3tr");
+        assertEquals("TOTAL", total.path("criteria").path("budgetPeriod").asText());
+        assertEquals(3_000_000L, total.path("criteria").path("budgetVndTotal").asLong());
+        assertEquals("v1", total.path("cards").get(0).path("vehicleId").asText());
+        var halves = searchWithWrongModelLabel(", 2tr6");
+        assertEquals(2_600_000L, halves.path("criteria").path("budgetVndTotal").asLong());
+    }
+
     @Test void ts7DailyBudgetSurvivesFollowUpAndNewUnqualifiedAmountBecomesTotal() throws Exception {
         String message = "Tôi có 1 triệu mỗi ngày, gợi ý xe";
         SCRIPT.put(message, JSON.writeValueAsString(Map.of("intent", "OUT_OF_SCOPE", "reply", "NGOAI_LE", "citations", List.of())));

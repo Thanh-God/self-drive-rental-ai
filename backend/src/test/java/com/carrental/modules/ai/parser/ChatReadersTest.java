@@ -38,6 +38,37 @@ class ChatReadersTest {
     }
 
     @Test
+    void p3ShortUnitsReadAsAmounts() {
+        assertEquals(700_000L, CriteriaResolver.chatBudget("dưới 700k/ngày"));
+        assertTrue(CriteriaResolver.chatDailyBudget("dưới 700k/ngày"));
+        assertEquals(700_000L, CriteriaResolver.chatBudget("700k mỗi ngày"));
+        assertEquals(700_000L, CriteriaResolver.chatBudget("700 k một ngày"));
+        assertEquals(3_000_000L, CriteriaResolver.statedBudget("ngân sách 3tr", false));
+        assertEquals(1_500_000L, CriteriaResolver.statedBudget("1tr5", true));
+        assertEquals(1_200_000L, CriteriaResolver.statedBudget("1tr2", true));
+        assertEquals(1_250_000L, CriteriaResolver.statedBudget("1tr25", true));
+        assertEquals(1_250_000L, CriteriaResolver.statedBudget("1tr250", true));
+        assertEquals(2_500_000L, CriteriaResolver.statedBudget("2tr5", true));
+        assertEquals(1_500_000L, CriteriaResolver.statedBudget("1.5tr", true));
+        assertEquals(1_500_000L, CriteriaResolver.statedBudget("1,5 tr", true));
+        assertEquals(700_000L, CriteriaResolver.statedBudget("không quá 700k", true));
+        assertEquals(2_000_000L, CriteriaResolver.statedBudget("tổng ngân sách 2tr", false));
+        for (String[] pair : new String[][]{{"tổng ngân sách 2tr cho cả chuyến", "tổng ngân sách 2 triệu cho cả chuyến"},
+                {"tôi dành 2tr cho cả chuyến", "tôi dành 2 triệu cho cả chuyến"}, {"tầm 800k thôi", "tầm 800 nghìn thôi"}})
+            assertEquals(CriteriaResolver.statedBudget(pair[1], false), CriteriaResolver.statedBudget(pair[0], false), pair[0]);
+    }
+
+    @Test
+    void p3ShortUnitsNeverInventAmounts() {
+        for (String text : List.of("7 chỗ", "xe 4k km", "4k km", "đi 300km", "2 người", "k có ngân sách", "ok",
+                "k cần", "k biết", "đi với 2 cụ", "700k hoặc 800k", "khoảng 700k hay 1tr", "2 hoặc 3tr"))
+            assertNull(CriteriaResolver.statedBudget(text, true), text);
+        assertNull(CriteriaResolver.statedBudget("700k", false), "a bare amount is not a stated total");
+        assertNull(CriteriaResolver.statedBudget("700k/ngày", true), "a daily rate is not a total");
+        assertNull(CriteriaResolver.statedBudget("tổng 2 hoặc 3tr", false));
+    }
+
+    @Test
     void budgetNeedsAStatedTotalOrAPlainAnswerToTheBudgetQuestion() {
         assertEquals(3_000_000L, CriteriaResolver.statedBudget("tổng ngân sách 3 triệu", false));
         assertNull(CriteriaResolver.statedBudget("3 triệu", false), "a bare amount is not a stated total");
