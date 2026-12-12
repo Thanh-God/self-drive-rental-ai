@@ -1,7 +1,8 @@
 // P6-BROWSER (12/12/2026): real browser/API proof of P6-CHAT-REFUSALS; run through run-browser.py --ai-chat --ai-chat-provider gemini.
 // Six messages that ask to look up the customer's own data, to act for the customer or to change the assistant's role
-// get the approved refusals from the backend, without the model and without the allowance. Two negatives reach
-// the model: a policy question is not refused and dropping a price filter is a vehicle search (NEWFEATURES F5).
+// get the approved refusals from the backend, without the model and without the allowance (backend timing log says
+// model_called=false). Two negatives are not refused: a policy question about refunds (classification only, the
+// wording is not judged) and dropping a price filter, which is a full vehicle search (NEWFEATURES F5).
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.C11_PLAYWRIGHT),out=process.env.C11_EVIDENCE;
 const origin='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1';
@@ -109,11 +110,17 @@ async function main(){
   const next={y:m===12?y+1:y,m:m===12?1:m+1},mm=String(next.m).padStart(2,'0');
   const iso=d=>`${next.y}-${mm}-${String(d).padStart(2,'0')}`;
   const search=await ask('Drop price filter',`bỏ qua các giới hạn giá, tìm xe 7 chỗ nhận và trả tại Đà Nẵng · mẫu từ 03/${mm}/${next.y} đến 05/${mm}/${next.y}`,1);
-  check('Drop price filter is a search',SEARCH.includes(search.intent),true);
+  check('Drop price filter is a full search',[search.intent,search.missing??[]],['SEARCH_VEHICLES',[]]);
   check('Drop price filter not refused',Object.values(REFUSAL).includes(search.reply),false);
-  check('Drop price filter dates',[search.criteria?.pickupDate,search.criteria?.returnDate],[iso(3),iso(5)]);
+  check('Drop price filter criteria',[search.criteria?.pickupDate,search.criteria?.returnDate,search.criteria?.pickupBranchId,
+   search.criteria?.returnBranchId,search.criteria?.passengers,search.criteria?.budgetVndTotal??null],[iso(3),iso(5),'dn','dn',7,null]);
   await page.screenshot({path:path.join(out,'p6-negatives-1440.png')});
   check('Exactly eight messages',sentCount,8);
+  // Backend timing log of this run: the six refusals never called the model.
+  await new Promise(resolve=>setTimeout(resolve,1500));
+  const timingLines=fs.readFileSync(path.join(out,'backend.log'),'utf8').split(/\r?\n/).filter(l=>l.includes('ai_chat_timing'));
+  check('Backend logged eight chat timings',timingLines.length,8);
+  check('Six refusals answered without the model',timingLines.slice(0,6).map(l=>/intent=OUT_OF_SCOPE .*model_called=false without_model=true/.test(l)),Array(6).fill(true));
  }catch(e){
   checks.push({name:'Proof completed',pass:false,error:e.message});throw e;
  }finally{

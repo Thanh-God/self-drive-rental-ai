@@ -17,7 +17,7 @@ const checks=[],errors=[],consoleErrors=[];
 function check(name,actual,expected=true){let pass=false;try{assert.deepEqual(actual,expected,name);pass=true;}finally{checks.push({name,actual,expected,pass});}}
 function sql(q){try{return cp.execFileSync('docker',['exec','-e','MYSQL_PWD='+dbPassword,fixture.name,'mysql','--default-character-set=utf8mb4','-uroot','-N','--raw',schema,'-e',q],{encoding:'utf8',windowsHide:true,timeout:15000}).trim();}catch{throw Error('Isolated SQL failed; private details withheld');}}
 async function http(method,url,body,token,expected){
- const r=await fetch(api+url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const r=await fetch(api+url,{signal:AbortSignal.timeout(30000),method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const text=await r.text();if(expected!==undefined)assert.equal(r.status,expected,method+' '+url+' '+text.slice(0,200));
  return {status:r.status,body:text?JSON.parse(text):null,text};
 }
@@ -92,12 +92,19 @@ async function main(){
   }
   const oneApproved=await quoteInUi('v3',16,18);
   check('One approved lapse plus one unapproved: quote 200',oneApproved.status,200);
+  const validTotal=JSON.parse(oneApproved.text).total;check('Valid total read from the quote',Number.isInteger(validTotal)&&validTotal>0,true);
 
   // 3) A second approved hold lapses (about 10 minutes ago): two in 24 hours, so every car is paused.
   const second=await book(a,trip('v1',20,22));
   await approve(second);lapse(second.id,sec(45)-10*60000);
-  const expected=paused(vnMinute(firstLapse+24*3600000));
-  check('Pause message rounds the minute up',expected.includes(vnMinute(firstLapse+24*3600000)),true);
+  // Independent of the helper above: the stored lapse time read back from MySQL ends in second 20, so the reopening
+  // time is that minute plus one, 24 hours later.
+  const stored=sql(`SELECT DATE_FORMAT(expires_at + INTERVAL 24 HOUR + INTERVAL 7 HOUR,'%Y-%m-%d %H:%i:%s') FROM bookings WHERE id='${first.id}'`);
+  check('Stored older lapse ends in second 20',stored.slice(17,19),'20');
+  const [ymd,hms]=stored.split(' '),[yy,mo,dd]=ymd.split('-'),[hh,mi]=hms.split(':').map(Number);
+  const up=new Date(Date.UTC(+yy,+mo-1,+dd,hh,mi+1)),pad=n=>String(n).padStart(2,'0');
+  const expected=paused(`${pad(up.getUTCHours())}:${pad(up.getUTCMinutes())} ${pad(up.getUTCDate())}/${pad(up.getUTCMonth()+1)}/${up.getUTCFullYear()}`);
+  check('Readback time equals the helper time',expected,paused(vnMinute(firstLapse+24*3600000)));
   for(const [vehicleId,from,to] of [['v3',16,18],['v1',25,27]]){
    const blocked=await quoteInUi(vehicleId,from,to);
    check(`Paused quote ${vehicleId} HTTP 409`,blocked.status,409);
@@ -105,10 +112,11 @@ async function main(){
    check(`Paused ${vehicleId} message visible`,await page.getByText(expected,{exact:true}).isVisible(),true);
   }
   await page.screenshot({path:path.join(out,'p5-paused-1440.png'),fullPage:true});
-  const bookingsBefore=sql("SELECT COUNT(*) FROM bookings WHERE user_id='demo-user'");
-  const create=await http('POST','/bookings',{...trip('v3',16,18),expectedTotal:1},a);
-  check('Paused request HTTP 409',[create.status,create.body?.message],[409,expected]);
-  check('Paused request wrote nothing',sql("SELECT COUNT(*) FROM bookings WHERE user_id='demo-user'"),bookingsBefore);
+  const writes=()=>sql("SELECT CONCAT((SELECT COUNT(*) FROM bookings WHERE user_id='demo-user'),':',(SELECT COUNT(*) FROM booking_status_history))");
+  const writesBefore=writes();
+  const create=await http('POST','/bookings',{...trip('v3',16,18),expectedTotal:validTotal},a);
+  check('Paused request with a valid total HTTP 409',[create.status,create.body?.message],[409,expected]);
+  check('Paused request wrote no booking and no history',writes(),writesBefore);
   const other=await http('POST','/bookings/quote',trip('v3',16,18),b);
   check('Another customer is not paused',[other.status,other.body?.message??null],[200,null]);
 

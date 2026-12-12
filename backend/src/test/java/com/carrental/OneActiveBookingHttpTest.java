@@ -496,6 +496,35 @@ class OneActiveBookingHttpTest {
         assertNotNull(createCalendarBooking(otherUserToken, "v1", pickup, ret).path("id").asText(), "another customer is not paused");
     }
 
+    /** FINALTEST (Codex): the window is (now-24h, now]; the pause ends exactly when the older lapse leaves it. */
+    @Test
+    void lapseWindowBoundariesAndSeveralLapsesUseTheSecondMostRecent() throws Exception {
+        var pickup = LocalDate.of(2026, 10, 26);
+        var ret = LocalDate.of(2026, 10, 28);
+        var quote = calendarInput("v1", pickup, ret, 1300000L);
+        String prefix = "Bạn đã để quá hạn đóng cọc 2 lần trong 24 giờ qua nên tạm thời chưa thể gửi yêu cầu thuê mới. Bạn có thể đặt lại sau ";
+        // A lapse exactly 24 hours ago is outside the window; one lapsing exactly now is inside: one counts, no pause.
+        lapsedHold(user.id(), 24 * 3600, true, false, "PENDING");
+        lapsedHold(user.id(), 0, true, false, "PENDING");
+        postJson("/api/v1/bookings/quote", userToken, quote, 200);
+        // One second inside the window: two count; the pause ends one second from now, shown rounded up (10:01 VN).
+        lapsedHold(user.id(), 24 * 3600 - 1, true, false, "PENDING");
+        assertEquals(prefix + "10:01 20/10/2026.", postJson("/api/v1/bookings/quote", userToken, quote, 409).path("message").asText());
+        Instant base = clock.value;
+        clock.value = base.plusSeconds(1); // that lapse leaves the window: requests reopen
+        postJson("/api/v1/bookings/quote", userToken, quote, 200);
+        clock.value = base;
+        // Four lapses in the window (24h-1s, 10h, 5h ago and now): the pause follows the second most recent, 5 hours
+        // ago, not the oldest; it still holds once the oldest has left the window.
+        lapsedHold(user.id(), 5 * 3600, true, false, "PENDING");
+        lapsedHold(user.id(), 10 * 3600, true, false, "PENDING");
+        String later = prefix + "05:00 21/10/2026."; // 5 hours before 10:00 20/10 VN, plus 24 hours
+        assertEquals(later, postJson("/api/v1/bookings/quote", userToken, quote, 409).path("message").asText());
+        clock.value = base.plusSeconds(1);
+        assertEquals(later, postJson("/api/v1/bookings/quote", userToken, quote, 409).path("message").asText(),
+            "with four lapses the second most recent, 5 hours ago, sets the reopening time");
+    }
+
     @Test
     void holdsNotApprovedReportedOrNoLongerPendingAndOldLapsesDoNotCount() throws Exception {
         lapsedHold(user.id(), 3600, false, false, "PENDING");   // Staff never approved the deposit
