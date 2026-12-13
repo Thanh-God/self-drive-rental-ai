@@ -104,7 +104,7 @@ async function main(){
   // 2. An approved question: Gemini is refused by the daily limit; the approved entry, not charged.
   const known=await ask('Fallback approved question','Nhận và trả xe ở đâu?',0);
   check('Fallback approved intent',known.body.intent,'ANSWER');
-  check('Fallback approved citation',known.body.citations,['K-D01']);
+  check('Fallback approved citation',(known.body.citations||[]).map(c=>c.id),['K-D01']);
   check('Fallback approved notice',known.body.reply.endsWith('\n\n'+BUSY),true);
   await page.screenshot({path:path.join(out,'fallback-approved-1440.png')});
 
@@ -128,13 +128,13 @@ async function main(){
   await newTrip().click();
   const unknown=await ask('Fallback no information','Xe bên bạn có được rửa sạch trước khi giao không',0);
   check('Fallback no-info intent',unknown.body.intent,'ANSWER');
-  check('Fallback no-info no citation',unknown.body.citations,[]);
+  check('Fallback no-info no citation',(unknown.body.citations||[]).map(c=>c.id),[]);
   check('Fallback no-info notice',unknown.body.reply.includes('Trợ lý AI tạm thời không khả dụng'),true);
 
   // 6. A2.2: a branch question never reaches the model.
   const branch=await ask('Branch question','Sài Gòn có chi nhánh không',0);
   check('Branch intent',branch.body.intent,'ANSWER');
-  check('Branch citation',branch.body.citations,['K-D01']);
+  check('Branch citation',(branch.body.citations||[]).map(c=>c.id),['K-D01']);
   check('Branch reply',branch.body.reply.startsWith('Hiện KDrive chưa có chi nhánh ở TP. Hồ Chí Minh.'),true);
   check('Branch no notice',branch.body.reply.includes('Trợ lý AI'),false);
   await page.screenshot({path:path.join(out,'branch-question-1440.png')});
