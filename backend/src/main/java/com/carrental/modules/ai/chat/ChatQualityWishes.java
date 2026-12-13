@@ -150,11 +150,14 @@ final class ChatQualityWishes {
             for (var part : sentence) {
                 if (!part.any()) continue;
                 boolean no = allDeclined || part.declined();
-                for (var tag : part.tagged().keySet()) (no ? declined : wanted).add(tag);
+                // The customer's last word on a tag stands: "cần cốp rộng. thôi không cần cốp rộng nữa" declines it.
+                for (var tag : part.tagged().keySet()) {
+                    (no ? declined : wanted).add(tag);
+                    (no ? wanted : declined).remove(tag);
+                }
                 if (!no) unsupported.addAll(part.unsupported().keySet());
             }
         }
-        declined.removeAll(wanted);
         return new Read(TAGS.stream().filter(wanted::contains).toList(), List.copyOf(unsupported),
             TAGS.stream().filter(declined::contains).toList());
     }
@@ -184,17 +187,16 @@ final class ChatQualityWishes {
     static final String OTHER_WISHES = "các mong muốn khác của bạn";
 
     /**
-     * P8-MODEL (Claude + Codex, 13/12/2026): the model's reading decides each tag it names; a tag it does not name is
-     * taken from the rules; with no reading from the model the rules decide alone. An outside wish the model noticed
-     * but the rules cannot name is shown with a general name.
+     * P8-MODEL (Claude + Codex, 13/12/2026; changed after the review the same day): when the model gave a reading it
+     * decides every tag, "no wish" included (a story about an earlier rental); the rules decide only when the model gave
+     * none (8-key criteria, scripted model). An outside wish is shown with the rules' approved name when they found
+     * one, otherwise a general name; never the model's words.
      */
     static Read combine(Read rules, ChatContract.Quality model) {
         if (model == null) return rules;
-        var named = new java.util.HashSet<String>(model.wanted());
-        named.addAll(model.declined());
-        var wanted = TAGS.stream().filter(t -> model.wanted().contains(t) || rules.tags().contains(t) && !named.contains(t)).toList();
-        var declined = TAGS.stream().filter(t -> model.declined().contains(t) || rules.declined().contains(t) && !named.contains(t)).toList();
-        var unsupported = !rules.unsupported().isEmpty() || !model.other() ? rules.unsupported() : List.of(OTHER_WISHES);
+        var wanted = TAGS.stream().filter(model.wanted()::contains).toList();
+        var declined = TAGS.stream().filter(t -> model.declined().contains(t) && !model.wanted().contains(t)).toList();
+        var unsupported = !model.other() ? List.<String>of() : rules.unsupported().isEmpty() ? List.of(OTHER_WISHES) : rules.unsupported();
         return new Read(wanted, unsupported, declined);
     }
 

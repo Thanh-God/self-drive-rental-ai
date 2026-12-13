@@ -118,23 +118,45 @@ class ChatQualityWishesTest {
         assertEquals("thue xe o hue", ChatQualityWishes.withoutWishes("thuê xe ở Huế, cốp to nhưng không cần ghế êm"));
     }
 
-    // P8-MODEL: the model decides each tag it names; the rules fill the rest; no reading from the model leaves the rules.
+    // P8-MODEL, after the 13/12 review: a reading from the model decides every tag, "no wish" included; with no reading
+    // the rules decide. An outside wish keeps the rules' approved name, otherwise a general one, never the model's words.
     @Test
-    void theModelDecidesTheTagsItNamesAndTheRulesTheRest() {
+    void theModelsReadingDecidesAndTheRulesOnlyStandInWhenThereIsNone() {
         assertEquals(List.of(), ChatQualityWishes.read("legroom thoải mái nha").tags(), "the rules alone miss this wording");
         var rules = ChatQualityWishes.read("cần cốp rộng, không cần ghế êm");
-        assertSame(rules, ChatQualityWishes.combine(rules, null));
-        var model = new ChatContract.Quality(List.of(FUEL), List.of(TRUNK), false);
-        var both = ChatQualityWishes.combine(rules, model);
-        assertEquals(List.of(FUEL), both.tags(), "the model's decline of the trunk wins over the rules' reading");
-        assertEquals(List.of(SEATS, TRUNK), both.declined(), "the seats decline the model did not name comes from the rules");
+        assertEquals(List.of(TRUNK), rules.tags());
+        assertSame(rules, ChatQualityWishes.combine(rules, null), "no reading from the model: the rules decide");
+        var both = ChatQualityWishes.combine(rules, new ChatContract.Quality(List.of(FUEL), List.of(TRUNK), false));
+        assertEquals(List.of(FUEL), both.tags());
+        assertEquals(List.of(TRUNK), both.declined(), "the seats decline the model did not give is not added from the rules");
+
+        String story = "Tìm xe cho chuyến này. Lần trước tôi thuê xe có cốp rộng và camera.";
+        assertEquals(List.of(TRUNK), ChatQualityWishes.read(story).tags(), "the rules take the story for a wish");
+        var calm = ChatQualityWishes.combine(ChatQualityWishes.read(story), new ChatContract.Quality(List.of(), List.of(), false));
+        assertEquals(List.of(), calm.tags(), "the model read a story: no tag");
+        assertEquals(List.of(), calm.unsupported(), "and no outside wish to report");
+
         var none = ChatQualityWishes.combine(ChatQualityWishes.read("tìm xe ở Huế"), new ChatContract.Quality(List.of(SEATS), List.of(), true));
         assertEquals(List.of(SEATS), none.tags());
         assertEquals(List.of(ChatQualityWishes.OTHER_WISHES), none.unsupported(), "the model's own words are never shown");
         var named = ChatQualityWishes.combine(ChatQualityWishes.read("muốn xe cách âm"), new ChatContract.Quality(List.of(), List.of(), true));
         assertEquals(List.of("cách âm, yên tĩnh"), named.unsupported(), "a wish the rules can name keeps its name");
-        assertEquals(List.of(), ChatQualityWishes.combine(ChatQualityWishes.read("muốn xe cách âm"),
-            new ChatContract.Quality(List.of(), List.of(), false)).unsupported().stream().filter(n -> n.equals(ChatQualityWishes.OTHER_WISHES)).toList());
+        var both2 = ChatQualityWishes.combine(rules, new ChatContract.Quality(List.of(SEATS), List.of(SEATS), false));
+        assertEquals(List.of(SEATS), both2.tags(), "wanted wins if a tag reached both lists");
+        assertEquals(List.of(), both2.declined());
+    }
+
+    // Review 13/12: the customer's last word on a tag stands, both ways, in one message.
+    @Test
+    void theLastWordOnATagInOneMessageStands() {
+        var dropped = ChatQualityWishes.read("Cần cốp rộng. Thôi không cần cốp rộng nữa.");
+        assertEquals(List.of(), dropped.tags());
+        assertEquals(List.of(TRUNK), dropped.declined());
+        var back = ChatQualityWishes.read("Không cần cốp rộng. À mà thôi, cần cốp rộng nha.");
+        assertEquals(List.of(TRUNK), back.tags());
+        assertEquals(List.of(), back.declined());
+        assertEquals(List.of(), ChatQualityWishes.merged(List.of(TRUNK), dropped.tags(), dropped.declined()),
+            "a tag kept from the search is dropped by the last word");
     }
 
     @Test

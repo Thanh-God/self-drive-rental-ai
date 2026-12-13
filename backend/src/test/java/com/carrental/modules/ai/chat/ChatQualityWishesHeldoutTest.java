@@ -80,8 +80,18 @@ class ChatQualityWishesHeldoutTest {
         return out;
     }
 
+    /** SHA-256 of the text with LF line ends, as the sets were locked. */
+    static String sha256(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(text.replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
     static List<Case> cases(Set8 set) throws IOException {
         var text = Files.readString(dataset(set), StandardCharsets.UTF_8);
+        // Review 13/12: every reader of a set, the live measure included, refuses labels that differ from the lock.
+        assertEquals(set.sha256(), sha256(text), set.dir() + " differs from its locked labels");
         assertFalse(text.startsWith("﻿"), "no BOM");
         var rows = csv(text);
         assertEquals(HEADER, rows.get(0), "header");
@@ -195,9 +205,7 @@ class ChatQualityWishesHeldoutTest {
     @Test
     void theSetsAreLocked() throws Exception {
         for (var set : SETS) {
-            var text = Files.readString(dataset(set), StandardCharsets.UTF_8).replace("\r\n", "\n");
-            var digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            assertEquals(set.sha256(), java.util.HexFormat.of().formatHex(digest), set.dir());
+            assertEquals(set.sha256(), sha256(Files.readString(dataset(set), StandardCharsets.UTF_8)), set.dir());
         }
     }
 

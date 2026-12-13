@@ -30,8 +30,17 @@ trước lần chấm đầu; không chỉnh luật theo bộ này.
 | Sau P8-RULES (030e5a39) | 46/140 (32,9%) | 66/140 | 119/140 | 117/140 |
 | P8-MODEL, chỉ Gemini (210010be) | 132/140 | 135/140 | 138/140 | 136/140 |
 | P8-MODEL, kết hợp như backend (210010be) | 130/140 (92,9%) | 133/140 | 138/140 | 136/140 |
+| Sau review 13/12, luật | 46/140 (32,9%) | 66/140 | 119/140 | 117/140 |
+| Sau review 13/12, chỉ Gemini | 132/140 | 135/140 | 138/140 | 136/140 |
+| Sau review 13/12, kết hợp như backend | 130/140 (92,9%) | 133/140 | 138/140 | 136/140 |
 
 P8-MODEL đo bằng Gemini thật (gemini-3.5-flash-lite, mỗi câu hỏi một lần) qua `ChatQualityWishesLiveIT` và
 `scripts/ai/evaluation/run_p8_live.py`: tin nhắn được hỏi như câu tiếp theo của một lượt tìm xe, có đoạn kiến thức như
-khi chạy thật. Dòng "kết hợp" là cách backend dùng: Gemini quyết các nhãn nó nêu, luật bổ sung phần còn lại, Gemini
-lỗi thì dùng luật. Prompt không chỉnh theo bộ này. Đây là số đo một lần chạy, có thể dao động giữa các lần gọi.
+khi chạy thật. Prompt không chỉnh theo bộ này. Đây là số đo một lần chạy, có thể dao động giữa các lần gọi.
+
+Sau review 13/12 (cùng ngày): khi Gemini có trả cách đọc thì Gemini quyết mọi nhãn, kể cả "không có mong muốn"; luật chỉ
+dùng khi Gemini không trả cách đọc (ví dụ câu hỏi thủ tục). Luật lấy ý cuối cùng của khách cho từng nhãn trong một tin.
+Lần gọi Gemini lỗi tính là sai cho cả "chỉ Gemini" và "kết hợp", vì khách nhận thông báo lỗi chứ không nhận cách đọc của
+luật. Các dòng "sau review" chấm lại từ câu trả lời Gemini đã ghi (`-Dp8.replay`), không gọi lại; v2 lấy lần đo sau
+P8-CITE (cbd8b78c), v3 lần đo của P8-MODEL. Bộ chấm kiểm SHA của CSV mỗi lần nạp. Các dòng P8-MODEL cũ giữ để đối chiếu;
+chúng tính lỗi Gemini theo luật nên hơi cao hơn thực tế.
