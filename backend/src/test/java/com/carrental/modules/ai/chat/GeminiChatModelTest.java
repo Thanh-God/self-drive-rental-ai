@@ -100,6 +100,27 @@ class GeminiChatModelTest {
         return error;
     }
 
+    @Test void providerStatusDistinguishesSuccessfulHttpFromNoResponse() throws Exception {
+        raw.set("invalid-json");
+        var malformed = assertThrows(GeminiChatModel.CallFailure.class, this::ask);
+        assertEquals(200, malformed.providerStatus);
+        assertEquals(AiDiagnostics.Cause.ENVELOPE_INVALID, malformed.cause);
+        reply("{}");
+        var schema = assertThrows(GeminiChatModel.CallFailure.class, this::ask);
+        assertEquals(200, schema.providerStatus);
+        assertEquals(AiDiagnostics.Cause.SCHEMA_INVALID, schema.cause);
+        var unavailable = new GeminiChatModel(JSON, "", MODEL, endpoint, Duration.ofSeconds(2),
+            new GeminiDailyLimit(Clock.systemUTC(), 100, 100), capacity, diagnostics);
+        var disabled = assertThrows(GeminiChatModel.CallFailure.class,
+            () -> unavailable.ask(prompt(), AiRequestDeadline.start(), HINTS));
+        assertEquals(0, disabled.providerStatus);
+        delay.set(1000);
+        model = create(100, Clock.systemUTC(), Duration.ofMillis(100));
+        var timeout = assertThrows(GeminiChatModel.CallFailure.class, this::ask);
+        assertEquals(0, timeout.providerStatus);
+        assertEquals(AiDiagnostics.Cause.PROVIDER_TIMEOUT, timeout.cause);
+    }
+
     @Test void answerAndWireContract() {
         var answer = ask();
         assertEquals("ANSWER", answer.intent()); assertEquals(List.of("K-B04"), answer.citations());
@@ -245,6 +266,7 @@ class GeminiChatModelTest {
         var logger = (Logger) LoggerFactory.getLogger(AiDiagnostics.class); logger.addAppender(log);
         try {
             var failure = error(expected, String.valueOf(providerCode));
+            assertEquals(providerCode, assertInstanceOf(GeminiChatModel.CallFailure.class, failure).providerStatus);
             assertEquals(1, requests.size(), "only HTTP 503 is tried again");
             assertFalse(failure.toString().contains("raw-sensitive-body"));
             assertFalse(log.list.isEmpty());
@@ -289,6 +311,7 @@ class GeminiChatModelTest {
         statuses.add(503); statuses.add(503); statuses.add(503); statuses.add(200);
         var failure = error(503, "(503)");
         assertEquals(GeminiChatModel.OVERLOADED, failure.getMessage());
+        assertEquals(503, assertInstanceOf(GeminiChatModel.CallFailure.class, failure).providerStatus);
         assertTrue(failure.getMessage().contains("chưa bị tính lượt"), "the customer learns the question was not counted");
         assertEquals(3, requests.size());
     }
@@ -379,7 +402,9 @@ class GeminiChatModelTest {
     }
 
     @Test void bodyBoundTimeoutAndExpiredDeadline() {
-        raw.set("x".repeat(32769)); error(503, "không đúng định dạng");
+        raw.set("x".repeat(32769));
+        assertEquals(200, assertInstanceOf(GeminiChatModel.CallFailure.class,
+            error(503, "không đúng định dạng")).providerStatus);
         assertTrue(diagnostics.snapshot().stream().anyMatch(e -> e.cause() == AiDiagnostics.Cause.RESPONSE_TOO_LARGE));
         delay.set(250);
         model = create(200, Clock.systemUTC(), Duration.ofMillis(50));

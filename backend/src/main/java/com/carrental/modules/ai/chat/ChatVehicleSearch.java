@@ -176,6 +176,15 @@ public class ChatVehicleSearch {
                 + "(?:trieu|nghin|dong|vnd|k|tr))(?:\\s*(?:moi ngay|mot ngay|/\\s*ngay))?");
     }
 
+    /** Model-failure draft: only explicit text; a lone branch is pickup unless the message speaks of return. */
+    public ChatContract.Criteria ruleDraft(String message, List<RentalBranchCatalog.Item> active) {
+        var names = resolver.mentioned(message, active).names();
+        String pickup = names.size() == 1 && !CriteriaResolver.speaksOfReturn(message) ? names.get(0) : null;
+        return withTextDates(new ChatContract.Criteria(null, null, pickup, null,
+            CriteriaResolver.statedPassengers(message, false), CriteriaResolver.chatBudget(message),
+            CriteriaResolver.statedTransmission(message), List.of()), message);
+    }
+
     /** P4-M4.4-F3: the model's criteria, with the full dates written in the message when the model gave none. */
     public static ChatContract.Criteria withTextDates(ChatContract.Criteria drafted, String message) {
         var c = drafted == null ? new ChatContract.Criteria(null, null, null, null, null, null, null, List.of()) : drafted;

@@ -149,6 +149,7 @@ public class GeminiChatModel implements ChatModel {
     private <T> T call(String system, List<Map<String, Object>> contents, Map<String, Object> schema,
                        AiRequestDeadline deadline, Function<JsonNode, T> validator) {
         AiDiagnostics.Cause cause = AiDiagnostics.Cause.UNKNOWN;
+        var providerStatus = new java.util.concurrent.atomic.AtomicInteger();
         try {
             if (key == null) throw failure(HttpStatus.SERVICE_UNAVAILABLE, AiDiagnostics.Cause.DISABLED, NOT_CONFIGURED);
             deadline.requireRemaining();
@@ -165,7 +166,7 @@ public class GeminiChatModel implements ChatModel {
                         "Trợ lý AI đang nhận quá nhiều câu hỏi; vui lòng thử lại sau khoảng một phút.");
                     case NONE -> { }
                 }
-                var response = send(payload, deadline);
+                var response = send(payload, deadline, providerStatus);
                 // RT-GEM-RETRY, DEMO-H3: Google answers 503 when the model is briefly overloaded; up to two more
                 // tries after growing pauses, each counted against the same daily and per-minute limits. A refused
                 // slot or a request budget too short for the pause keeps the last 503.
@@ -176,7 +177,7 @@ public class GeminiChatModel implements ChatModel {
                     Thread.sleep(pause.toMillis());
                     deadline.requireRemaining();
                     if (daily.tryAcquire() != GeminiDailyLimit.Refusal.NONE) break;
-                    response = send(payload, deadline);
+                    response = send(payload, deadline, providerStatus);
                 }
                 int status = response.status();
                 if (status == 503) throw failure(HttpStatus.SERVICE_UNAVAILABLE, AiDiagnostics.Cause.PROVIDER_HTTP,
@@ -213,7 +214,7 @@ public class GeminiChatModel implements ChatModel {
             }
         } catch (Failure error) {
             cause = error.cause;
-            throw new CallFailure(error.status, error.getMessage(), cause);
+            throw new CallFailure(error.status, error.getMessage(), cause, providerStatus.get());
         } catch (AiProviderCapacity.CapacityExceededException error) {
             cause = AiDiagnostics.Cause.CAPACITY;
             throw new CallFailure(HttpStatus.TOO_MANY_REQUESTS, "Gemini đang trả lời câu hỏi khác; vui lòng thử lại.", cause);
@@ -225,7 +226,7 @@ public class GeminiChatModel implements ChatModel {
                 AiDiagnostics.Cause.PROVIDER_TIMEOUT, AiDiagnostics.Cause.INTERRUPTED).contains(cause);
             throw new CallFailure(HttpStatus.SERVICE_UNAVAILABLE, timed
                 ? "Gemini không phản hồi kịp hoặc lỗi máy chủ (quá thời gian)."
-                : "Gemini trả phản hồi không đúng định dạng.", cause);
+                : "Gemini trả phản hồi không đúng định dạng.", cause, providerStatus.get());
         } finally {
             diagnostics.record(deadline.operation(), AiDiagnostics.Provider.GEMINI, model, cause, deadline.elapsedNanos());
         }
@@ -285,9 +286,11 @@ public class GeminiChatModel implements ChatModel {
         return Map.of("type", "OBJECT", "properties", properties, "required", List.copyOf(properties.keySet()));
     }
 
-    private LocalHttp.Response send(String payload, AiRequestDeadline deadline) throws Exception {
+    private LocalHttp.Response send(String payload, AiRequestDeadline deadline,
+                                    java.util.concurrent.atomic.AtomicInteger providerStatus) throws Exception {
+        providerStatus.set(0);
         try {
-            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline, providerStatus::set);
         } catch (Exception error) {
             if (AiDiagnostics.transportCause(error) != AiDiagnostics.Cause.CONNECT
                 || deadline.remaining().compareTo(CONNECT_RETRY_PAUSE) <= 0) throw error;
@@ -295,7 +298,7 @@ public class GeminiChatModel implements ChatModel {
                 AiDiagnostics.Cause.CONNECT, deadline.elapsedNanos());
             Thread.sleep(CONNECT_RETRY_PAUSE.toMillis());
             deadline.requireRemaining();
-            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline);
+            return LocalHttp.send(client, request(payload, deadline), timeout, 32768, deadline, providerStatus::set);
         }
     }
 
@@ -347,8 +350,13 @@ public class GeminiChatModel implements ChatModel {
     /** RT-P1-CONFIRM3: the error callers see, as before, carrying the cause the diagnostics recorded. */
     static final class CallFailure extends DomainException {
         final AiDiagnostics.Cause cause;
+        /** Actual provider HTTP status, or zero when no HTTP response is available. */
+        final int providerStatus;
         CallFailure(HttpStatus status, String message, AiDiagnostics.Cause cause) {
-            super(status, message); this.cause = cause;
+            this(status, message, cause, 0);
+        }
+        CallFailure(HttpStatus status, String message, AiDiagnostics.Cause cause, int providerStatus) {
+            super(status, message); this.cause = cause; this.providerStatus = providerStatus;
         }
     }
 

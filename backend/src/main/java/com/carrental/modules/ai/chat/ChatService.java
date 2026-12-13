@@ -6,6 +6,7 @@ import com.carrental.modules.ai.AiRequestDeadline;
 import com.carrental.security.Actor;
 import com.carrental.security.VerifiedEmailGuard;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import com.carrental.modules.ai.knowledge.KnowledgeBase;
 import com.carrental.modules.ai.knowledge.KnowledgeRetriever;
 import com.carrental.modules.ai.parser.CriteriaResolver;
@@ -99,7 +100,19 @@ public class ChatService {
         /** FT1: asks whether a pickup at one branch and a return at another is allowed; the route entry, without the model. */
         ROUTE_QUESTION,
         /** A2.2: asks where KDrive has branches; the ACTIVE branches and the approved rule, without the model or the allowance. */
-        BRANCH_QUESTION
+        BRANCH_QUESTION,
+        /** A permitted model failure was handled by backend rules without charging the customer's allowance. */
+        MODEL_FAILURE_FALLBACK,
+        /** Model failure followed by the approved injection refusal. */
+        FALLBACK_REFUSAL,
+        /** Model failure followed by an exact approved question's text. */
+        FALLBACK_KNOWLEDGE,
+        /** Model failure followed by a vehicle search using only criteria read by rules. */
+        FALLBACK_SEARCH,
+        /** Model failure with an unreadable revision: ask again and retain the search criteria. */
+        FALLBACK_ASK_AGAIN,
+        /** Model failure with no grounded answer: offer the approved no-information reply. */
+        FALLBACK_NO_INFO
     }
     /** FT1: the approved entry on picking up at one branch and returning at another. */
     static final String ROUTE_ENTRY = "K-D02";
@@ -214,6 +227,7 @@ public class ChatService {
     private final ChatPromptBuilder builder;
     private final ObjectProvider<ChatModel> model;
     private final AiDailyQuota quota;
+    private final boolean fallbackEnabled;
     @Autowired private VerifiedEmailGuard emailVerification;
     /** P7b: lists catalog places along a branch-to-branch route; absent in unit tests built without Spring. */
     @Autowired(required = false) private TripRouteService routes;
@@ -239,10 +253,18 @@ public class ChatService {
         this(knowledge, retriever, builder, model, quota, search, timings, new ChatGaps(java.time.Clock.systemUTC()));
     }
 
-    @Autowired
     public ChatService(KnowledgeBase knowledge, KnowledgeRetriever retriever, ChatPromptBuilder builder,
                        ObjectProvider<ChatModel> model, AiDailyQuota quota, ChatVehicleSearch search,
                        ChatTimings timings, ChatGaps gaps) {
+        this(knowledge, retriever, builder, model, quota, search, timings, gaps, false);
+    }
+
+    @Autowired
+    public ChatService(KnowledgeBase knowledge, KnowledgeRetriever retriever, ChatPromptBuilder builder,
+                       ObjectProvider<ChatModel> model, AiDailyQuota quota, ChatVehicleSearch search,
+                       ChatTimings timings, ChatGaps gaps,
+                       @Value("${app.ai-chat-fallback-enabled:false}") boolean fallbackEnabled) {
+        this.fallbackEnabled = fallbackEnabled;
         this.timings = timings;
         this.gaps = Objects.requireNonNull(gaps);
         this.knowledge = knowledge;
@@ -359,7 +381,7 @@ public class ChatService {
             timings.add(clock.finish(answer.intent(), 200));
             timings.trace(clock.trace(answer.intent(), answer.guards()));
             gaps.record(answer, knowledge.fallbackReply());
-            return answer;
+            return withFallbackNotice(answer);
         } catch (DomainException e) {
             timings.add(clock.finish(null, e.status.value()));
             throw e;
@@ -525,11 +547,78 @@ public class ChatService {
         // D4: the question counts once the backend has a complete answer for it. A backend failure after the model
         // replied (checks, vehicle search) gives the question back; the customer leaving afterwards does not.
         try (var held = quota.reserve(actor)) {
-            var drafted = ask(engine, prompt, deadline, hints, clock);
+            ChatContract.Reply drafted;
+            try {
+                drafted = ask(engine, prompt, deadline, hints, clock);
+            } catch (GeminiChatModel.CallFailure failure) {
+                if (!fallbackEnabled || !canFallback(failure, deadline)) throw failure;
+                return afterModelFailure(message, injection, guards, actor, session, active, clock);
+            }
             var answer = finish(drafted, prompt, message, injection, guards, actor, session, active, clock, deadline);
             held.commit();
             return answer;
         }
+    }
+
+    private static boolean canFallback(GeminiChatModel.CallFailure failure, AiRequestDeadline deadline) {
+        if (Thread.currentThread().isInterrupted()) return false;
+        boolean eligible = switch (failure.cause) {
+            case QUOTA, DAILY_LIMIT, CAPACITY, CONNECT, PROVIDER_TIMEOUT, ENVELOPE_INVALID,
+                 SCHEMA_INVALID, RESPONSE_TOO_LARGE -> true;
+            case PROVIDER_HTTP -> failure.providerStatus >= 500;
+            default -> false;
+        };
+        if (!eligible) return false;
+        try {
+            return deadline.remaining().compareTo(java.time.Duration.ZERO) > 0;
+        } catch (AiRequestDeadline.DeadlineExceededException expired) {
+            return false;
+        }
+    }
+
+    private Answer afterModelFailure(String message, boolean injection, List<Guard> guards, Actor actor,
+                                     ChatVehicleSearch.Session session, List<RentalBranchCatalog.Item> active,
+                                     ChatTimings.Clock clock) {
+        guards.add(Guard.MODEL_FAILURE_FALLBACK);
+        if (injection) {
+            guards.add(Guard.FALLBACK_REFUSAL);
+            return done("OUT_OF_SCOPE", refusal("K-G01"), List.of(), guards);
+        }
+        String approved = approvedQuestions.get(questionKey(message));
+        if (approved != null) {
+            guards.add(Guard.FALLBACK_KNOWLEDGE);
+            return done("ANSWER", approvedText(List.of(approved)), List.of(approved), guards);
+        }
+        ChatContract.Criteria draft = null;
+        if (search != null) {
+            if (session == null && search.plainSearchRequest(message, active)) draft = search.ruleDraft(message, active);
+            else if (session != null) draft = search.revisionInSearch(message, session, active);
+        }
+        if (draft != null) {
+            guards.add(Guard.FALLBACK_SEARCH);
+            var found = run(actor, message, draft, session, active, clock);
+            return new Answer(found.intent(), found.reply(), List.of(), knowledge.version(), List.copyOf(guards),
+                found.criteria(), found.missing(), found.cards());
+        }
+        if (session != null) {
+            guards.add(Guard.FALLBACK_ASK_AGAIN);
+            return done("CLARIFY", "Trợ lý AI đang bận nên mình chưa hiểu thay đổi của bạn. Bạn ghi rõ ngày, chi nhánh, số người hoặc ngân sách muốn đổi giúp mình nhé.",
+                List.of(), guards);
+        }
+        guards.add(Guard.FALLBACK_NO_INFO);
+        return done("ANSWER", knowledge.fallbackReply(), List.of(), guards);
+    }
+
+    /** Append only after suggestions, follow-ups and gap accounting have seen the original approved wording. */
+    private static Answer withFallbackNotice(Answer answer) {
+        if (!answer.guards().contains(Guard.MODEL_FAILURE_FALLBACK)) return answer;
+        boolean noInfo = answer.guards().contains(Guard.FALLBACK_NO_INFO) || answer.guards().contains(Guard.FALLBACK_ASK_AGAIN);
+        String notice = noInfo
+            ? (answer.options().isEmpty() ? "Trợ lý AI tạm thời không khả dụng; bạn thử lại sau ít phút nhé."
+                : "Trợ lý AI tạm thời không khả dụng; bạn có thể chọn nội dung có sẵn bên dưới.")
+            : "Trợ lý AI đang bận nên mình trả lời theo dữ liệu có sẵn.";
+        return new Answer(answer.intent(), answer.reply() + "\n\n" + notice, answer.citations(), answer.knowledgeVersion(),
+            answer.guards(), answer.criteria(), answer.missing(), answer.cards(), answer.options(), answer.followUps(), answer.routePlaces());
     }
 
     private static ChatContract.Reply ask(ChatModel engine, ChatPromptBuilder.Prompt prompt, AiRequestDeadline deadline,

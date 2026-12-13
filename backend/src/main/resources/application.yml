@@ -60,6 +60,7 @@ app:
   ai-recommendation-enabled: ${AI_RECOMMENDATION_ENABLED:false}
   # G1 (RT-GEM-CHAT): Gemini is the default chat model (free tier); AI_CHAT_PROVIDER=none turns the chat model off.
   ai-chat-provider: ${AI_CHAT_PROVIDER:gemini}
+  ai-chat-fallback-enabled: ${AI_CHAT_FALLBACK_ENABLED:false}
   # Read here (not only by @Value) so launchers that pass application.yml variables also pass the key.
   gemini-api-key: ${GEMINI_API_KEY:}
   gemini-chat-model: ${GEMINI_CHAT_MODEL:gemini-3.5-flash-lite}
