@@ -30,3 +30,10 @@ khóa SHA-256 trước lần chấm đầu; không chỉnh luật theo bộ này
 |---|---|---|---|---|
 | Trước P8-RULES (HEAD ffa85d57) | 30/135 | 51/135 | - | - |
 | Sau P8-RULES (13/12/2026) | 60/135 (44,4%) | 74/135 | 122/135 | 121/135 |
+| P8-MODEL, chỉ Gemini (210010be) | 129/135 | 131/135 | 134/135 | 132/135 |
+| P8-MODEL, kết hợp như backend (210010be) | 129/135 (95,6%) | 130/135 | 134/135 | 134/135 |
+
+P8-MODEL đo bằng Gemini thật (gemini-3.5-flash-lite, mỗi câu hỏi một lần) qua `ChatQualityWishesLiveIT` và
+`scripts/ai/evaluation/run_p8_live.py`: tin nhắn được hỏi như câu tiếp theo của một lượt tìm xe, có đoạn kiến thức như
+khi chạy thật. Dòng "kết hợp" là cách backend dùng: Gemini quyết các nhãn nó nêu, luật bổ sung phần còn lại, Gemini
+lỗi thì dùng luật. Prompt không chỉnh theo bộ này. Đây là số đo một lần chạy, có thể dao động giữa các lần gọi.

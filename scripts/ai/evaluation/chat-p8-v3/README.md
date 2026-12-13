@@ -28,3 +28,10 @@ trước lần chấm đầu; không chỉnh luật theo bộ này.
 |---|---|---|---|---|
 | Trước P8-RULES (HEAD ffa85d57) | 22/140 | 51/140 | - | - |
 | Sau P8-RULES (030e5a39) | 46/140 (32,9%) | 66/140 | 119/140 | 117/140 |
+| P8-MODEL, chỉ Gemini (210010be) | 132/140 | 135/140 | 138/140 | 136/140 |
+| P8-MODEL, kết hợp như backend (210010be) | 130/140 (92,9%) | 133/140 | 138/140 | 136/140 |
+
+P8-MODEL đo bằng Gemini thật (gemini-3.5-flash-lite, mỗi câu hỏi một lần) qua `ChatQualityWishesLiveIT` và
+`scripts/ai/evaluation/run_p8_live.py`: tin nhắn được hỏi như câu tiếp theo của một lượt tìm xe, có đoạn kiến thức như
+khi chạy thật. Dòng "kết hợp" là cách backend dùng: Gemini quyết các nhãn nó nêu, luật bổ sung phần còn lại, Gemini
+lỗi thì dùng luật. Prompt không chỉnh theo bộ này. Đây là số đo một lần chạy, có thể dao động giữa các lần gọi.
