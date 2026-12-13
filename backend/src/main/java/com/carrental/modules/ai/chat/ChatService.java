@@ -602,7 +602,8 @@ public class ChatService {
         }
         if (session != null) {
             guards.add(Guard.FALLBACK_ASK_AGAIN);
-            return done("CLARIFY", "Trợ lý AI đang bận nên mình chưa hiểu thay đổi của bạn. Bạn ghi rõ ngày, chi nhánh, số người hoặc ngân sách muốn đổi giúp mình nhé.",
+            // ANSWER, not CLARIFY: the client requires suggested entries with CLARIFY; the search criteria are kept either way.
+            return done("ANSWER", "Trợ lý AI đang bận nên mình chưa hiểu thay đổi của bạn. Bạn ghi rõ ngày, chi nhánh, số người hoặc ngân sách muốn đổi giúp mình nhé.",
                 List.of(), guards);
         }
         guards.add(Guard.FALLBACK_NO_INFO);

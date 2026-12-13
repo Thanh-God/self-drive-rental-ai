@@ -120,7 +120,7 @@ async function main(){
 
   // 4. Inside the search, a change the rules cannot read: asked back, criteria kept, not charged.
   const vague=await ask('Fallback unreadable change','Cho mình đổi sang xe nào sang hơn chút',0);
-  check('Fallback ask-back intent',vague.body.intent,'CLARIFY');
+  check('Fallback ask-back intent',vague.body.intent,'ANSWER');
   check('Fallback ask-back keeps dates',[vague.body.criteria?.pickupDate,vague.body.criteria?.returnDate],[iso(3),iso(6)]);
   check('Fallback ask-back notice',vague.body.reply.includes('Trợ lý AI tạm thời không khả dụng'),true);
 

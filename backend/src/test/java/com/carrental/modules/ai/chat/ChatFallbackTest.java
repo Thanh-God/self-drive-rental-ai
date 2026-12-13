@@ -154,7 +154,8 @@ class ChatFallbackTest {
         assertEquals(SESSION.passengers(), a.criteria().passengers());
         a = ask("Điều chỉnh chuyến đi theo cách khác giúp mình nhé", SESSION);
         recovered(a, ChatService.Guard.FALLBACK_ASK_AGAIN);
-        assertEquals("CLARIFY", a.intent());
+        assertEquals("ANSWER", a.intent(), "the client requires options with CLARIFY");
+        assertTrue(a.options().isEmpty());
         assertEquals(search.kept(SESSION, active), a.criteria());
         assertEquals("Trợ lý AI đang bận nên mình chưa hiểu thay đổi của bạn. Bạn ghi rõ ngày, chi nhánh, số người hoặc ngân sách muốn đổi giúp mình nhé.\n\n" + NO_OPTIONS, a.reply());
     }
