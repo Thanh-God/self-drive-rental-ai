@@ -501,6 +501,53 @@ class AiChatSearchHttpTest {
         }
     }
 
+    // P8-MODEL: a wish the rules cannot read ("legroom") is taken from the model's answer; the model's decline drops a
+    // kept tag; a model naming another wish gets the general sentence, never its own words.
+    @Test void p8ModelReadsWishesTheRulesMiss() throws Exception {
+        var baseline = searchWithWrongModelLabel("");
+        var order = new java.util.ArrayList<String>();
+        baseline.path("cards").forEach(c -> order.add(c.path("vehicleId").asText()));
+        String tagged = order.get(order.size() - 1);
+        jdbc.update("insert into amenities(id,name) values('p8m-seat','Ghế êm, rộng')");
+        jdbc.update("insert into vehicle_amenities(vehicle_id,amenity_id) values(?, 'p8m-seat')", tagged);
+        try {
+            String m = "Tìm xe nhận tại " + DN + " từ 22/10/2026 đến 26/10/2026, legroom thoải mái nha";
+            draftWithQuality(m, List.of("Ghế êm, rộng"), List.of(), true);
+            var wished = chat(m, null).getBody();
+            assertEquals("SEARCH_VEHICLES", wished.path("intent").asText(), wished.toString());
+            assertEquals(tagged, wished.path("cards").get(0).path("vehicleId").asText(), wished.toString());
+            assertEquals(List.of("Ghế êm, rộng"), texts(wished.path("criteria").path("qualityTags")));
+            assertTrue(wished.path("reply").asText().endsWith("Mình chưa lọc được theo: các mong muốn khác của bạn."),
+                wished.path("reply").asText());
+            assertEquals(order.size(), wished.path("cards").size(), "no car is hidden for lacking the tag");
+
+            String drop = "Tìm xe nhận tại " + DN + " từ 22/10/2026 đến 26/10/2026, thôi khoản đó bỏ đi";
+            draftWithQuality(drop, List.of(), List.of("Ghế êm, rộng"), false);
+            var dropped = chat(drop, wished.path("criteria")).getBody();
+            assertTrue(dropped.path("criteria").path("qualityTags").isMissingNode(), dropped.path("criteria").toString());
+            assertTrue(dropped.path("reply").asText().endsWith("Mình đã bỏ ưu tiên \"Ghế êm, rộng\"."), dropped.path("reply").asText());
+        } finally {
+            jdbc.update("delete from vehicle_amenities where amenity_id='p8m-seat'");
+            jdbc.update("delete from amenities where id='p8m-seat'");
+        }
+    }
+
+    private static void draftWithQuality(String message, List<String> wanted, List<String> declined, boolean other) throws Exception {
+        var c = new LinkedHashMap<String, Object>();
+        c.put("pickupDate", "2026-10-22");
+        c.put("returnDate", "2026-10-26");
+        c.put("pickupBranchName", DN);
+        c.put("returnBranchName", null);
+        c.put("passengers", null);
+        c.put("budgetVndTotal", null);
+        c.put("transmission", null);
+        c.put("unresolvedFields", List.of());
+        c.put("qualityWanted", wanted);
+        c.put("qualityDeclined", declined);
+        c.put("qualityOther", other);
+        SCRIPT.put(message, JSON.writeValueAsString(Map.of("intent", "SEARCH_VEHICLES", "reply", "Model text", "criteria", c)));
+    }
+
     private JsonNode wishSearch(String extra) throws Exception {
         String message = "Tìm xe nhận tại " + DN + " từ 22/10/2026 đến 26/10/2026" + extra;
         SCRIPT.put(message, JSON.writeValueAsString(Map.of("intent", "OUT_OF_SCOPE", "reply", "NGOAI_LE", "citations", List.of())));

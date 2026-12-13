@@ -185,13 +185,13 @@ public class ChatVehicleSearch {
             // FT1: one written day said for the pickup ("nhận ở Đà Nẵng ngày 01/03/2027") is the pickup day, whatever
             // the model made of it; a return day the text does not write is dropped later anyway.
             return new ChatContract.Criteria(dates.get(0), null, c.pickupBranchName(), c.returnBranchName(),
-                c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
+                c.passengers(), c.budgetVndTotal(), c.transmission(), List.of(), c.quality());
         }
         if (dates.size() == 2 && dates.get(0).compareTo(dates.get(1)) < 0 && misplaced(c, dates.get(0), dates.get(1))) {
             // P4-DAY-RANGE: two written days in order ("từ 10 đến 14/01/2027") are the pickup and the return; a model
             // that took the second as the pickup or the first as the return is corrected by the text.
             return new ChatContract.Criteria(dates.get(0), dates.get(1), c.pickupBranchName(), c.returnBranchName(),
-                c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
+                c.passengers(), c.budgetVndTotal(), c.transmission(), List.of(), c.quality());
         }
         if (c.pickupDate() != null || c.returnDate() != null) {
             // N2: the smaller model reads 06/12/2026 as 2026-06-12; two written days replace days that are not written.
@@ -200,7 +200,7 @@ public class ChatVehicleSearch {
         }
         if (dates.isEmpty() || dates.size() > 2) return c;
         return new ChatContract.Criteria(dates.get(0), dates.size() == 2 ? dates.get(1) : null, c.pickupBranchName(),
-            c.returnBranchName(), c.passengers(), c.budgetVndTotal(), c.transmission(), List.of());
+            c.returnBranchName(), c.passengers(), c.budgetVndTotal(), c.transmission(), List.of(), c.quality());
     }
 
     private static boolean misplaced(ChatContract.Criteria c, String first, String second) {
@@ -363,7 +363,8 @@ public class ChatVehicleSearch {
      */
     public Result run(Actor actor, String message, ChatContract.Criteria drafted, Session session,
                       List<RentalBranchCatalog.Item> active) {
-        var wishes = ChatQualityWishes.read(message);
+        // P8-MODEL: the model's reading of this message, checked in ChatContract, with the rules for what it left out.
+        var wishes = ChatQualityWishes.combine(ChatQualityWishes.read(message), drafted == null ? null : drafted.quality());
         var tags = ChatQualityWishes.merged(sanitize(session, ids(active)).qualityTags(), wishes.tags(), wishes.declined());
         var known = knownTags(tags);
         var r = search(actor, message, drafted, session, active, known);

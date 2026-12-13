@@ -180,6 +180,24 @@ final class ChatQualityWishes {
         return out.toString().replaceAll(" +", " ").strip();
     }
 
+    /** P8-MODEL: the name shown when only the model noticed a wish outside the tags; its own words are not shown. */
+    static final String OTHER_WISHES = "các mong muốn khác của bạn";
+
+    /**
+     * P8-MODEL (Claude + Codex, 13/12/2026): the model's reading decides each tag it names; a tag it does not name is
+     * taken from the rules; with no reading from the model the rules decide alone. An outside wish the model noticed
+     * but the rules cannot name is shown with a general name.
+     */
+    static Read combine(Read rules, ChatContract.Quality model) {
+        if (model == null) return rules;
+        var named = new java.util.HashSet<String>(model.wanted());
+        named.addAll(model.declined());
+        var wanted = TAGS.stream().filter(t -> model.wanted().contains(t) || rules.tags().contains(t) && !named.contains(t)).toList();
+        var declined = TAGS.stream().filter(t -> model.declined().contains(t) || rules.declined().contains(t) && !named.contains(t)).toList();
+        var unsupported = !rules.unsupported().isEmpty() || !model.other() ? rules.unsupported() : List.of(OTHER_WISHES);
+        return new Read(wanted, unsupported, declined);
+    }
+
     /** Tags kept from the search so far plus those read now, approved names only, in the approved order. */
     static List<String> merged(List<String> kept, List<String> now) {
         return merged(kept, now, List.of());

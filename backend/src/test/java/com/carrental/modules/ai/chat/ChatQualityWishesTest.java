@@ -118,6 +118,25 @@ class ChatQualityWishesTest {
         assertEquals("thue xe o hue", ChatQualityWishes.withoutWishes("thuê xe ở Huế, cốp to nhưng không cần ghế êm"));
     }
 
+    // P8-MODEL: the model decides each tag it names; the rules fill the rest; no reading from the model leaves the rules.
+    @Test
+    void theModelDecidesTheTagsItNamesAndTheRulesTheRest() {
+        assertEquals(List.of(), ChatQualityWishes.read("legroom thoải mái nha").tags(), "the rules alone miss this wording");
+        var rules = ChatQualityWishes.read("cần cốp rộng, không cần ghế êm");
+        assertSame(rules, ChatQualityWishes.combine(rules, null));
+        var model = new ChatContract.Quality(List.of(FUEL), List.of(TRUNK), false);
+        var both = ChatQualityWishes.combine(rules, model);
+        assertEquals(List.of(FUEL), both.tags(), "the model's decline of the trunk wins over the rules' reading");
+        assertEquals(List.of(SEATS, TRUNK), both.declined(), "the seats decline the model did not name comes from the rules");
+        var none = ChatQualityWishes.combine(ChatQualityWishes.read("tìm xe ở Huế"), new ChatContract.Quality(List.of(SEATS), List.of(), true));
+        assertEquals(List.of(SEATS), none.tags());
+        assertEquals(List.of(ChatQualityWishes.OTHER_WISHES), none.unsupported(), "the model's own words are never shown");
+        var named = ChatQualityWishes.combine(ChatQualityWishes.read("muốn xe cách âm"), new ChatContract.Quality(List.of(), List.of(), true));
+        assertEquals(List.of("cách âm, yên tĩnh"), named.unsupported(), "a wish the rules can name keeps its name");
+        assertEquals(List.of(), ChatQualityWishes.combine(ChatQualityWishes.read("muốn xe cách âm"),
+            new ChatContract.Quality(List.of(), List.of(), false)).unsupported().stream().filter(n -> n.equals(ChatQualityWishes.OTHER_WISHES)).toList());
+    }
+
     @Test
     void keptTagsMergeWithNewOnesInTheApprovedOrderAndUnknownNamesAreDropped() {
         assertEquals(List.of(FUEL, TRUNK), ChatQualityWishes.merged(List.of(TRUNK, "Hack"), List.of(FUEL)));

@@ -261,6 +261,11 @@ public class GeminiChatModel implements ChatModel {
             criteria.put(field, Map.of("type", "INTEGER", "nullable", true));
         criteria.put("unresolvedFields", Map.of("type", "ARRAY", "maxItems", 6,
             "items", Map.of("type", "STRING", "enum", ChatContract.CRITERIA_FIELDS)));
+        // P8-MODEL: the quality wishes ride in the same call; only the approved tag names can be chosen.
+        for (String field : List.of("qualityWanted", "qualityDeclined"))
+            criteria.put(field, Map.of("type", "ARRAY", "maxItems", ChatQualityWishes.TAGS.size(),
+                "items", Map.of("type", "STRING", "enum", ChatQualityWishes.TAGS)));
+        criteria.put("qualityOther", Map.of("type", "BOOLEAN"));
         var nullableCriteria = new LinkedHashMap<>(object(criteria));
         nullableCriteria.put("nullable", true);
         var properties = new LinkedHashMap<String, Object>();

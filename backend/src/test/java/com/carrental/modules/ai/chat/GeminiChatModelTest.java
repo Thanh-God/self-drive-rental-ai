@@ -159,6 +159,36 @@ class GeminiChatModelTest {
         assertNull(ask().criteria().pickupDate(), "invalid dates become missing (ChatContract)");
     }
 
+    // P8-MODEL: the quality wishes ride in the same answer; only approved tag names are kept, a tag in both lists is
+    // dropped from both, a wrong type is the wrong schema, and a draft without the keys is read as before.
+    @Test void qualityWishesAreReadFromTheSameAnswer() throws Exception {
+        var schema = GeminiChatModel.schema(List.of("K-B04"), HINTS);
+        var criteria = JSON.valueToTree(schema).path("properties").path("criteria").path("properties");
+        assertEquals(JSON.valueToTree(ChatQualityWishes.TAGS), criteria.path("qualityWanted").path("items").path("enum"));
+        assertEquals(JSON.valueToTree(ChatQualityWishes.TAGS), criteria.path("qualityDeclined").path("items").path("enum"));
+        assertEquals("BOOLEAN", criteria.path("qualityOther").path("type").asText());
+        assertSchemaSubset(JSON.valueToTree(schema));
+
+        String with = "\"unresolvedFields\":[],\"qualityWanted\":%s,\"qualityDeclined\":%s,\"qualityOther\":%s}}";
+        reply(SEARCH.replace("\"unresolvedFields\":[]}}", with.formatted("[\"Cốp rộng\",\"Hack\"]", "[\"Ghế êm, rộng\"]", "true")));
+        var q = ask().criteria().quality();
+        assertEquals(List.of("Cốp rộng"), q.wanted(), "a name outside the approved tags is dropped");
+        assertEquals(List.of("Ghế êm, rộng"), q.declined());
+        assertTrue(q.other());
+        reply(SEARCH.replace("\"unresolvedFields\":[]}}", with.formatted("[\"Cốp rộng\"]", "[\"Cốp rộng\"]", "false")));
+        q = ask().criteria().quality();
+        assertEquals(List.of(), q.wanted(), "wanted and declined at once decides nothing");
+        assertEquals(List.of(), q.declined());
+        reply(SEARCH);
+        assertNull(ask().criteria().quality(), "without the keys the rules decide");
+        reply(SEARCH.replace("\"unresolvedFields\":[]}}", with.formatted("[]", "[]", "\"yes\"")));
+        error(503, "không đúng định dạng");
+        reply(SEARCH.replace("\"unresolvedFields\":[]}}", with.formatted("[1]", "[]", "false")));
+        error(503, "không đúng định dạng");
+        reply(SEARCH.replace("\"unresolvedFields\":[]}}", "\"unresolvedFields\":[],\"qualityWanted\":[]}}"));
+        error(503, "không đúng định dạng");
+    }
+
     @ParameterizedTest @ValueSource(strings = {
         "null", "{}", "[]",
         "{\"reply\":null,\"intent\":\"ANSWER\",\"citations\":[],\"criteria\":null}",
