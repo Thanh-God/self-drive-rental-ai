@@ -32,7 +32,9 @@ class ChatQualityWishesHeldoutTest {
     record Set8(String dir, String idPattern, String sha256) {}
     static final Set8 V1 = new Set8("chat-p8", "P8H-\\d{3}", "c6f7f8ffabe47e3636a19433e721a7acbfdb0e29c42767c8d5674cb1c5c3b966");
     static final Set8 V2 = new Set8("chat-p8-v2", "P8V2-\\d{3}", "bb1af70291796ee3a2d8e3b666ca3cf499df9e08fdf54605378a7e009b20f0a1");
-    static final List<Set8> SETS = List.of(V1, V2);
+    /** v3 (13/12/2026): written after P8-RULES without the rules, v1 or v2, to measure the rules again. */
+    static final Set8 V3 = new Set8("chat-p8-v3", "P8V3-\\d{3}", "bc03fd46328daef82ce5be892e3d969cb324cc41c31bc82d4b337386a66652e4");
+    static final List<Set8> SETS = List.of(V1, V2, V3);
 
     static Path dataset(Set8 set) {
         for (var p : List.of(Path.of("../scripts/ai/evaluation/" + set.dir() + "/heldout-input.csv"),
@@ -107,9 +109,10 @@ class ChatQualityWishesHeldoutTest {
     }
 
     @Test
-    void theHeldoutSharesNoMessageWithTheRegressionSet() throws IOException {
-        var v1 = cases(V1).stream().map(c -> ChatService.fold(c.message())).collect(java.util.stream.Collectors.toSet());
-        assertTrue(cases(V2).stream().noneMatch(c -> v1.contains(ChatService.fold(c.message()))));
+    void theSetsShareNoMessage() throws IOException {
+        var seen = new HashSet<String>();
+        for (var set : SETS)
+            for (var c : cases(set)) assertTrue(seen.add(ChatService.fold(c.message())), set.dir() + " repeats " + c.id());
     }
 
     static void wellFormed(Set8 set) throws IOException {
