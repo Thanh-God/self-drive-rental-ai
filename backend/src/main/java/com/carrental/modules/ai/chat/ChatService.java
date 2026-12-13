@@ -97,7 +97,9 @@ public class ChatService {
         /** RT-P1-CONFIRM3: with NOT_CONFIRMED, the second look got no usable verdict from the provider (not a valid "no"). */
         CONFIRM_UNAVAILABLE,
         /** FT1: asks whether a pickup at one branch and a return at another is allowed; the route entry, without the model. */
-        ROUTE_QUESTION
+        ROUTE_QUESTION,
+        /** A2.2: asks where KDrive has branches; the ACTIVE branches and the approved rule, without the model or the allowance. */
+        BRANCH_QUESTION
     }
     /** FT1: the approved entry on picking up at one branch and returning at another. */
     static final String ROUTE_ENTRY = "K-D02";
@@ -446,6 +448,20 @@ public class ChatService {
                 return done("ANSWER", approvedText(List.of(routeGuide)), List.of(routeGuide), guards);
             }
         }
+        boolean searching = actor != null && search != null;
+        List<RentalBranchCatalog.Item> active = null;
+        if (searching && !injection && ChatBranchQuestions.cue(message) && knowledge.find(ChatBranchQuestions.ENTRY).isPresent()) {
+            // A2.2 (13/12/2026): "Sài Gòn có chi nhánh không", "có những chi nhánh nào": the backend answers from the
+            // ACTIVE branches it reads anyway; no model, no allowance. A search naming a branch is not caught here.
+            active = activeBranches(read, clock);
+            var asked = ChatBranchQuestions.read(message, active);
+            if (asked != null) {
+                guards.add(Guard.BRANCH_QUESTION);
+                clock.answeredWithoutModel = true;
+                return done("ANSWER", ChatBranchQuestions.reply(asked, active, approvedText(List.of(ChatBranchQuestions.ENTRY))),
+                    List.of(ChatBranchQuestions.ENTRY), guards);
+            }
+        }
         if (!injection && session == null) {
             // L2: nothing asked, or too little to tell which entry: ask back with suggestions; no model, no allowance.
             if (noMainIdea(message)) {
@@ -465,16 +481,8 @@ public class ChatService {
             clock.answeredWithoutModel = true; // P1-M1.4: the refusal is the backend's own; the timing log must say so
             return new Answer("OUT_OF_SCOPE", refusal("K-G01"), List.of(), knowledge.version(), List.copyOf(guards));
         }
-        boolean searching = actor != null && search != null;
         // R7: one read of the ACTIVE branches serves every step of this request.
-        List<RentalBranchCatalog.Item> active = List.of();
-        if (searching && read != null) active = read;
-        else if (searching) {
-            t = System.nanoTime();
-            active = search.activeBranches();
-            clock.branchesNanos = ChatTimings.Clock.since(t);
-            clock.branchReads++;
-        }
+        if (active == null) active = searching ? activeBranches(read, clock) : List.of();
         if (searching && session == null && !injection && search.asksAboutRoute(message, active)
                 && knowledge.find(ROUTE_ENTRY).isPresent()) {
             // FT1 (26/11/2026): "lấy xe ở Đà Nẵng rồi trả ngoài HN được không?" asks the one-way rule, not for vehicles.
@@ -925,6 +933,16 @@ public class ChatService {
     }
 
     private static final CriteriaResolver PLACE_NAMES = new CriteriaResolver(null);
+
+    /** R7: the ACTIVE branches already read for this request, or one timed read. */
+    private List<RentalBranchCatalog.Item> activeBranches(List<RentalBranchCatalog.Item> read, ChatTimings.Clock clock) {
+        if (read != null) return read;
+        long t = System.nanoTime();
+        var active = search.activeBranches();
+        clock.branchesNanos = ChatTimings.Clock.since(t);
+        clock.branchReads++;
+        return active;
+    }
 
     private Answer done(String intent, String reply, List<String> citations, List<Guard> guards) {
         return new Answer(intent, reply, citations, knowledge.version(), List.copyOf(guards));
