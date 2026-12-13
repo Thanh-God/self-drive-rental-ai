@@ -94,6 +94,21 @@ class RunnerGuards(unittest.TestCase):
         for kwargs in ({'qr':True},{'synthetic':True},{'return_policy':True},{'itinerary':True},{'rental_balance':True}):
             with self.assertRaises(AssertionError):module.proof_settings(proof,ai_chat=True,**kwargs)
 
+    def test_fallback_chat_proof_alone_turns_the_fallback_on_with_one_gemini_call(self):
+        # A21-FALLBACK: only the fallback proof enables the rule-based fallback and caps Gemini at one call.
+        module=load('run-browser');proof=Path('verify-chat-fallback.cjs')
+        self.assertIn(proof.name,module.AI_CHAT_PROOFS)
+        self.assertNotIn(proof.name,module.SIX_TURN_CHAT_PROOFS)
+        settings=module.proof_settings(proof,ai_chat=True,chat_provider='gemini')
+        for line in ('app.ai-chat-fallback-enabled=true\n','app.gemini-daily-limit=1\n','app.ai-chat-provider=gemini\n'):self.assertIn(line,settings)
+        self.assertNotIn('app.ai-daily-limit',settings)
+        for other in ('verify-p0-chat.cjs','verify-p8-quality-chat.cjs','verify-p6-refusals-chat.cjs','verify-ai-chat.cjs'):
+            other_settings=module.proof_settings(Path(other),ai_chat=True,chat_provider='gemini')
+            self.assertNotIn('fallback',other_settings)
+            self.assertNotIn('gemini-daily-limit',other_settings)
+        with self.assertRaises(AssertionError):module.proof_settings(proof)
+        with self.assertRaises(AssertionError):module.proof_settings(proof,ai_chat=True,qr=True)
+
     def test_rental_balance_proof_is_explicit_and_exclusive(self):
         # P4-M4.4 (L9): rental balance is switched on only for the rent refund/no-show proof, without a deposit.
         module=load('run-browser')

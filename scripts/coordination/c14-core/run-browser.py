@@ -9,7 +9,10 @@ def resolve_proof(value):
  return proof
 
 # K5d: the search-session proof runs with the same live chat settings, on its own fresh schema and allowance.
-AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs','verify-p8-quality-chat.cjs','verify-p6-refusals-chat.cjs'}
+AI_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs','verify-p0-chat.cjs','verify-batch1-chat.cjs','verify-p8-quality-chat.cjs','verify-p6-refusals-chat.cjs','verify-chat-fallback.cjs'}
+# A21-FALLBACK: the fallback proof turns the rule-based fallback on and leaves the backend one Gemini call, so every
+# later model call is refused by the app's own daily limit (DAILY_LIMIT) and answered by the backend's rules.
+FALLBACK_CHAT_SETTINGS='app.ai-chat-fallback-enabled=true\napp.gemini-daily-limit=1\n'
 SIX_TURN_CHAT_PROOFS={'verify-ai-chat.cjs','verify-ai-chat-session.cjs'}
 # RT-CHAT-LIMIT10 (04/12/2026): the default allowance is now 10; the chat proofs script exactly six questions
 # (the 6/6 counter, the last-question notice, the exhausted notice), so they pin the allowance they were written for.
@@ -43,6 +46,7 @@ def proof_settings(proof, qr=False, synthetic=False, return_policy=False, ai_cha
  if ai_chat:
   assert not(qr or synthetic or return_policy),'AI chat proof runs without payment or return modes'
   limit='app.ai-daily-limit=6\n' if proof.name in SIX_TURN_CHAT_PROOFS else ''
+  if proof.name=='verify-chat-fallback.cjs':limit+=FALLBACK_CHAT_SETTINGS
   return 'app.return-policy-enabled=false\napp.return-settlement-demo=true\n'+AI_CHAT_SETTINGS+limit+'app.ai-chat-provider='+(chat_provider or 'gemini')+'\n'
  assert not(qr and synthetic),'Choose one payment proof'
  if return_policy:
