@@ -63,8 +63,14 @@ class ChatQualityWishesLiveIT {
         long pace = Long.parseLong(System.getProperty("p8.paceMs", "5500"));
         assertTrue(pace >= 0 && pace <= 60_000);
         var rows = new ArrayList<Map<String, Object>>();
-        var report = new StringBuilder("# P8 live: rules / model / combined\n\nModel: " + model.model()
-            + (replay.isBlank() ? "" : "\nReplayed from: " + replay) + "\n");
+        // Re-review 13/12: a replay names the model of the recorded run (meta.json beside it), never the current setting.
+        String source = model.model();
+        if (!replay.isBlank()) {
+            var meta = Path.of(replay).resolveSibling("meta.json");
+            source = Files.exists(meta) ? json.readTree(meta.toFile()).path("model").asText("not recorded") : "not recorded";
+        }
+        var report = new StringBuilder("# P8 live: rules / model / combined\n\nModel: " + source
+            + (replay.isBlank() ? "" : " (replayed from " + replay + ", no model called)") + "\n");
         for (var dir : System.getProperty("p8.sets", "chat-p8-v2,chat-p8-v3").split(",")) {
             var set = ChatQualityWishesHeldoutTest.SETS.stream().filter(s -> s.dir().equals(dir)).findFirst().orElseThrow();
             var only = System.getProperty("p8.ids", "");
@@ -85,7 +91,8 @@ class ChatQualityWishesLiveIT {
                     if (failed) row.put("error", r.path("error").asText());
                     if (r.has("intent")) row.put("intent", r.path("intent").asText());
                     var m = r.path("model");
-                    if (!m.isMissingNode()) quality = new ChatContract.Quality(texts(m.path("wanted")), texts(m.path("declined")), m.path("other").asBoolean());
+                    if (!m.isMissingNode()) quality = new ChatContract.Quality(texts(m.path("wanted")), texts(m.path("declined")),
+                        m.path("other").asBoolean(), texts(m.path("unsure")));
                     if (!m.isMissingNode()) searchIntent++;
                 } else try {
                     var prompt = prompts.build(c.message(), HISTORY, retriever.candidates(c.message())); // as ChatService offers them
@@ -97,22 +104,14 @@ class ChatQualityWishesLiveIT {
                     failed = true;
                     row.put("error", e.getClass().getSimpleName());
                 }
-                if (quality != null) row.put("model", Map.of("wanted", quality.wanted(), "declined", quality.declined(), "other", quality.other()));
+                if (quality != null) row.put("model", Map.of("wanted", quality.wanted(), "declined", quality.declined(),
+                    "other", quality.other(), "unsure", quality.unsure()));
                 var rules = ChatQualityWishes.read(c.message());
                 var alone = quality == null ? new ChatQualityWishes.Read(List.of(), List.of(), List.of())
                     : new ChatQualityWishes.Read(quality.wanted(), quality.other() ? List.of(ChatQualityWishes.OTHER_WISHES) : List.of(), quality.declined());
                 if (failed) errors++;
                 var variants = List.of(rules, alone, ChatQualityWishes.combine(rules, quality));
-                for (int v = 0; v < 3; v++) {
-                    if (failed && v > 0) continue; // the customer got an error: wrong for the model and the combination
-                    var r = variants.get(v);
-                    boolean w = new HashSet<>(r.tags()).equals(c.tags()), d = new HashSet<>(r.declined()).equals(c.declined()),
-                        o = !r.unsupported().isEmpty() == c.outside();
-                    if (w) ok[v][1]++;
-                    if (d) ok[v][2]++;
-                    if (o) ok[v][3]++;
-                    if (w && d && o) ok[v][0]++;
-                }
+                ChatQualityWishesHeldoutTest.tally(ok, c, variants, failed);
                 var combined = variants.get(2);
                 row.put("combined", Map.of("wanted", combined.tags(), "declined", combined.declined(), "other", !combined.unsupported().isEmpty()));
                 rows.add(row);
@@ -132,6 +131,7 @@ class ChatQualityWishesLiveIT {
         Files.createDirectories(out);
         Files.writeString(out.resolve("observations.json"), json.writerWithDefaultPrettyPrinter().writeValueAsString(rows), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("report.md"), report, StandardCharsets.UTF_8);
+        if (replay.isBlank()) Files.writeString(out.resolve("meta.json"), json.writeValueAsString(Map.of("model", source)), StandardCharsets.UTF_8);
         System.out.println(report);
         assertFalse(rows.isEmpty(), "every case was asked");
     }

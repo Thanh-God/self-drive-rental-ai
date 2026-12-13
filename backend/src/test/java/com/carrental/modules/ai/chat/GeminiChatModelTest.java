@@ -179,6 +179,7 @@ class GeminiChatModelTest {
         q = ask().criteria().quality();
         assertEquals(List.of(), q.wanted(), "wanted and declined at once decides nothing");
         assertEquals(List.of(), q.declined());
+        assertEquals(List.of("Cốp rộng"), q.unsure(), "left to the backend's rules");
         reply(SEARCH);
         assertNull(ask().criteria().quality(), "without the keys the rules decide");
         reply(SEARCH.replace("\"unresolvedFields\":[]}}", with.formatted("[]", "[]", "\"yes\"")));

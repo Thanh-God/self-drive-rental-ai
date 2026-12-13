@@ -79,7 +79,10 @@ public final class ChatContract {
      * P8-MODEL: the approved tags the model read as wanted and declined in the current message, and whether another
      * quality wish was said. Only approved names are kept; the model's own words are never carried.
      */
-    public record Quality(List<String> wanted, List<String> declined, boolean other) {}
+    /** {@code unsure}: tags the model put in both lists; the backend's rules decide those (re-review 13/12/2026). */
+    public record Quality(List<String> wanted, List<String> declined, boolean other, List<String> unsure) {
+        public Quality(List<String> wanted, List<String> declined, boolean other) { this(wanted, declined, other, List.of()); }
+    }
 
     /** P8-MODEL: the keys the model adds to the criteria; a draft without them is read as before. */
     static final List<String> QUALITY_KEYS = List.of("qualityWanted", "qualityDeclined", "qualityOther");
@@ -159,8 +162,8 @@ public final class ChatContract {
     }
 
     /**
-     * P8-MODEL: strict types; names outside the approved tags are dropped, and a tag in both lists is dropped from both
-     * (the backend's rules decide it instead), so the model can neither invent a tag nor both want and decline one.
+     * P8-MODEL: strict types; names outside the approved tags are dropped, and a tag in both lists is taken out of both
+     * and marked unsure (the backend's rules decide it), so the model can neither invent a tag nor both want and decline one.
      */
     static Quality quality(JsonNode c) {
         var wanted = tags(c.get("qualityWanted"));
@@ -170,7 +173,7 @@ public final class ChatContract {
         declined.removeAll(both);
         var other = c.get("qualityOther");
         if (!other.isBoolean()) throw unavailable();
-        return new Quality(List.copyOf(wanted), List.copyOf(declined), other.booleanValue());
+        return new Quality(List.copyOf(wanted), List.copyOf(declined), other.booleanValue(), List.copyOf(both));
     }
 
     private static List<String> tags(JsonNode v) {

@@ -141,9 +141,36 @@ class ChatQualityWishesTest {
         assertEquals(List.of(ChatQualityWishes.OTHER_WISHES), none.unsupported(), "the model's own words are never shown");
         var named = ChatQualityWishes.combine(ChatQualityWishes.read("muốn xe cách âm"), new ChatContract.Quality(List.of(), List.of(), true));
         assertEquals(List.of("cách âm, yên tĩnh"), named.unsupported(), "a wish the rules can name keeps its name");
-        var both2 = ChatQualityWishes.combine(rules, new ChatContract.Quality(List.of(SEATS), List.of(SEATS), false));
-        assertEquals(List.of(SEATS), both2.tags(), "wanted wins if a tag reached both lists");
-        assertEquals(List.of(), both2.declined());
+    }
+
+    // Re-review 13/12: a tag the model puts in both lists goes through the real contract as unsure, and the rules decide
+    // it; the session then drops a kept tag the customer declined.
+    @Test
+    void aTagTheModelBothWantsAndDeclinesIsLeftToTheRules() throws Exception {
+        var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+            "{\"qualityWanted\":[\"Cốp rộng\",\"Tiết kiệm nhiên liệu\"],\"qualityDeclined\":[\"Cốp rộng\"],\"qualityOther\":false}");
+        var model = ChatContract.quality(node);
+        assertEquals(List.of(FUEL), model.wanted());
+        assertEquals(List.of(), model.declined());
+        assertEquals(List.of(TRUNK), model.unsure());
+        var read = ChatQualityWishes.combine(ChatQualityWishes.read("Không cần cốp rộng nữa, tiết kiệm xăng là được"), model);
+        assertEquals(List.of(FUEL), read.tags());
+        assertEquals(List.of(TRUNK), read.declined(), "the rules read the decline the model left unsure");
+        assertEquals(List.of(FUEL), ChatQualityWishes.merged(List.of(TRUNK), read.tags(), read.declined()));
+        var wants = ChatQualityWishes.combine(ChatQualityWishes.read("vẫn cần cốp rộng nha"), model);
+        assertEquals(List.of(FUEL, TRUNK), wants.tags());
+    }
+
+    // Re-review 13/12: "cả hai đều không cần" declines what it refers to, but a later part opened with "nhưng / vẫn cần"
+    // decides for itself; without such an opening the decline still covers the parts after it.
+    @Test
+    void aDeclineOfBothStopsAtALaterButPart() {
+        var r = ChatQualityWishes.read("Ghế êm và cốp rộng, cả hai đều không cần, nhưng vẫn cần cốp rộng.");
+        assertEquals(List.of(TRUNK), r.tags());
+        assertEquals(List.of(SEATS), r.declined());
+        var forward = ChatQualityWishes.read("Cả hai đều không cần: ghế êm và cốp rộng.");
+        assertEquals(List.of(), forward.tags());
+        assertEquals(List.of(SEATS, TRUNK), forward.declined());
     }
 
     // Review 13/12: the customer's last word on a tag stands, both ways, in one message.

@@ -38,9 +38,13 @@ P8-MODEL đo bằng Gemini thật (gemini-3.5-flash-lite, mỗi câu hỏi một
 `scripts/ai/evaluation/run_p8_live.py`: tin nhắn được hỏi như câu tiếp theo của một lượt tìm xe, có đoạn kiến thức như
 khi chạy thật. Prompt không chỉnh theo bộ này. Đây là số đo một lần chạy, có thể dao động giữa các lần gọi.
 
-Sau review 13/12 (cùng ngày): khi Gemini có trả cách đọc thì Gemini quyết mọi nhãn, kể cả "không có mong muốn"; luật chỉ
-dùng khi Gemini không trả cách đọc (ví dụ câu hỏi thủ tục). Luật lấy ý cuối cùng của khách cho từng nhãn trong một tin.
+Sau review 13/12 (cùng ngày): khi Gemini có trả cách đọc thì Gemini quyết mọi nhãn, kể cả "không có mong muốn"; luật
+quyết nhãn Gemini vừa muốn vừa từ chối, và mọi nhãn khi Gemini không trả cách đọc (ví dụ criteria 8 khóa, hoặc khi chấm
+câu Gemini xếp vào trả lời kiến thức). Luật lấy ý sau cùng của khách cho từng nhãn giữa các câu và các vế; "cả hai đều không
+cần" không phủ vế sau bắt đầu bằng "nhưng / vẫn cần / mà cần / chỉ cần". Hai quyết định trái nhau trong cùng một vế chưa
+tách được.
 Lần gọi Gemini lỗi tính là sai cho cả "chỉ Gemini" và "kết hợp", vì khách nhận thông báo lỗi chứ không nhận cách đọc của
 luật. Các dòng "sau review" chấm lại từ câu trả lời Gemini đã ghi (`-Dp8.replay`), không gọi lại; v2 lấy lần đo sau
 P8-CITE (cbd8b78c), v3 lần đo của P8-MODEL. Bộ chấm kiểm SHA của CSV mỗi lần nạp. Các dòng P8-MODEL cũ giữ để đối chiếu;
-chúng tính lỗi Gemini theo luật nên hơi cao hơn thực tế.
+chúng tính lỗi Gemini theo luật nên hơi cao hơn thực tế. Bản ghi cũ không lưu nhãn Gemini vừa muốn vừa từ chối, nên lần
+chấm lại chưa phản ánh cách xử lý nhãn đó; lần đo mới ghi thêm `unsure` và tên model (`meta.json`).

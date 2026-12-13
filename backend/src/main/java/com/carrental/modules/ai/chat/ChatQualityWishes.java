@@ -145,11 +145,16 @@ final class ChatQualityWishes {
         var declined = new java.util.LinkedHashSet<String>();
         var unsupported = new java.util.LinkedHashSet<String>();
         for (var sentence : sentences(message)) {
-            boolean allDeclined = sentence.stream().anyMatch(p -> DECLINED_ALL.matcher(p.text()).find());
             if (sentence.stream().anyMatch(p -> META.matcher(p.text()).find())) continue;
+            // "cả hai đều không cần" declines the parts around it, but a part after it opened with "nhưng / vẫn cần / mà
+            // cần / chỉ cần" (re-review 13/12) decides for itself: "..., cả hai đều không cần, nhưng vẫn cần cốp rộng".
+            boolean allDeclined = false, turned = false;
+            boolean anyAll = sentence.stream().anyMatch(p -> DECLINED_ALL.matcher(p.text()).find());
             for (var part : sentence) {
+                if (DECLINED_ALL.matcher(part.text()).find()) allDeclined = true;
+                else if (allDeclined && CONNECTOR.matcher(part.text()).find()) turned = true;
                 if (!part.any()) continue;
-                boolean no = allDeclined || part.declined();
+                boolean no = (anyAll && !turned) || part.declined();
                 // The customer's last word on a tag stands: "cần cốp rộng. thôi không cần cốp rộng nữa" declines it.
                 for (var tag : part.tagged().keySet()) {
                     (no ? declined : wanted).add(tag);
@@ -188,14 +193,17 @@ final class ChatQualityWishes {
 
     /**
      * P8-MODEL (Claude + Codex, 13/12/2026; changed after the review the same day): when the model gave a reading it
-     * decides every tag, "no wish" included (a story about an earlier rental); the rules decide only when the model gave
-     * none (8-key criteria, scripted model). An outside wish is shown with the rules' approved name when they found
+     * decides every tag, "no wish" included (a story about an earlier rental), except a tag it both wanted and declined;
+     * the rules decide that tag, and every tag when the model gave no reading (8-key criteria, scripted model). An outside wish is shown with the rules' approved name when they found
      * one, otherwise a general name; never the model's words.
      */
     static Read combine(Read rules, ChatContract.Quality model) {
         if (model == null) return rules;
-        var wanted = TAGS.stream().filter(model.wanted()::contains).toList();
-        var declined = TAGS.stream().filter(t -> model.declined().contains(t) && !model.wanted().contains(t)).toList();
+        // A tag the model both wanted and declined (marked unsure by ChatContract) is left to the rules.
+        var unsure = new java.util.HashSet<String>(model.unsure());
+        model.wanted().stream().filter(model.declined()::contains).forEach(unsure::add);
+        var wanted = TAGS.stream().filter(t -> unsure.contains(t) ? rules.tags().contains(t) : model.wanted().contains(t)).toList();
+        var declined = TAGS.stream().filter(t -> unsure.contains(t) ? rules.declined().contains(t) : model.declined().contains(t)).toList();
         var unsupported = !model.other() ? List.<String>of() : rules.unsupported().isEmpty() ? List.of(OTHER_WISHES) : rules.unsupported();
         return new Read(wanted, unsupported, declined);
     }

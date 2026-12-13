@@ -80,6 +80,50 @@ class ChatQualityWishesHeldoutTest {
         return out;
     }
 
+    /**
+     * Counts one case into {@code ok[variant] = (all three, wanted, declined, outside)}. Variant 0 is the rules; the others
+     * (model, combined) score nothing when the model call failed, since the customer then gets an error.
+     */
+    static void tally(int[][] ok, Case c, List<ChatQualityWishes.Read> variants, boolean failed) {
+        for (int v = 0; v < variants.size(); v++) {
+            if (failed && v > 0) continue;
+            var r = variants.get(v);
+            boolean w = new java.util.HashSet<>(r.tags()).equals(c.tags()), d = new java.util.HashSet<>(r.declined()).equals(c.declined()),
+                o = !r.unsupported().isEmpty() == c.outside();
+            if (w) ok[v][1]++;
+            if (d) ok[v][2]++;
+            if (o) ok[v][3]++;
+            if (w && d && o) ok[v][0]++;
+        }
+    }
+
+    // Re-review 13/12: a failed model call scores nothing for the model or the combination, even on a no-wish case.
+    @Test
+    void aFailedModelCallScoresNothingButTheRules() {
+        var none = new Case("X-1", "khong_mong_muon", "hỏi thủ tục", Set.of(), Set.of(), false);
+        var empty = new ChatQualityWishes.Read(List.of(), List.of(), List.of());
+        int[][] ok = new int[3][4];
+        tally(ok, none, List.of(empty, empty, empty), true);
+        assertArrayEquals(new int[] {1, 1, 1, 1}, ok[0]);
+        assertArrayEquals(new int[] {0, 0, 0, 0}, ok[1]);
+        assertArrayEquals(new int[] {0, 0, 0, 0}, ok[2]);
+        tally(ok, none, List.of(empty, empty, empty), false);
+        assertArrayEquals(new int[] {1, 1, 1, 1}, ok[2]);
+        var wish = new Case("X-2", "mot_nhan", "cần cốp rộng", Set.of("Cốp rộng"), Set.of(), false);
+        ok = new int[3][4];
+        tally(ok, wish, List.of(empty, new ChatQualityWishes.Read(List.of("Cốp rộng"), List.of("màu xe"), List.of()), empty), false);
+        assertArrayEquals(new int[] {0, 0, 1, 1}, ok[0]);
+        assertArrayEquals(new int[] {0, 1, 1, 0}, ok[1], "an outside wish the case does not have is wrong");
+    }
+
+    // Re-review 13/12: a set whose text differs from its lock is refused on load.
+    @Test
+    void aSetThatDiffersFromItsLockIsRefusedOnLoad() {
+        var forged = new Set8(V3.dir(), V3.idPattern(), "0".repeat(64));
+        var e = assertThrows(org.opentest4j.AssertionFailedError.class, () -> cases(forged));
+        assertTrue(e.getMessage().contains("differs from its locked labels"), e.getMessage());
+    }
+
     /** SHA-256 of the text with LF line ends, as the sets were locked. */
     static String sha256(String text) {
         try {
