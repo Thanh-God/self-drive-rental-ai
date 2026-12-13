@@ -240,10 +240,13 @@ public class GeminiChatModel implements ChatModel {
             ? List.of("TRA_LOI", "CHUA_CO") : List.of("NGOAI_LE", "LAM_HO", "DON_RIENG");
         if (!codes.contains(reply) || !node.path("citations").isArray()) throw invalid();
         var citations = node.path("citations");
-        if (citations.size() > Math.min(2, offered.size())) throw invalid();
-        for (var id : citations) if (!id.isTextual() || !offered.contains(id.textValue())) throw invalid();
-        if (!"TRA_LOI".equals(reply) && !citations.isEmpty()) throw invalid();
+        // P8-CITE: an ID that was not offered ("A3", "1") is passed on, not refused: ChatService drops it and records
+        // UNKNOWN_CITATION, then answers from the approved text or "no information" instead of an error for the customer.
+        if (citations.size() > 2) throw invalid();
+        for (var id : citations) if (!id.isTextual()) throw invalid();
         ObjectNode shaped = ((ObjectNode) node).deepCopy();
+        // A source on a reply the backend writes itself ("no information", refusals) means nothing; it is dropped.
+        if (!"TRA_LOI".equals(reply)) shaped.putArray("citations");
         if (search) shaped.remove("citations");
         else {
             if (!node.path("criteria").isNull()) throw invalid();

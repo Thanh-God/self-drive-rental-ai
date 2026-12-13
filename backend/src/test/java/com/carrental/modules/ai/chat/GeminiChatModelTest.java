@@ -189,16 +189,32 @@ class GeminiChatModelTest {
         error(503, "không đúng định dạng");
     }
 
+    // P8-CITE: a source the model invents is handed to ChatService, which drops it (UNKNOWN_CITATION) and answers
+    // from approved text; before, the whole answer was refused and the customer saw an error.
+    @Test void anInventedCitationIsPassedOnForTheServiceToDrop() throws Exception {
+        for (String id : List.of("K-Z99", "A3", "1")) {
+            reply("{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"citations\":[\"" + id + "\"],\"criteria\":null}");
+            var answer = ask();
+            assertEquals("ANSWER", answer.intent());
+            assertEquals(List.of(id), answer.citations());
+        }
+        reply("{\"reply\":\"CHUA_CO\",\"intent\":\"ANSWER\",\"citations\":[\"A3\"],\"criteria\":null}");
+        var none = ask();
+        assertEquals(List.of(), none.citations(), "a source on the backend's own \"no information\" reply is dropped");
+        assertEquals("CHUA_CO", none.reply());
+    }
+
     @ParameterizedTest @ValueSource(strings = {
         "null", "{}", "[]",
         "{\"reply\":null,\"intent\":\"ANSWER\",\"citations\":[],\"criteria\":null}",
         "{\"reply\":\"TRA_LOI\",\"intent\":\"BAD\",\"citations\":[],\"criteria\":null}",
         "{\"reply\":\"BAD\",\"intent\":\"ANSWER\",\"citations\":[],\"criteria\":null}",
-        "{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"citations\":[\"K-Z99\"],\"criteria\":null}",
+        "{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"citations\":[\"K-B04\",\"K-B04\",\"K-B04\"],\"criteria\":null}",
+        "{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"citations\":[4],\"criteria\":null}",
         "{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"citations\":[],\"criteria\":null,\"extra\":1}",
         "{\"reply\":\"TRA_LOI\",\"intent\":\"ANSWER\",\"intent\":\"ANSWER\",\"citations\":[],\"criteria\":null}",
         "{\"reply\":\"TIM_XE\",\"intent\":\"SEARCH_VEHICLES\",\"citations\":[],\"criteria\":null}",
-        "{\"reply\":\"CHUA_CO\",\"intent\":\"ANSWER\",\"citations\":[\"K-B04\"],\"criteria\":null}"
+        "{\"reply\":\"CHUA_CO\",\"intent\":\"ANSWER\",\"citations\":[\"K-B04\",4],\"criteria\":null}"
     })
     void rejectsWrongSchema(String response) throws Exception {
         reply(response); error(503, "không đúng định dạng");
