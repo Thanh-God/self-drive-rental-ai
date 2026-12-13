@@ -69,3 +69,19 @@ Before it starts anything, it refuses to run when:
 It rebuilds the JAR only when it is stale (`-DskipTests`), then starts the backend and an API-mode Vite and waits for both health checks. Ctrl+C stops only the processes it started. It never touches Docker, `application.yml` or data, and never prints secrets.
 
 Tests: `python -m unittest scripts/operations/test_start_local_full.py`.
+
+## Itinerary readiness before a demo (read-only)
+
+`python -X utf8 scripts/operations/check_itinerary_readiness.py` checks a running local site started with `--routing`. It reads `/api/v1/health`, the public `/api/v1/branches` and one OSRM drive on 127.0.0.1:5000, using GET only. It never logs in, never reads env/secret files and never writes. A missing Gemini key is only a note: the itinerary explanation then uses the backend template.
+
+For the location data, export `/api/v1/admin/locations` and `/api/v1/admin/branch-coordinates` from your own Admin session to JSON files. Then add `--locations-json`, `--branch-coordinates-json` and optionally `--date YYYY-MM-DD`; `--offline` skips the live checks.
+
+A location is usable when all of these hold:
+- it is ACTIVE;
+- it has a visit duration;
+- its hours are known (not CLOSED) on the trip day;
+- it lies inside the regional graph bbox 107.4–108.8 E, 15.4–16.7 N.
+
+Branches outside that bbox cannot start a plan. Exit code is 0 when ready and 1 otherwise.
+
+Tests: `python -m unittest scripts/operations/test_check_itinerary_readiness.py`.
