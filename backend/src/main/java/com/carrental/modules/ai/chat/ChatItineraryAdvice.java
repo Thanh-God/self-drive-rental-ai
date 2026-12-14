@@ -20,7 +20,9 @@ import java.util.regex.Pattern;
  */
 final class ChatItineraryAdvice {
     /** What the message asks for: a plan with its inputs, or what has to be asked back. */
-    enum Need { PLAN, ASK_BRANCH, ASK_DATE, ASK_TIME, DATE_OUT_OF_RANGE, TOO_LATE_TODAY }
+    enum Need { PLAN, ASK_BRANCH, ASK_DATE, ASK_TIME, DATE_OUT_OF_RANGE, TOO_LATE_TODAY, ASK_AREA, ASK_ONE_AREA }
+    /** C-ITIN-CHAT2: a request for a day's plan, or a question about which places to visit around a branch. */
+    enum Ask { PLAN, PLACES }
     enum Source { TEXT, SESSION, DEFAULT }
 
     record Request(Need need, String branchId, String branchName, Source branchSource, LocalDate date, Source dateSource,
@@ -46,6 +48,31 @@ final class ChatItineraryAdvice {
         "\\b(tim|dat|book|con)\\b.*\\bxe\\b|\\bxe\\b.*\\b(\\d+ cho|so tu dong|so san|con trong|bao nhieu tien|gia)\\b|\\bthue xe (nao|gi)\\b");
     private static final Pattern FUEL = Pattern.compile("\\b(tram (do )?xang|cay xang|do xang|(tram|cho|noi) sac)\\b");
 
+    // ---- C-ITIN-CHAT2 (14/12/2026): "điểm du lịch nào ở Đà Nẵng", "Huế có gì chơi", "đi những nơi nào" ----
+    private static final String TOURISM = "(?:du lich|tham quan|vui choi|di choi|choi|chup anh|check in|song ao|ngam canh)";
+    private static final Pattern ASKS_PLACES = Pattern.compile(
+        "\\b(?:diem|dia diem|noi|cho|khu)\\s+(?:\\w+\\s+){0,2}?" + TOURISM + "\\b"
+        + "|\\bdi\\s+(?:(?:nhung|cac)\\s+)?(?:dau|noi nao|cho nao|diem nao|dia diem nao)\\b"
+        + "|\\bco gi\\s+(?:de\\s+)?(?:choi|tham quan|hay ho|thu vi|dang di|dang xem)\\b"
+        + "|\\b(?:du lich|tham quan|choi)\\s+(?:o\\s+)?dau\\b");
+    /** Policy, handover points, what the car may be used for, or "không cần gợi ý…" keep their own paths. */
+    private static final Pattern NOT_PLACES = Pattern.compile(
+        "\\b(?:chinh sach|quy dinh|dieu khoan|tien coc|hop dong|bao hiem|thu tuc|giay to|gplx)\\b"
+        // fees of the rental itself; "miễn phí" or an entrance fee is still a places question
+        + "|\\b(?:phi|gia|tien) (?:thue|tra xe|giao|nhan|coc|phat|xe|tuyen|dich vu)\\b"
+        + "|\\bdiem (?:nhan|tra|giao)\\b|\\b(?:nhan|tra|giao) xe (?:o|tai) dau\\b"
+        + "|\\bxe\\b.*\\b(?:duoc khong|duoc phep|cho phep|thi duoc|co duoc)\\b"
+        + "|\\b(?:khong can|khong muon|khoi|chua can|dung)\\s+(?:\\w+\\s+){0,2}(?:goi y|diem|noi|cho|du lich|tham quan)\\b");
+    private static final Pattern PHOTO = Pattern.compile("\\b(?:chup anh|chup hinh|song ao|check in)\\b");
+    private static final Pattern AREA_NEGATED = Pattern.compile("\\b(?:ngoai|tru|khong phai)\\s+(?:\\w+\\s+){0,1}$");
+    /** "Đà Nẵng và Quy Nhơn": another area joined to the branch, even one the catalog does not know. */
+    private static final Pattern JOINED_BEFORE = Pattern.compile("\\b(?:va|hoac|voi|cung|hay)\\s+$");
+    // "Đà Nẵng và Quy Nhơn có gì chơi" joins a place; "Đà Nẵng và cho tôi biết giờ mở cửa" joins a further request.
+    private static final Pattern JOINED_AFTER = Pattern.compile(
+        "^\\s*(?:va|hoac|voi|cung|hay)\\s+(?!(?:cho|goi|giup|ke|liet|tu|noi|chi|xin|bao|hay|nhung|cac|vai|mot|gio|lich|toi|minh|em|neu"
+        + "|di|an|o|gan|dep|re|mien|noi|vui|it|dong|yen|mat|ngon|phu|hop|duoc|khong)\\b)"
+        + "(?:[a-z]+\\s*){1,3}?(?:\\b(?:co|thi|nen|o dau|ra sao)\\b|[,;.!?]|$)");
+
     /** A start phrase: "xuất phát/khởi hành/bắt đầu/đi (từ|ở|tại)", or "từ" not followed by a number or "ngày". */
     private static final Pattern START = Pattern.compile(
         "\\b(?:(?:xuat phat|khoi hanh|bat dau|di)\\s+(?:tu|o|tai)|xuat phat|khoi hanh|tu(?!\\s*(?:\\d|(?:ngay|hom|mai|luc|sang|chieu|van)\\b)))\\s+");
@@ -70,10 +97,53 @@ final class ChatItineraryAdvice {
 
     private ChatItineraryAdvice() {}
 
-    /** True for a request to suggest a sightseeing day; how-to, rental and fuel questions stay with their own paths. */
-    static boolean cue(String message) {
+    /** True when the itinerary path answers the message (a plan or a places question). */
+    static boolean cue(String message) { return intent(message) != null; }
+
+    /**
+     * PLAN for a request to suggest a sightseeing day; PLACES for a question about which places to visit; null
+     * otherwise. How-to, rental, fuel, policy and handover questions stay with their own paths.
+     */
+    static Ask intent(String message) {
         String f = flat(message);
-        return ASKS_PLAN.matcher(f).find() && !HOW_TO.matcher(f).find() && !RENTAL.matcher(f).find() && !FUEL.matcher(f).find();
+        if (HOW_TO.matcher(f).find() || RENTAL.matcher(f).find() || FUEL.matcher(f).find()) return null;
+        if (ASKS_PLAN.matcher(f).find()) return Ask.PLAN;
+        if (ASKS_PLACES.matcher(f).find() && !NOT_PLACES.matcher(f).find()) return Ask.PLACES;
+        return null;
+    }
+
+    static boolean photo(String message) { return PHOTO.matcher(flat(message)).find(); }
+
+    /**
+     * C-ITIN-CHAT2: a places question names the area to visit; exactly one ACTIVE branch must be named, and it is
+     * taken even after "tới/đến" ("khi tới Đà Nẵng…"). The search session's branch is never used here, so a place
+     * without a branch is asked back rather than answered for another city; only its pickup day may be used.
+     */
+    static Request readPlaces(String message, String dated, List<RentalBranchCatalog.Item> active, CriteriaResolver names,
+                              String sessionDate, LocalDate today, LocalTime now) {
+        String f = flat(message);
+        var found = names.mentioned(message, active).candidates();
+        if (found.size() > 1) return Request.ask(Need.ASK_ONE_AREA);
+        if (found.isEmpty()) return Request.ask(Need.ASK_AREA);
+        var item = found.get(0);
+        int at = position(f, item, active, names);
+        String before = withoutTimePhrases(at < 0 ? "" : f.substring(0, at));
+        if (NEGATION.matcher(before).find() || AREA_NEGATED.matcher(before).find()) return Request.ask(Need.ASK_AREA);
+        if (at >= 0 && (JOINED_BEFORE.matcher(before).find() || JOINED_AFTER.matcher(afterMention(f, at, item, active, names)).find()))
+            return Request.ask(Need.ASK_ONE_AREA);
+        return schedule(f, dated, item.id(), item.name(), Source.TEXT, sessionDate, today, now);
+    }
+
+    /** The text after the shortest stretch from {@code at} that names this branch. */
+    private static String afterMention(String folded, int at, RentalBranchCatalog.Item item, List<RentalBranchCatalog.Item> active,
+                                       CriteriaResolver names) {
+        String rest = folded.substring(at);
+        String[] words = rest.split(" ");
+        for (int n = 1; n <= words.length; n++) {
+            String head = String.join(" ", java.util.Arrays.copyOfRange(words, 0, n));
+            if (names.mentioned(head, active).candidates().contains(item)) return rest.substring(Math.min(rest.length(), head.length()));
+        }
+        return "";
     }
 
     /**
@@ -109,6 +179,12 @@ final class ChatItineraryAdvice {
                 branchId = session.id(); branchName = session.name(); branchSource = Source.SESSION;
             }
         }
+        return schedule(f, dated, branchId, branchName, branchSource, sessionDate, today, now);
+    }
+
+    /** The day and the window of a request whose branch is known. */
+    private static Request schedule(String f, String dated, String branchId, String branchName, Source branchSource,
+                                    String sessionDate, LocalDate today, LocalTime now) {
         // Day
         LocalDate date;
         Source dateSource;
@@ -224,18 +300,60 @@ final class ChatItineraryAdvice {
             case DATE_OUT_OF_RANGE -> "Lịch tham quan chỉ lập được cho ngày từ hôm nay đến " + MAX_DAYS_AHEAD + " ngày tới. Bạn chọn ngày khác và gửi lại cả câu nhé. " + example;
             case TOO_LATE_TODAY -> "Khung giờ còn lại của hôm nay không đủ cho một lịch tham quan (cần ít nhất " + MIN_WINDOW_MINUTES
                 + " phút). Bạn thử ngày mai hoặc khung giờ khác và gửi lại cả câu nhé. " + example;
+            case ASK_AREA -> "Mình gợi ý được các điểm tham quan trong danh mục KDrive quanh một chi nhánh đang hoạt động"
+                + (active.isEmpty() ? "" : " (" + String.join(", ", active.stream().map(RentalBranchCatalog.Item::name).toList()) + ")")
+                + ". Bạn muốn tham quan quanh chi nhánh nào? Bạn gửi lại cả câu kèm chi nhánh nhé. " + example;
+            case ASK_ONE_AREA -> "Mình gợi ý được một ngày tham quan quanh một chi nhánh. Bạn chọn một nơi và gửi lại cả câu nhé; muốn xem điểm"
+                + " dọc đường giữa hai chi nhánh thì hỏi theo dạng “Từ KDrive Huế đến KDrive Đà Nẵng có chỗ nào tham quan”. " + example;
             case PLAN -> throw new IllegalArgumentException("not an ask-back");
         };
     }
 
-    static String reply(Request q, ItineraryChatPlanner.Outcome outcome) {
+    static String reply(Request q, ItineraryChatPlanner.Outcome outcome) { return reply(q, outcome, "", ""); }
+
+    /**
+     * C-ITIN-CHAT2: the answer to a places question. A plan when one fits; otherwise what happened, then (unless the
+     * backend refused) the reference list of catalog places near the branch, worded as unchecked. Always ≤ 1000 chars.
+     */
+    static String placesReply(Request q, ItineraryChatPlanner.Outcome outcome, List<ItineraryChatPlanner.Place> nearby, boolean photo) {
+        String photoNote = photo ? " Danh mục chưa phân loại điểm hợp chụp ảnh nên mình chưa lọc theo ý này." : "";
+        String change = " Muốn đổi ngày hoặc giờ, bạn gửi: “Gợi ý lịch trình 1 ngày xuất phát từ " + q.branchName() + " ngày "
+            + VN_DATE.format(q.date()) + ", từ 8h đến 17h”.";
+        String intro = "Mình gợi ý một ngày đi các điểm trong danh mục KDrive quanh " + q.branchName() + ".\n";
+        if (outcome.kind() == ItineraryChatPlanner.Kind.VALIDATED) return reply(q, outcome, intro, photoNote + change);
+        String base = reply(q, outcome);
+        boolean refused = outcome.kind() == ItineraryChatPlanner.Kind.UNAVAILABLE && outcome.reason() != null && !outcome.reason().isBlank()
+            && !ItineraryChatPlanner.BUDGET.equals(outcome.reason()) && !ItineraryChatPlanner.ROUTING.equals(outcome.reason());
+        if (refused || nearby == null || nearby.isEmpty()) return fit(base + photoNote);
+        for (int names = Integer.MAX_VALUE, count = nearby.size(); ; ) {
+            var text = new StringBuilder(base).append("\nĐể tham khảo, các điểm trong danh mục KDrive cách ").append(q.branchName())
+                .append(" tối đa ").append(km(ItineraryChatPlanner.NEARBY_KM))
+                .append(" km (đường chim bay; chưa kiểm chứng đường đi, giờ mở cửa và việc ghé được trong ngày):");
+            int i = 1;
+            for (var place : nearby.subList(0, count)) {
+                String name = place.name().length() <= names ? place.name() : place.name().substring(0, names - 1).stripTrailing() + "…";
+                text.append("\n").append(i++).append(". ").append(name);
+                if (place.categoryName() != null && !place.categoryName().isBlank()) text.append(" (").append(place.categoryName()).append(")");
+                text.append(", ~").append(km(Math.round(place.km() * 10) / 10.0)).append(" km");
+            }
+            text.append(photoNote);
+            if (text.length() <= MAX_REPLY || count == 1 && names <= 20) return fit(text.toString());
+            if (names > 40) names = 40; else if (count > 1) count--; else names -= 10;
+        }
+    }
+
+    private static String fit(String text) {
+        return text.length() <= MAX_REPLY ? text : text.substring(0, MAX_REPLY - 1).stripTrailing() + "…";
+    }
+
+    private static String reply(Request q, ItineraryChatPlanner.Outcome outcome, String prefix, String suffix) {
         String head = "lịch tham quan ngày " + VN_DATE.format(q.date())
             + (q.dateSource() == Source.DEFAULT ? " (bạn chưa nêu ngày nên mình lấy ngày mai)" : q.dateSource() == Source.SESSION ? " (ngày nhận xe trong tìm kiếm)" : "")
             + ", xuất phát và quay về " + q.branchName() + (q.branchSource() == Source.SESSION ? " (chi nhánh nhận trong tìm kiếm)" : "")
             + ", khung " + hhmm(q.start()) + "–" + hhmm(q.end());
         String edit = "Muốn chỉnh hoặc lưu, bạn mở mục \"Lập hành trình\" và nhập lại tiêu chí.";
         return switch (outcome.kind()) {
-            case VALIDATED -> plan(head, outcome.plan(), edit);
+            case VALIDATED -> plan(prefix, head, outcome.plan(), edit + suffix);
             case NO_CANDIDATE -> "Mình chưa lập được " + head + ": danh mục KDrive chưa có địa điểm nào đủ giờ mở cửa và thời lượng tham quan được kiểm chứng cho ngày đó. " + edit;
             case NEEDS_DATA -> "Mình chưa lập được " + head + " vì dữ liệu địa điểm còn thiếu (giờ mở cửa hoặc thời lượng chưa được kiểm chứng). " + edit;
             case NOT_FOUND -> notFound(head, outcome, edit);
@@ -266,15 +384,15 @@ final class ChatItineraryAdvice {
     }
 
     /** Full wording first; if it would not stay in the chat history, drop per-leg drive times, then shorten names. */
-    private static String plan(String head, ItineraryPreviewResponse p, String edit) {
-        String text = plan(head, p, edit, true, Integer.MAX_VALUE);
-        if (text.length() > MAX_REPLY) text = plan(head, p, edit, false, Integer.MAX_VALUE);
-        for (int names = 60; text.length() > MAX_REPLY && names >= 20; names -= 10) text = plan(head, p, edit, false, names);
-        return text;
+    private static String plan(String prefix, String head, ItineraryPreviewResponse p, String edit) {
+        String text = plan(prefix, head, p, edit, true, Integer.MAX_VALUE);
+        if (text.length() > MAX_REPLY) text = plan(prefix, head, p, edit, false, Integer.MAX_VALUE);
+        for (int names = 60; text.length() > MAX_REPLY && names >= 20; names -= 10) text = plan(prefix, head, p, edit, false, names);
+        return fit(text);
     }
 
-    private static String plan(String head, ItineraryPreviewResponse p, String edit, boolean legs, int nameLimit) {
-        var text = new StringBuilder("Gợi ý ").append(head).append(":");
+    private static String plan(String prefix, String head, ItineraryPreviewResponse p, String edit, boolean legs, int nameLimit) {
+        var text = new StringBuilder(prefix).append("Gợi ý ").append(head).append(":");
         var journey = p.branchJourney();
         if (journey != null && journey.outbound() != null && !p.items().isEmpty())
             text.append("\n- Rời chi nhánh, lái khoảng ").append(journey.outbound().travelMinutes()).append(" phút đến điểm đầu.");

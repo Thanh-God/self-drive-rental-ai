@@ -6,7 +6,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { QUALITY_TAGS, sendChat } from '../../api/assistantChat';
 import { assistantQuota, assistantQuotaExhausted } from '../../utils/assistant';
 import { money } from '../common/PageKit';
-import { CHAT_CUT_NOTICE, CHAT_MAX_MESSAGE, CHAT_SUGGESTIONS, chatHistory, limitChatInput, nextCriteria, routeTabLink } from '../../utils/assistantChat';
+import { CHAT_CUT_NOTICE, CHAT_MAX_MESSAGE, CHAT_SUGGESTIONS, chatHistory, limitChatInput, nextCriteria, planTabLink, routeTabLink } from '../../utils/assistantChat';
 import { getErrorMessage } from '../../utils/roles';
 import RouteExplorer from './RouteExplorer';
 
@@ -37,6 +37,13 @@ export function cardReasons(card, criteria) {
   const quality = qualityMatches(card);
   if (quality.length) reasons.push(`Có: ${quality.join(', ')}`);
   return reasons.join(' · ');
+}
+
+/** C-ITIN-CHAT2: a sightseeing answer opens "Lập hành trình" with the branch, day, hours and first stop it read. */
+export function ChatItineraryLink({ itinerary }) {
+  return <div className="assistant-options assistant-route-places">
+    <Link to={planTabLink(itinerary)}>Mở Lập hành trình để chỉnh hoặc lưu <span aria-hidden="true">↗</span></Link>
+  </div>;
 }
 
 /** P7b: the places along a route are listed in the reply; this opens the trip route tab with both branches filled in. */
@@ -142,7 +149,7 @@ export default function AssistantChat({ visible }) {
       if (generation.current !== run) return;
       // Cards keep the criteria of their own turn, so their links stay right after later turns.
       setMessages(old => [...old.map(m => m.id === id ? { ...m, pending: false } : m),
-        { id: nextId.current++, role: 'assistant', text: data.reply, intent: data.intent, citations: data.citations, cards: data.cards, criteria: data.criteria, options: data.options, followUps: data.followUps, routePlaces: data.routePlaces ?? null }]);
+        { id: nextId.current++, role: 'assistant', text: data.reply, intent: data.intent, citations: data.citations, cards: data.cards, criteria: data.criteria, options: data.options, followUps: data.followUps, routePlaces: data.routePlaces ?? null, itinerary: data.itinerary ?? null }]);
       // RT-CHAT-UNSENT (owner 04/12/2026): once a question is answered, an older failed one is no longer offered.
       setUnsent(null);
       setCriteria(old => nextCriteria(old, data.criteria));
@@ -194,6 +201,7 @@ export default function AssistantChat({ visible }) {
                 <p className="assistant-bubble assistant-bubble-bot"><span className="sr-only">Trợ lý: </span>{m.text}</p>
                 {m.cards?.length > 0 && <ChatCards cards={m.cards} criteria={m.criteria} />}
                 {m.routePlaces && <ChatRoutePlaces routePlaces={m.routePlaces} />}
+                {m.itinerary && <ChatItineraryLink itinerary={m.itinerary} />}
                 {m.citations?.length > 0 && <p className="assistant-sources">Nguồn: {m.citations.map(c => c.title).join(' · ')}</p>}
                 {m.options?.length > 0 && <div className="assistant-options" role="group" aria-label={m.intent === 'CLARIFY' ? 'Chọn câu hỏi' : 'Có phải bạn muốn hỏi'}>
                   {m.intent !== 'CLARIFY' && <p>Có phải bạn muốn hỏi:</p>}

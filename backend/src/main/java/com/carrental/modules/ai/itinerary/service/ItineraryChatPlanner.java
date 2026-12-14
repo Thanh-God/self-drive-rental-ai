@@ -113,6 +113,36 @@ public class ItineraryChatPlanner {
         return out;
     }
 
+    /** C-ITIN-CHAT2: radius and size of the reference list shown when no plan could be made. */
+    public static final double NEARBY_KM = 30;
+    public static final int NEARBY_LIMIT = 5;
+
+    /** One catalog place near a branch: straight-line distance only, nothing about routes or opening hours. */
+    public record Place(String id, String name, String categoryName, double km) {}
+
+    /**
+     * C-ITIN-CHAT2 (14/12/2026): up to {@link #NEARBY_LIMIT} ACTIVE catalog places within {@link #NEARBY_KM} km in a
+     * straight line of an ACTIVE branch with coordinates, nearest first, ties by id. Places without hours or duration
+     * are listed too; no routing call is made. Null when the branch cannot be located.
+     */
+    public List<Place> nearby(Actor actor, String branchId) {
+        BranchService.Coordinates branch;
+        try {
+            branch = branches.activeCoordinates(branchId);
+        } catch (DomainException e) {
+            return null;
+        }
+        double lat = branch.latitude().doubleValue(), lon = branch.longitude().doubleValue();
+        var out = new ArrayList<Place>();
+        for (var v : locations.activeCatalog(actor)) {
+            if (v.latitude() == null || v.longitude() == null) continue;
+            double km = meters(lat, lon, v.latitude().doubleValue(), v.longitude().doubleValue()) / 1000;
+            if (km <= NEARBY_KM) out.add(new Place(v.id(), v.name(), v.categoryName(), km));
+        }
+        out.sort(Comparator.comparingDouble(Place::km).thenComparing(Place::id));
+        return List.copyOf(out.subList(0, Math.min(NEARBY_LIMIT, out.size())));
+    }
+
     private static boolean lowBudget(AiRequestDeadline deadline) {
         try {
             return deadline.remaining().compareTo(RESERVE) < 0;

@@ -9,7 +9,10 @@ class ChatRouteGuideTest {
         for (String q : List.of("giao xe còn bao nhiêu xăng", "xe có đầy bình không",
                 "nhận ở Đà Nẵng trả ở Huế được không", "tìm xe đi Huế 7 chỗ", "Huế có gì chơi",
                 "Trên đường xe có đầy bình không?", "Trạm xăng", "Tôi muốn sạc điện thoại",
-                "Từ sáng đến tối xe có đầy bình không?", "Từ Đà Nẵng đến Huế có địa điểm trả xe nào?"))
+                "Từ sáng đến tối xe có đầy bình không?", "Từ Đà Nẵng đến Huế có địa điểm trả xe nào?",
+                "Đi du lịch từ Đà Nẵng đến Huế có cần giấy tờ gì?", "Gợi ý điểm chụp ảnh ở Đà Nẵng từ sáng đến tối",
+                "điểm tham quan ở Huế từ 8 giờ đến 17 giờ",
+                "Gợi ý điểm chụp ảnh ở Đà Nẵng từ buổi sáng đến buổi tối", "điểm du lịch ở Huế từ hôm nay đến năm sau"))
             assertNull(ChatRouteGuide.entry(q), q);
     }
 
@@ -24,6 +27,9 @@ class ChatRouteGuideTest {
         assertEquals(ChatRouteGuide.PLACES, ChatRouteGuide.entry(
             "từ Kdrive Đà Nẵng đến Kdrive Huế có địa điểm tham quan nổi bật nào mà tôi có thể ghé thăm không"));
         assertEquals(ChatRouteGuide.PLACES, ChatRouteGuide.entry("tu da nang ra hue doc duong co cho nao ghe choi"));
+        // C-ITIN-CHAT2: photo spots or sightseeing along a route stay with the route guide, not a one-area plan.
+        for (String q : List.of("Từ Huế đến Đà Nẵng có điểm chụp ảnh nào?", "từ Đà Nẵng ra Huế có điểm du lịch nào trên đường"))
+            assertEquals(ChatRouteGuide.PLACES, ChatRouteGuide.entry(q), q);
         assertEquals(ChatRouteGuide.FUEL, ChatRouteGuide.entry(
             "trên tuyến đường di chuyển giữa 2 Kdrive có bao nhiêu trạm đổ xăng"));
         assertEquals(ChatRouteGuide.FUEL, ChatRouteGuide.entry("thuê xe từ Đà Nẵng ra Huế trên đường có cây xăng không"));

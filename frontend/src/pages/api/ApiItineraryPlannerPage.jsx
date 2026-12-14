@@ -49,19 +49,22 @@ export default function ApiItineraryPlannerPage() {
 
   // Form criteria state tính theo múi giờ Việt Nam Asia/Ho_Chi_Minh (F05)
   const { todayStr, tomorrowStr, maxDateStr } = getVietnamDateStrings();
+  // C-ITIN-CHAT2: the chat's "Mở Lập hành trình" button fills in what it read; anything malformed is ignored.
+  const [planLink] = useState(() => planTabQuery(query, todayStr, maxDateStr));
 
-  const [tripDate, setTripDate] = useState(tomorrowStr);
-  const [startTime, setStartTime] = useState("08:00");
-  const [endTime, setEndTime] = useState("17:00");
-  const [customTime, setCustomTime] = useState(false);
+  const [tripDate, setTripDate] = useState(planLink?.tripDate || tomorrowStr);
+  const [startTime, setStartTime] = useState(planLink?.startTime || "08:00");
+  const [endTime, setEndTime] = useState(planLink?.endTime || "17:00");
+  const [customTime, setCustomTime] = useState(Boolean(planLink?.startTime)
+    && !TIME_PRESETS.some((p) => p.start === planLink.startTime && p.end === planLink.endTime));
   const [startLocationId, setStartLocationId] = useState("");
   const [preferredCategoryId, setPreferredCategoryId] = useState("");
   // P2-BRANCH: optional start branch, preview only (owner 04/12/2026).
   const [branches, setBranches] = useState([]);
   const [branchLoadError, setBranchLoadError] = useState(false);
   const [branchLoadAttempt, setBranchLoadAttempt] = useState(0);
-  const [startBranchId, setStartBranchId] = useState("");
-  const [returnToBranch, setReturnToBranch] = useState(false);
+  const [startBranchId, setStartBranchId] = useState(planLink?.startBranchId || "");
+  const [returnToBranch, setReturnToBranch] = useState(Boolean(planLink?.startBranchId));
 
   // Result & UI state
   const [previewResult, setPreviewResult] = useState(null);
@@ -142,7 +145,8 @@ export default function ApiItineraryPlannerPage() {
         const valid = all.filter((l) => l.metadata && l.metadata.durationMinutes > 0);
         setLocations(valid);
         if (valid.length > 0) {
-          setStartLocationId(valid[0].id);
+          const linked = planLink?.startLocationId && valid.find((l) => l.id === planLink.startLocationId);
+          setStartLocationId(linked ? linked.id : valid[0].id);
         }
         const cats = Array.from(
           new Map(valid.map((l) => [l.categoryId, { id: l.categoryId, name: l.categoryName }])).values()
@@ -159,15 +163,20 @@ export default function ApiItineraryPlannerPage() {
       active = false;
       ctrl.abort();
     };
-  }, []);
+  }, [planLink]);
 
   useEffect(() => {
     let active = true;
     listBranches()
       .then((data) => {
         if (!active) return;
-        setBranches((data || []).filter((b) => b.status === "ACTIVE"));
+        const activeBranches = (data || []).filter((b) => b.status === "ACTIVE");
+        setBranches(activeBranches);
         setBranchLoadError(false);
+        if (planLink?.startBranchId && !activeBranches.some((b) => b.id === planLink.startBranchId)) {
+          setStartBranchId("");
+          setReturnToBranch(false);
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -175,7 +184,7 @@ export default function ApiItineraryPlannerPage() {
         setBranchLoadError(true);
       });
     return () => { active = false; };
-  }, [branchLoadAttempt]);
+  }, [branchLoadAttempt, planLink]);
 
   async function handlePreview(e) {
     e.preventDefault();
@@ -375,12 +384,7 @@ export default function ApiItineraryPlannerPage() {
           <section className="rounded-xl border border-slate-200 p-3" aria-label="Khung giờ">
             <p className="mb-3 text-xs font-bold">Khung giờ</p>
             <div className="flex flex-wrap gap-2">
-              {[
-                { label: "Cả ngày 08:00–17:00", start: "08:00", end: "17:00" },
-                { label: "Buổi sáng 08:00–12:00", start: "08:00", end: "12:00" },
-                { label: "Buổi chiều 13:00–17:00", start: "13:00", end: "17:00" },
-                { label: "Tùy chỉnh" },
-              ].map((slot) => {
+              {[...TIME_PRESETS, { label: "Tùy chỉnh" }].map((slot) => {
                 const selected = slot.start ? !customTime && startTime === slot.start && endTime === slot.end : customTime;
                 return <button key={slot.label} type="button" aria-pressed={selected}
                   className={`rounded-lg border px-3 py-2 text-sm ${selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
@@ -611,6 +615,29 @@ export default function ApiItineraryPlannerPage() {
       ) : planContent}
     </Page>
   );
+}
+
+const TIME_PRESETS = [
+  { label: "Cả ngày 08:00–17:00", start: "08:00", end: "17:00" },
+  { label: "Buổi sáng 08:00–12:00", start: "08:00", end: "12:00" },
+  { label: "Buổi chiều 13:00–17:00", start: "13:00", end: "17:00" },
+];
+
+/**
+ * C-ITIN-CHAT2: what a chat link to the plan tab fills in (?tab=plan&date=&start=&end=&startBranchId=&startLocationId=),
+ * or null when the link is not one. A day outside today..max, a malformed or backward window and odd ids are dropped.
+ */
+export function planTabQuery(query, todayStr, maxDateStr) {
+  if (query.get("tab") !== "plan") return null;
+  const id = (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,36}$/.test(v) ? v : "");
+  const day = query.get("date");
+  // A real calendar day only: 2027-02-30 is dropped, not rolled over.
+  const real = (v) => { const d = new Date(`${v}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v; };
+  const tripDate = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && real(day) && day >= todayStr && day <= maxDateStr ? day : "";
+  const hhmm = (v) => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : "");
+  let startTime = hhmm(query.get("start")), endTime = hhmm(query.get("end"));
+  if (!startTime || !endTime || startTime >= endTime) { startTime = ""; endTime = ""; }
+  return { tripDate, startTime, endTime, startBranchId: id(query.get("startBranchId")), startLocationId: id(query.get("startLocationId")) };
 }
 
 /** P7b: the branches of a chat link to the trip route tab, or null when the link is not one (both ids short and set). */

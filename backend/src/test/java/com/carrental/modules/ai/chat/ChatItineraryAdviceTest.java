@@ -70,9 +70,7 @@ class ChatItineraryAdviceTest {
     @Test void howToRentalFuelAndPolicyQuestionsAreNotItineraryRequests() {
         for (String m : List.of("Cách lưu hành trình đã lập?", "làm sao để xóa lịch trình đã lưu", "xem lại hành trình đã lưu ở đâu",
                 "tìm xe 7 chỗ ở Đà Nẵng ngày 20/12", "đặt xe số tự động đi chơi Đà Nẵng nên đi đâu", "trạm xăng nên đi đâu",
-                "Đơn chờ xác nhận được giữ bao lâu?", "hướng dẫn lập hành trình", "lịch trình là gì", "Đà Nẵng có chi nhánh không",
-                // General questions about places keep the knowledge/model path (AiChatHttpTest pins "Huế có gì chơi").
-                "Huế có gì chơi", "Ở Đà Nẵng có chỗ nào để tham quan không"))
+                "Đơn chờ xác nhận được giữ bao lâu?", "hướng dẫn lập hành trình", "lịch trình là gì", "Đà Nẵng có chi nhánh không"))
             assertFalse(ChatItineraryAdvice.cue(m), m);
     }
 
@@ -255,6 +253,140 @@ class ChatItineraryAdviceTest {
             assertTrue(ChatItineraryAdvice.askBack(n, ACTIVE).contains("Gợi ý lịch trình 1 ngày xuất phát từ KDrive Đà Nẵng ngày 20/12"), n.name());
     }
 
+    // ---- C-ITIN-CHAT2: questions about which places to visit ----
+
+    /** The three sentences a tester sent on 14/12/2026, word for word. */
+    static final List<String> TESTER = List.of("tôi có thể đến những điểm du lịch nào ở đà nẵng để tham quan và chụp ảnh",
+        "bạn có thể gợi ý cho tôi 1 vài điểm du lịch ở đà nẵng không", "khi tới đà nẵng tôi có đi những nơi nào du lịch");
+
+    @Test void placesQuestionsAreRecognisedApartFromPlanRequests() {
+        for (String m : TESTER) assertEquals(ChatItineraryAdvice.Ask.PLACES, ChatItineraryAdvice.intent(m), m);
+        for (String m : List.of("Huế có gì chơi", "Ở Đà Nẵng có chỗ nào để tham quan không", "hội an du lịch ở đâu",
+                "giới thiệu vài địa điểm tham quan ở Huế", "Đà Nẵng có gì thú vị", "Gợi ý vài điểm du lịch miễn phí ở Đà Nẵng",
+                "điểm tham quan nào ở Huế có phí vào cửa thấp"))
+            assertEquals(ChatItineraryAdvice.Ask.PLACES, ChatItineraryAdvice.intent(m), m);
+        for (String m : List.of("Gợi ý lịch trình 1 ngày ở Đà Nẵng", "đi chơi Đà Nẵng 1 ngày nên đi đâu"))
+            assertEquals(ChatItineraryAdvice.Ask.PLAN, ChatItineraryAdvice.intent(m), m);
+    }
+
+    @Test void policyHandoverUsageNegationAndFuelAreNotPlacesQuestions() {
+        for (String m : List.of("Đà Nẵng có gì hay về chính sách thuê xe?", "Gợi ý điểm nhận xe ở Đà Nẵng",
+                "Thuê xe đi những nơi nào ở Đà Nẵng thì được?", "Không cần gợi ý điểm du lịch, tôi hỏi phí trả xe",
+                "trạm xăng ở Đà Nẵng ở đâu", "Cách lưu hành trình đã lập?", "tìm xe 7 chỗ đi du lịch Đà Nẵng",
+                "phí đi du lịch xa có tính thêm không", "Đà Nẵng có chi nhánh không", "phí thuê xe đi các điểm du lịch ở Đà Nẵng",
+                "giá xe đi chơi những nơi nào ở Huế rẻ nhất"))
+            assertNull(ChatItineraryAdvice.intent(m), m);
+    }
+
+    static ChatItineraryAdvice.Request places(String message, String sessionDate) {
+        String dated = CriteriaResolver.withRelativeDates(message, TODAY, null);
+        return ChatItineraryAdvice.readPlaces(message, dated, ACTIVE, NAMES, sessionDate, TODAY, TEN);
+    }
+
+    @Test void thePlaceNamedIsTheAreaEvenAfterArrivingWordsAndAPickupDayIsOnlyOneDay() {
+        for (String m : TESTER) {
+            var r = places(m, null);
+            assertEquals(Need.PLAN, r.need(), m);
+            assertEquals("dn", r.branchId(), m);
+            assertEquals(Source.TEXT, r.branchSource(), m);
+            assertEquals(LocalDate.parse("2026-12-14"), r.date(), m);
+            assertEquals(Source.DEFAULT, r.dateSource(), m);
+            assertEquals(LocalTime.of(8, 0), r.start());
+            assertEquals(LocalTime.of(17, 0), r.end());
+        }
+        // A search from 17/12 to 30/12 lends only its pickup day.
+        var withSearch = places(TESTER.get(0), "2026-12-17");
+        assertEquals(LocalDate.parse("2026-12-17"), withSearch.date());
+        assertEquals(Source.SESSION, withSearch.dateSource());
+        // A day or hours said win over the defaults; a day said but unreadable is asked back.
+        var said = places("Huế có gì chơi ngày 20/12/2026 buổi chiều", "2026-12-17");
+        assertEquals(LocalDate.parse("2026-12-20"), said.date());
+        assertEquals(LocalTime.of(13, 0), said.start());
+        assertEquals(Need.ASK_DATE, places("Huế có gì chơi ngày 31/02/2027", "2026-12-17").need());
+        assertEquals(Need.DATE_OUT_OF_RANGE, places("Huế có gì chơi ngày 10/12/2026", null).need());
+        assertEquals(Need.TOO_LATE_TODAY, ChatItineraryAdvice.readPlaces("Huế có gì chơi buổi sáng hôm nay",
+            CriteriaResolver.withRelativeDates("Huế có gì chơi buổi sáng hôm nay", TODAY, null), ACTIVE, NAMES, null, TODAY, LocalTime.of(11, 0)).need());
+    }
+
+    @Test void noBranchSeveralBranchesOrANegatedPlaceAreAskedBackNeverReplacedBySearchBranch() {
+        assertEquals(Need.ASK_AREA, places("Quy Nhơn có gì chơi", "2026-12-17").need());
+        assertEquals(Need.ASK_AREA, places("có điểm du lịch nào đẹp không", "2026-12-17").need());
+        assertEquals(Need.ASK_ONE_AREA, places("Đà Nẵng và Huế có gì chơi", null).need());
+        // Another area joined to the branch is asked back even when the catalog does not know it.
+        for (String m : List.of("Đà Nẵng và Quy Nhơn có gì chơi?", "Quy Nhơn hoặc Đà Nẵng có điểm du lịch nào", "Đà Nẵng hay Nha Trang có gì chơi",
+                "Gợi ý điểm du lịch ở Đà Nẵng và Quy Nhơn", "điểm du lịch ở Đà Nẵng và Nha Trang?"))
+            assertEquals(Need.ASK_ONE_AREA, places(m, null).need(), m);
+        assertEquals(Need.PLAN, places("ở Đà Nẵng có điểm nào để tham quan và chụp ảnh", null).need(), "\"và\" after the topic is not another area");
+        for (String m : List.of("Gợi ý vài điểm du lịch ở Đà Nẵng và cho tôi biết giờ mở cửa", "điểm du lịch ở Đà Nẵng và gần chi nhánh",
+                "điểm du lịch ở Đà Nẵng và miễn phí", "điểm du lịch ở Đà Nẵng và đẹp"))
+            assertEquals(Need.PLAN, places(m, null).need(), m + ": a further request, not a second area");
+        assertEquals(Need.ASK_AREA, places("ngoài Đà Nẵng còn điểm du lịch nào", null).need());
+        assertEquals(Need.ASK_AREA, places("điểm du lịch nào không phải Đà Nẵng", null).need());
+        String one = ChatItineraryAdvice.askBack(Need.ASK_ONE_AREA, ACTIVE);
+        assertTrue(one.contains("Từ KDrive Huế đến KDrive Đà Nẵng có chỗ nào tham quan"), one);
+        assertTrue(ChatItineraryAdvice.askBack(Need.ASK_AREA, ACTIVE).contains("(KDrive Đà Nẵng, KDrive Huế, KDrive Hội An, KDrive Hà Nội)"));
+    }
+
+    @Test void everyExampleSentenceWeSuggestIsPlannedWhenSentBack() {
+        String asked = ChatItineraryAdvice.askBack(Need.ASK_AREA, ACTIVE);
+        String example = asked.substring(asked.indexOf('“') + 1, asked.indexOf('”'));
+        assertEquals(ChatItineraryAdvice.Ask.PLAN, ChatItineraryAdvice.intent(example));
+        var r = read(example);
+        assertEquals(Need.PLAN, r.need(), example);
+        assertEquals("dn", r.branchId());
+        var plan = ChatItineraryAdvice.placesReply(places(TESTER.get(1), null),
+            new ItineraryChatPlanner.Outcome(Kind.VALIDATED, validated(), "KDrive Đà Nẵng", 1, null), null, false);
+        String change = plan.substring(plan.lastIndexOf('“') + 1, plan.lastIndexOf('”'));
+        var back = read(change);
+        assertEquals(Need.PLAN, back.need(), change);
+        assertEquals("dn", back.branchId());
+        assertEquals(LocalDate.parse("2026-12-14"), back.date());
+    }
+
+    static List<ItineraryChatPlanner.Place> near(int n, String name) {
+        var out = new java.util.ArrayList<ItineraryChatPlanner.Place>();
+        for (int i = 1; i <= n; i++) out.add(new ItineraryChatPlanner.Place("p" + i, name + " " + i, "Bảo tàng", 1.04 + i));
+        return out;
+    }
+
+    @Test void aPlacesAnswerIsThePlanWithItsAssumptionsAndThePhotoLimitOnlyWhenAsked() {
+        var q = places(TESTER.get(0), "2026-12-17");
+        String reply = ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(Kind.VALIDATED, validated(), "KDrive Đà Nẵng", 1, null), null, true);
+        assertTrue(reply.startsWith("Mình gợi ý một ngày đi các điểm trong danh mục KDrive quanh KDrive Đà Nẵng.\nGợi ý lịch tham quan ngày 17/12/2026 (ngày nhận xe trong tìm kiếm)"), reply);
+        assertTrue(reply.contains("Danh thắng Ngũ Hành Sơn: 11:47–13:47"));
+        assertTrue(reply.contains("chưa lọc theo ý này"), "photo wish named");
+        assertTrue(reply.contains("“Gợi ý lịch trình 1 ngày xuất phát từ KDrive Đà Nẵng ngày 17/12/2026, từ 8h đến 17h”"), reply);
+        assertTrue(reply.length() <= ChatItineraryAdvice.MAX_REPLY, String.valueOf(reply.length()));
+        String plain = ChatItineraryAdvice.placesReply(places(TESTER.get(1), null),
+            new ItineraryChatPlanner.Outcome(Kind.VALIDATED, validated(), "KDrive Đà Nẵng", 1, null), null, false);
+        assertFalse(plain.contains("chụp ảnh"), plain);
+        assertFalse(plain.contains("Để tham khảo"), "no list beside a plan");
+    }
+
+    @Test void withoutAPlanTheNearbyCatalogPlacesAreListedAsUnchecked() {
+        var q = places(TESTER.get(2), null);
+        for (var kind : List.of(Kind.NOT_FOUND, Kind.NO_CANDIDATE, Kind.NEEDS_DATA)) {
+            String reply = ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(kind, null, "KDrive Đà Nẵng", 1, null), near(3, "Bảo tàng"), false);
+            assertTrue(reply.contains("Để tham khảo, các điểm trong danh mục KDrive cách KDrive Đà Nẵng tối đa 30 km (đường chim bay; chưa kiểm chứng đường đi, giờ mở cửa"), reply);
+            assertTrue(reply.contains("\n1. Bảo tàng 1 (Bảo tàng), ~2 km") && reply.contains("\n3. Bảo tàng 3 (Bảo tàng), ~4 km"), reply);
+            assertFalse(reply.contains("Rời chi nhánh") || reply.contains(" phút tới điểm sau"), "no drive times for unchecked places");
+        }
+        String routing = ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(Kind.UNAVAILABLE, null, "KDrive Đà Nẵng", 1,
+            ItineraryChatPlanner.ROUTING), near(2, "Chợ"), false);
+        assertTrue(routing.contains("chưa phản hồi kịp") && routing.contains("1. Chợ 1"), routing);
+        // A refusal keeps its own reason and lists nothing; no nearby places means no list either.
+        String refused = ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(Kind.UNAVAILABLE, null, "KDrive Đà Nẵng", 1,
+            "Chi nhánh xuất phát chưa có tọa độ được xác nhận."), near(2, "Chợ"), false);
+        assertTrue(refused.contains(": Chi nhánh xuất phát chưa có tọa độ được xác nhận.") && !refused.contains("Để tham khảo"), refused);
+        for (var none : java.util.Arrays.asList(List.<ItineraryChatPlanner.Place>of(), null))
+            assertFalse(ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(Kind.NOT_FOUND, null, "KDrive Đà Nẵng", 3, null), none, false)
+                .contains("Để tham khảo"));
+        String crowded = ChatItineraryAdvice.placesReply(q, new ItineraryChatPlanner.Outcome(Kind.NOT_FOUND, null, "KDrive Đà Nẵng", 3, null),
+            near(5, "Khu du lịch sinh thái và văn hóa cộng đồng ven sông rất dài tên ".repeat(3)), true);
+        assertTrue(crowded.length() <= ChatItineraryAdvice.MAX_REPLY, String.valueOf(crowded.length()));
+        assertTrue(crowded.contains("\n1. ") && crowded.contains("chưa lọc theo ý này"), crowded);
+    }
+
     // ---- Through the chat service ----
 
     final AtomicInteger calls = new AtomicInteger();
@@ -382,5 +514,56 @@ class ChatItineraryAdviceTest {
             }
         }
         verifyNoInteractions(planner);
+    }
+
+    @Test void theTesterSentencesAreAnsweredFromTheCatalogEvenDuringAVehicleSearch() {
+        var session = new ChatVehicleSearch.Session("2026-12-17", "2026-12-30", "dn", "dn", 4, null, null, null);
+        when(planner.suggest(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new ItineraryChatPlanner.Outcome(Kind.VALIDATED, validated(), "KDrive Đà Nẵng", 1, null));
+        int before = quota.status(renter).remaining();
+        for (String m : TESTER) {
+            for (var s : java.util.Arrays.asList(null, session)) {
+                var a = ask(m, s);
+                assertBackendAnswer(a, before);
+                assertTrue(a.reply().startsWith("Mình gợi ý một ngày đi các điểm trong danh mục KDrive quanh KDrive Đà Nẵng."), a.reply());
+                assertTrue(a.cards().isEmpty(), "no vehicles listed: " + m);
+            }
+        }
+        verify(planner, times(3)).suggest(eq(renter), eq("dn"), eq(LocalDate.parse("2026-12-17")), eq(LocalTime.of(8, 0)), eq(LocalTime.of(17, 0)), any());
+        verify(planner, times(3)).suggest(eq(renter), eq("dn"), eq(LocalDate.parse("2026-12-14")), any(), any(), any());
+        verify(planner, never()).nearby(any(), any());
+    }
+
+    @Test void whenNoPlanFitsTheChatListsNearbyPlacesFromThePlanner() {
+        when(planner.suggest(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new ItineraryChatPlanner.Outcome(Kind.NOT_FOUND, null, "KDrive Huế", 3, null));
+        when(planner.nearby(renter, "hue")).thenReturn(near(2, "Đại Nội"));
+        var a = ask("Huế có gì chơi");
+        assertBackendAnswer(a, quota.status(renter).remaining());
+        assertTrue(a.reply().contains("1. Đại Nội 1") && a.reply().contains("đường chim bay"), a.reply());
+    }
+
+    @Test void aPlaceWithoutABranchIsAskedBackInsteadOfSearchingOrAskingTheModel() {
+        var session = new ChatVehicleSearch.Session("2026-12-17", "2026-12-30", "dn", "dn", 4, null, null, null);
+        var a = ask("Quy Nhơn có gì chơi", session);
+        assertBackendAnswer(a, quota.status(renter).remaining());
+        assertTrue(a.reply().contains("Bạn muốn tham quan quanh chi nhánh nào"), a.reply());
+        assertTrue(a.cards().isEmpty());
+        verifyNoInteractions(planner);
+    }
+
+    @Test void everySightseeingAnswerCarriesThePrefillOfTheItineraryButton() {
+        when(planner.suggest(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new ItineraryChatPlanner.Outcome(Kind.VALIDATED, validated(), "KDrive Đà Nẵng", 1, null));
+        var plan = ask("Gợi ý lịch trình 1 ngày ở Đà Nẵng ngày 20/12/2026 từ 9h đến 16h");
+        assertEquals(new ChatService.ItineraryLink("dn", "2026-12-20", "09:00", "16:00", "id1"), plan.itinerary(), "first verified stop");
+        var places = ask(TESTER.get(1));
+        assertEquals(new ChatService.ItineraryLink("dn", "2026-12-14", "08:00", "17:00", "id1"), places.itinerary());
+        when(planner.suggest(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new ItineraryChatPlanner.Outcome(Kind.NOT_FOUND, null, "KDrive Đà Nẵng", 3, null));
+        assertEquals(new ChatService.ItineraryLink("dn", "2026-12-14", "08:00", "17:00", null), ask(TESTER.get(1)).itinerary(),
+            "no start place without a verified plan");
+        assertEquals(new ChatService.ItineraryLink(null, null, null, null, null), ask("nên đi đâu chơi 1 ngày").itinerary(), "asked back");
+        assertNull(ask("Đơn chờ xác nhận được giữ bao lâu?").itinerary(), "other answers have no button");
     }
 }

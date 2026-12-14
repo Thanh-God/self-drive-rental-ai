@@ -124,13 +124,26 @@ public class ChatService {
     public record Option(String id, String title) {}
 
     /**
+     * C-ITIN-CHAT2 (14/12/2026): what a sightseeing answer read, for the button that opens "Lập hành trình" filled in.
+     * Every field may be null (asked back); ISO date, "HH:mm" times; {@code startLocationId} is the first stop of a
+     * plan the backend verified.
+     */
+    public record ItineraryLink(String startBranchId, String tripDate, String startTime, String endTime, String startLocationId) {}
+
+    /**
      * {@code criteria}, {@code missing} and {@code cards} are set only for a vehicle-search turn; {@code options}
      * only for a CLARIFY turn or the approved "no information" reply; {@code followUps} (L4) only when the message
      * held further questions than the one answered.
      */
     public record Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
                          ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
-                         List<Option> options, List<Option> followUps, ChatRoutePlaces.View routePlaces) {
+                         List<Option> options, List<Option> followUps, ChatRoutePlaces.View routePlaces, ItineraryLink itinerary) {
+        public Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
+                      ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
+                      List<Option> options, List<Option> followUps, ChatRoutePlaces.View routePlaces) {
+            this(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, options, followUps, routePlaces, null);
+        }
+
         public Answer(String intent, String reply, List<String> citations, String knowledgeVersion, List<Guard> guards,
                       ChatVehicleSearch.Session criteria, List<String> missing, List<ChatVehicleSearch.Card> cards,
                       List<Option> options, List<Option> followUps) {
@@ -154,7 +167,12 @@ public class ChatService {
 
         Answer withOptions(List<Option> more) {
             return new Answer(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, List.copyOf(more), followUps,
-                routePlaces);
+                routePlaces, itinerary);
+        }
+
+        Answer withItinerary(ItineraryLink link) {
+            return new Answer(intent, reply, citations, knowledgeVersion, guards, criteria, missing, cards, options, followUps,
+                routePlaces, link);
         }
 
         /**
@@ -170,7 +188,7 @@ public class ChatService {
             marked.add(Guard.MULTI_QUESTION);
             if (kept.stream().anyMatch(o -> suggested.contains(o.id()))) marked.add(Guard.FOLLOW_UP_SUGGESTED);
             return new Answer(intent, reply, citations, knowledgeVersion, List.copyOf(marked), criteria, missing, cards, options,
-                List.copyOf(kept), routePlaces);
+                List.copyOf(kept), routePlaces, itinerary);
         }
     }
 
@@ -430,7 +448,7 @@ public class ChatService {
         if (kept == null) return answer;
         // NEWFEATURES F1: the places listed along a route stay with the answer when the search is kept.
         return new Answer(answer.intent(), answer.reply(), answer.citations(), answer.knowledgeVersion(), answer.guards(),
-            kept, List.of(), List.of(), answer.options(), answer.followUps(), answer.routePlaces());
+            kept, List.of(), List.of(), answer.options(), answer.followUps(), answer.routePlaces(), answer.itinerary());
     }
 
     private Answer respond(String message, List<ChatPromptBuilder.Turn> history, AiRequestDeadline deadline, Actor actor,
@@ -475,13 +493,16 @@ public class ChatService {
                         null, List.of(), List.of(), List.of(), List.of(), listed);
                 return done("ANSWER", approvedText(List.of(routeGuide)), List.of(routeGuide), guards);
             }
-            if (search != null && actor != null && "USER".equals(actor.role()) && ChatItineraryAdvice.cue(message)) {
+            var itineraryAsk = search != null && actor != null && "USER".equals(actor.role()) ? ChatItineraryAdvice.intent(message) : null;
+            if (itineraryAsk != null) {
                 // C-ITIN-CHAT (14/12/2026): "gợi ý lịch trình 1 ngày ở Đà Nẵng" is planned by the backend (OSRM,
-                // opening hours) and worded from its figures; no model, no allowance, nothing saved.
+                // opening hours) and worded from its figures; no model, no allowance, nothing saved. C-ITIN-CHAT2: so is
+                // "điểm du lịch nào ở Đà Nẵng", with a reference list of nearby catalog places when no plan fits.
                 guards.add(Guard.ITINERARY_ADVICE);
                 guards.add(Guard.ANSWERED_WITHOUT_MODEL);
                 clock.answeredWithoutModel = true;
-                return done("ANSWER", itineraryAdvice(actor, message, session, read, clock, deadline), List.of(), guards);
+                var advice = itineraryAdvice(actor, message, itineraryAsk, session, read, clock, deadline);
+                return done("ANSWER", advice.reply(), List.of(), guards).withItinerary(advice.link());
             }
         }
         boolean searching = actor != null && search != null;
@@ -637,7 +658,8 @@ public class ChatService {
                 : "Trợ lý AI tạm thời không khả dụng; bạn có thể chọn nội dung có sẵn bên dưới.")
             : "Trợ lý AI đang bận nên mình trả lời theo dữ liệu có sẵn.";
         return new Answer(answer.intent(), answer.reply() + "\n\n" + notice, answer.citations(), answer.knowledgeVersion(),
-            answer.guards(), answer.criteria(), answer.missing(), answer.cards(), answer.options(), answer.followUps(), answer.routePlaces());
+            answer.guards(), answer.criteria(), answer.missing(), answer.cards(), answer.options(), answer.followUps(), answer.routePlaces(),
+            answer.itinerary());
     }
 
     private static ChatContract.Reply ask(ChatModel engine, ChatPromptBuilder.Prompt prompt, AiRequestDeadline deadline,
@@ -1043,19 +1065,38 @@ public class ChatService {
     private static final CriteriaResolver PLACE_NAMES = new CriteriaResolver(null);
 
     /** C-ITIN-CHAT: reads branch, day and hours; asks back what it cannot read for sure, else plans and words it. */
-    private String itineraryAdvice(Actor actor, String message, ChatVehicleSearch.Session session,
+    /** C-ITIN-CHAT2: the backend's sightseeing reply and the prefill of the "Lập hành trình" button. */
+    private record Advice(String reply, ItineraryLink link) {}
+
+    private static ItineraryLink link(ChatItineraryAdvice.Request q, ItineraryChatPlanner.Outcome outcome) {
+        if (q.need() != ChatItineraryAdvice.Need.PLAN) return new ItineraryLink(null, null, null, null, null);
+        String first = outcome != null && outcome.kind() == ItineraryChatPlanner.Kind.VALIDATED && !outcome.plan().items().isEmpty()
+            ? outcome.plan().items().get(0).locationId() : null;
+        return new ItineraryLink(q.branchId(), q.date().toString(), q.start().toString(), q.end().toString(), first);
+    }
+
+    private Advice itineraryAdvice(Actor actor, String message, ChatItineraryAdvice.Ask ask, ChatVehicleSearch.Session session,
                                    List<RentalBranchCatalog.Item> read, ChatTimings.Clock clock, AiRequestDeadline deadline) {
         var active = activeBranches(read, clock);
         if (itineraryPlanner == null)
-            return "Chức năng gợi ý lịch tham quan trong chat chưa được bật trên hệ thống này. Bạn mở mục \"Lập hành trình\" trên thanh menu để lập lịch.";
+            return new Advice("Chức năng gợi ý lịch tham quan trong chat chưa được bật trên hệ thống này. Bạn mở mục \"Lập hành trình\" trên thanh menu để lập lịch.",
+                new ItineraryLink(null, null, null, null, null));
         var today = search.today();
         String dated = CriteriaResolver.withRelativeDates(message, today, null);
+        if (ask == ChatItineraryAdvice.Ask.PLACES) {
+            var asked = ChatItineraryAdvice.readPlaces(message, dated, active, PLACE_NAMES,
+                session == null ? null : session.pickupDate(), today, search.timeNow());
+            if (asked.need() != ChatItineraryAdvice.Need.PLAN) return new Advice(ChatItineraryAdvice.askBack(asked.need(), active), link(asked, null));
+            var found = itineraryPlanner.suggest(actor, asked.branchId(), asked.date(), asked.start(), asked.end(), deadline);
+            var nearby = found.kind() == ItineraryChatPlanner.Kind.VALIDATED ? null : itineraryPlanner.nearby(actor, asked.branchId());
+            return new Advice(ChatItineraryAdvice.placesReply(asked, found, nearby, ChatItineraryAdvice.photo(message)), link(asked, found));
+        }
         var q = ChatItineraryAdvice.read(message, dated, active, PLACE_NAMES,
             session == null ? null : session.pickupBranchId(), session == null ? null : session.pickupDate(),
             today, search.timeNow());
-        if (q.need() != ChatItineraryAdvice.Need.PLAN) return ChatItineraryAdvice.askBack(q.need(), active);
+        if (q.need() != ChatItineraryAdvice.Need.PLAN) return new Advice(ChatItineraryAdvice.askBack(q.need(), active), link(q, null));
         var outcome = itineraryPlanner.suggest(actor, q.branchId(), q.date(), q.start(), q.end(), deadline);
-        return ChatItineraryAdvice.reply(q, outcome);
+        return new Advice(ChatItineraryAdvice.reply(q, outcome), link(q, outcome));
     }
 
     /** R7: the ACTIVE branches already read for this request, or one timed read. */

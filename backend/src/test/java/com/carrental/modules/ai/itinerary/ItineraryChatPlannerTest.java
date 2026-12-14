@@ -246,4 +246,30 @@ class ItineraryChatPlannerTest {
             for (var p : c.getParameterTypes())
                 assertFalse(p.getSimpleName().contains("Storage") || p.getSimpleName().contains("Repository"), p.getName());
     }
+
+    // ---- C-ITIN-CHAT2: reference list near a branch ----
+
+    @Test void nearbyListsAtMostFiveActivePlacesWithin30KmNearestFirstWithoutRouting() {
+        var ev = new VisitMetadata.Evidence("https://example.invalid/x", Instant.parse("2027-01-01T00:00:00Z"));
+        var noDuration = new VisitMetadata("Asia/Ho_Chi_Minh", Map.of(), Map.of(), null, ev, null);
+        var views = new ArrayList<PublicView>();
+        for (int i = 1; i <= 6; i++) views.add(new PublicView("p" + i, "x", "Bảo tàng", "Điểm " + i,
+            new BigDecimal("16.1" + i), new BigDecimal("108.2"), i == 2 ? noDuration : null));
+        views.add(new PublicView("tie", "x", "Chợ", "Điểm hòa", new BigDecimal("16.11"), new BigDecimal("108.2"), null));
+        views.add(new PublicView("far", "x", "Bảo tàng", "Xa", new BigDecimal("16.50"), new BigDecimal("108.2"), null));
+        views.add(new PublicView("nopoint", "x", "Bảo tàng", "Thiếu tọa độ", null, null, null));
+        var locations = mock(LocationService.class);
+        when(locations.activeCatalog(USER)).thenReturn(views);
+        var routing = mock(OsrmRoutingClient.class);
+        var planner = new ItineraryChatPlanner(new ItineraryPreviewService(locations, routing, CLOCK), locations, branchAt("16.10", "108.2"));
+        var near = planner.nearby(USER, "dn");
+        assertEquals(List.of("p1", "tie", "p2", "p3", "p4"), near.stream().map(ItineraryChatPlanner.Place::id).toList(),
+            "nearest first, ties by id, places without hours or duration included, at most five");
+        assertEquals(1.1, near.get(0).km(), 0.05);
+        assertTrue(near.stream().allMatch(p -> p.km() <= ItineraryChatPlanner.NEARBY_KM));
+        verifyNoInteractions(routing);
+        var branches = mock(BranchService.class);
+        when(branches.activeCoordinates("dn")).thenThrow(DomainException.bad("Chi nhánh xuất phát chưa có tọa độ được xác nhận."));
+        assertNull(new ItineraryChatPlanner(mock(ItineraryPreviewService.class), locations, branches).nearby(USER, "dn"));
+    }
 }
