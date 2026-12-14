@@ -175,6 +175,24 @@ class ChatFallbackTest {
         assertSame(failure, assertThrows(GeminiChatModel.CallFailure.class, () -> ask(QUESTION)));
     }
 
+    @ParameterizedTest @CsvSource({
+        "401, RESPONSE_TOO_LARGE", "403, RESPONSE_TOO_LARGE", "400, RESPONSE_TOO_LARGE",
+        "401, PROVIDER_TIMEOUT", "403, PROVIDER_TIMEOUT", "404, PROVIDER_TIMEOUT",
+        "401, SCHEMA_INVALID", "403, ENVELOPE_INVALID"})
+    void clientErrorWhoseBodyFailedStillEscapes(int status, AiDiagnostics.Cause cause) {
+        failure = new GeminiChatModel.CallFailure(HttpStatus.SERVICE_UNAVAILABLE, "body failed after " + status, cause, status);
+        assertSame(failure, assertThrows(GeminiChatModel.CallFailure.class, () -> ask(QUESTION)));
+        assertEquals(1, model.asks.size());
+    }
+
+    @ParameterizedTest @CsvSource({
+        "429, RESPONSE_TOO_LARGE", "429, PROVIDER_TIMEOUT", "503, RESPONSE_TOO_LARGE",
+        "500, PROVIDER_TIMEOUT", "200, ENVELOPE_INVALID", "200, SCHEMA_INVALID", "200, RESPONSE_TOO_LARGE"})
+    void quotaServerAndSuccessStatusWithBodyFailureStillRecover(int status, AiDiagnostics.Cause cause) {
+        failure = new GeminiChatModel.CallFailure(HttpStatus.SERVICE_UNAVAILABLE, "body failed after " + status, cause, status);
+        recovered(ask(QUESTION), ChatService.Guard.FALLBACK_KNOWLEDGE);
+    }
+
     @ParameterizedTest @EnumSource(value = AiDiagnostics.Cause.class, names = {
         "DEADLINE", "INTERRUPTED", "PROVIDER_BLOCKED", "DISABLED", "NO_ROUTE", "INVALID_REFERENCE", "UNKNOWN"})
     void excludedCausesStillEscape(AiDiagnostics.Cause cause) {

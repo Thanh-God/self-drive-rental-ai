@@ -562,6 +562,10 @@ public class ChatService {
 
     private static boolean canFallback(GeminiChatModel.CallFailure failure, AiRequestDeadline deadline) {
         if (Thread.currentThread().isInterrupted()) return false;
+        // A client error from Gemini (bad key, forbidden, bad request) must surface even when reading
+        // its body then timed out or overflowed; only 429 among 4xx means "out of quota".
+        int provider = failure.providerStatus;
+        if (provider >= 400 && provider < 500 && provider != 429) return false;
         boolean eligible = switch (failure.cause) {
             case QUOTA, DAILY_LIMIT, CAPACITY, CONNECT, PROVIDER_TIMEOUT, ENVELOPE_INVALID,
                  SCHEMA_INVALID, RESPONSE_TOO_LARGE -> true;
