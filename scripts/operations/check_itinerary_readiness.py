@@ -24,6 +24,7 @@ import urllib.request
 GRAPH_BBOX = (107.4, 15.4, 108.8, 16.7)
 # Two points in Đà Nẵng (Cham Sculpture Museum -> Marble Mountains) for the OSRM probe.
 OSRM_PROBE = ((108.22317, 16.0602), (108.263527, 16.0043044))
+NOT_OPEN = ('UNKNOWN', 'CLOSED')
 DAYS = ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')
 
 
@@ -31,6 +32,10 @@ def get_json(url, timeout=5.0):
     request = urllib.request.Request(url, headers={'Accept': 'application/json'}, method='GET')
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode('utf-8'))
+
+
+def as_dict(value):
+    return value if isinstance(value, dict) else {}
 
 
 def in_bbox(longitude, latitude, bbox=GRAPH_BBOX):
@@ -60,24 +65,32 @@ def day_hours(metadata, date):
 def analyze_location(view, date=None, bbox=GRAPH_BBOX):
     metadata = view.get('metadata') or {}
     duration = metadata.get('durationMinutes')
-    unknown_days = [day for day in DAYS if hours_state(metadata, day) == 'UNKNOWN']
-    problems = []
+    states = {day: hours_state(metadata, day) for day in DAYS}
+    unknown_days = [day for day in DAYS if states[day] == 'UNKNOWN']
+    problems, notes = [], []
     if view.get('status') != 'ACTIVE':
         problems.append('not ACTIVE')
     if not isinstance(duration, int) or duration <= 0:
         problems.append('no visit duration')
-    if len(unknown_days) == len(DAYS):
+    unknown_text = 'hours unknown on ' + ','.join(day[:3] for day in unknown_days)
+    if date is not None:
+        # Only the trip date matters; a date exception wins over the weekday hours.
+        on_date = day_hours(metadata, date)
+        if on_date in NOT_OPEN:
+            problems.append(f'{on_date} on {date.isoformat()}')
+        if unknown_days and len(unknown_days) < len(DAYS):
+            notes.append(unknown_text)
+    elif len(unknown_days) == len(DAYS):
         problems.append('opening hours unknown')
     elif unknown_days:
-        problems.append('hours unknown on ' + ','.join(day[:3] for day in unknown_days))
-    on_date = day_hours(metadata, date)
-    if on_date in ('UNKNOWN', 'CLOSED'):
-        problems.append(f'{on_date} on {date.isoformat()}')
+        problems.append(unknown_text)
+    elif all(state in NOT_OPEN for state in states.values()):
+        problems.append('no open day in the week')
     if not in_bbox(view.get('longitude'), view.get('latitude'), bbox):
         problems.append('outside the routing region')
     return {'name': view.get('name'), 'status': view.get('status'), 'durationMinutes': duration,
             'unknownDays': len(unknown_days), 'inRegion': in_bbox(view.get('longitude'), view.get('latitude'), bbox),
-            'usable': not problems, 'problems': problems}
+            'usable': not problems, 'problems': problems, 'notes': notes}
 
 
 def analyze_branch(view, bbox=GRAPH_BBOX):
@@ -95,9 +108,11 @@ def check_health(base_url, timeout):
         health = get_json(base_url.rstrip('/') + '/health', timeout)
     except (urllib.error.URLError, OSError, ValueError) as error:
         return {'ready': False, 'detail': f'backend not reachable: {error.__class__.__name__}'}
-    ai = health.get('ai') or {}
-    osrm = ai.get('osrm') or {}
-    gemini = ai.get('gemini') or {}
+    if not isinstance(health, dict):
+        return {'ready': False, 'detail': 'unexpected health response shape'}
+    ai = as_dict(health.get('ai'))
+    osrm = as_dict(ai.get('osrm'))
+    gemini = as_dict(ai.get('gemini'))
     problems = []
     if health.get('status') != 'UP':
         problems.append('backend not UP')
@@ -115,6 +130,8 @@ def check_branches(base_url, timeout):
         branches = get_json(base_url.rstrip('/') + '/branches', timeout)
     except (urllib.error.URLError, OSError, ValueError) as error:
         return {'ready': False, 'detail': f'branch list not readable: {error.__class__.__name__}'}
+    if not isinstance(branches, list) or not all(isinstance(b, dict) for b in branches):
+        return {'ready': False, 'detail': 'unexpected branch list shape'}
     active = [b.get('name') for b in branches if b.get('status') == 'ACTIVE']
     return {'ready': bool(active), 'detail': f'{len(active)} active branch(es)', 'active': active}
 
@@ -126,7 +143,11 @@ def check_osrm(osrm_url, timeout):
         body = get_json(url, timeout)
     except (urllib.error.URLError, OSError, ValueError) as error:
         return {'ready': False, 'detail': f'OSRM not reachable: {error.__class__.__name__}'}
+    if not isinstance(body, dict):
+        return {'ready': False, 'detail': 'unexpected OSRM response shape'}
     routes = body.get('routes') or []
+    if not isinstance(routes, list) or (routes and not isinstance(routes[0], dict)):
+        return {'ready': False, 'detail': 'unexpected OSRM response shape'}
     if body.get('code') != 'Ok' or not routes:
         return {'ready': False, 'detail': f'OSRM answered {body.get("code")}'}
     return {'ready': True, 'detail': f'probe drive {routes[0].get("distance", 0) / 1000:.1f} km'}
@@ -170,6 +191,8 @@ def print_report(result, out=None):
         for item in check.get('items', []):
             flag = 'ok ' if not item['problems'] else '-- '
             out.write(f'    {flag}{item["name"]}: {"; ".join(item["problems"]) or "usable"}\n')
+            for note in item.get('notes', []):
+                out.write(f'       note: {note}\n')
 
 
 def parse_date(text):

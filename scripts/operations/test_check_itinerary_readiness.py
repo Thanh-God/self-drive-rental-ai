@@ -89,6 +89,39 @@ class LocationAnalysisTest(unittest.TestCase):
         self.assertEqual(item['problems'], ['CLOSED on 2026-12-15'])
         self.assertTrue(readiness.analyze_location(location(exceptions=closed), dt.date(2026, 12, 16))['usable'])
 
+    def test_trip_date_open_by_exception_ignores_unknown_weekdays(self):
+        unknown = {day: {'state': 'UNKNOWN', 'intervals': []} for day in readiness.DAYS}
+        open_all_day = {'2026-12-15': {'state': 'OPEN_24H', 'intervals': []}}
+        item = readiness.analyze_location(location(weekly=unknown, exceptions=open_all_day), dt.date(2026, 12, 15))
+        self.assertTrue(item['usable'], item['problems'])
+        self.assertEqual(item['problems'], [])
+
+    def test_trip_date_open_keeps_other_unknown_days_as_a_note(self):
+        weekly = {day: HOURS for day in readiness.DAYS}
+        weekly['SUNDAY'] = {'state': 'UNKNOWN', 'intervals': []}
+        item = readiness.analyze_location(location(weekly=weekly), dt.date(2026, 12, 15))  # a Tuesday
+        self.assertTrue(item['usable'], item['problems'])
+        self.assertEqual(item['notes'], ['hours unknown on SUN'])
+        sunday = readiness.analyze_location(location(weekly=weekly), dt.date(2026, 12, 20))
+        self.assertEqual(sunday['problems'], ['UNKNOWN on 2026-12-20'])
+
+    def test_trip_date_closed_on_weekday_is_not_usable(self):
+        weekly = {day: HOURS for day in readiness.DAYS}
+        weekly['TUESDAY'] = {'state': 'CLOSED', 'intervals': []}
+        item = readiness.analyze_location(location(weekly=weekly), dt.date(2026, 12, 15))
+        self.assertEqual(item['problems'], ['CLOSED on 2026-12-15'])
+
+    def test_closed_every_day_without_a_date_is_not_usable(self):
+        closed = {day: {'state': 'CLOSED', 'intervals': []} for day in readiness.DAYS}
+        item = readiness.analyze_location(location(weekly=closed))
+        self.assertFalse(item['usable'])
+        self.assertEqual(item['problems'], ['no open day in the week'])
+
+    def test_one_open_day_without_a_date_is_usable(self):
+        weekly = {day: {'state': 'CLOSED', 'intervals': []} for day in readiness.DAYS}
+        weekly['SATURDAY'] = {'state': 'OPEN_24H', 'intervals': []}
+        self.assertTrue(readiness.analyze_location(location(weekly=weekly))['usable'])
+
     def test_branch_outside_the_region_cannot_start_a_plan(self):
         inside = readiness.analyze_branch({'name': 'Đà Nẵng', 'status': 'ACTIVE', 'longitude': 108.2, 'latitude': 16.05})
         outside = readiness.analyze_branch({'name': 'TP. HCM', 'status': 'ACTIVE', 'longitude': 106.7, 'latitude': 10.8})
@@ -125,6 +158,30 @@ class LiveChecksTest(unittest.TestCase):
         finally:
             sys.stdout = old
         return code, out.getvalue()
+
+    def test_wrong_json_shapes_are_not_ready_and_do_not_crash(self):
+        Stub.routes = {
+            '/api/v1/health': [],
+            '/api/v1/branches': {'items': []},
+            '/route/v1/driving/108.22317,16.0602;108.263527,16.0043044': ['Ok'],
+        }
+        code, text = self.run_main()
+        self.assertEqual(code, 1, text)
+        self.assertIn('[NOT READY] health: unexpected health response shape', text)
+        self.assertIn('[NOT READY] branches: unexpected branch list shape', text)
+        self.assertIn('[NOT READY] osrm: unexpected OSRM response shape', text)
+
+    def test_wrong_nested_shapes_are_reported_not_raised(self):
+        Stub.routes = {
+            '/api/v1/health': {'status': 'UP', 'ai': ['x']},
+            '/api/v1/branches': ['Đà Nẵng'],
+            '/route/v1/driving/108.22317,16.0602;108.263527,16.0043044': {'code': 'Ok', 'routes': [8123]},
+        }
+        code, text = self.run_main()
+        self.assertEqual(code, 1, text)
+        self.assertIn('[NOT READY] health: route preview disabled', text)
+        self.assertIn('[NOT READY] branches: unexpected branch list shape', text)
+        self.assertIn('[NOT READY] osrm: unexpected OSRM response shape', text)
 
     def test_all_live_checks_ready_only_use_get(self):
         self.ready_routes()
