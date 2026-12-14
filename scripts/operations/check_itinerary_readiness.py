@@ -193,6 +193,9 @@ def main(argv=None):
     if args.min_locations < 1:
         parser.error('--min-locations must be at least 1')
     result = report(args)
+    # Place names are Vietnamese; a Windows console defaults to cp1252 and would stop mid-report.
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     if args.json:
         json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write('\n')

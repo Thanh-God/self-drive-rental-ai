@@ -3,6 +3,7 @@ import http.server
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -195,6 +196,31 @@ class OfflineFilesTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             readiness.main(['--offline'])
         self.assertEqual(raised.exception.code, 2)
+
+    def run_script(self, *args):
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'check_itinerary_readiness.py')
+        env = dict(os.environ, PYTHONIOENCODING='cp1252')
+        env.pop('PYTHONUTF8', None)
+        return subprocess.run([sys.executable, '-X', 'utf8=0', script, '--offline', *args],
+                              capture_output=True, env=env, timeout=60)
+
+    def test_vietnamese_names_print_on_a_cp1252_console(self):
+        places = self.write([location(name='Bảo tàng Điêu khắc Chăm'), location(name='Chùa Linh Ứng', duration=None),
+                             location(name='Ngũ Hành Sơn')])
+        done = self.run_script('--locations-json', places)
+        text = done.stdout.decode('utf-8')
+        self.assertEqual(done.returncode, 1, done.stderr.decode('utf-8', 'replace'))
+        self.assertNotIn(b'Traceback', done.stderr)
+        self.assertIn('ok Bảo tàng Điêu khắc Chăm: usable', text)
+        self.assertIn('-- Chùa Linh Ứng: no visit duration', text)
+        self.assertIn('2 of 3 usable (need 3)', text)
+
+    def test_vietnamese_names_print_as_json_on_a_cp1252_console(self):
+        places = self.write([location(name='Chùa Linh Ứng')])
+        done = self.run_script('--json', '--min-locations', '1', '--locations-json', places)
+        self.assertEqual(done.returncode, 0, done.stderr.decode('utf-8', 'replace'))
+        result = json.loads(done.stdout.decode('utf-8'))
+        self.assertEqual(result['locations']['items'][0]['name'], 'Chùa Linh Ứng')
 
     def test_non_list_file_is_refused(self):
         path = self.write({'locations': []})
