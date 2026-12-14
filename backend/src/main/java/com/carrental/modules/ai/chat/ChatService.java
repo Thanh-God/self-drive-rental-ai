@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import com.carrental.modules.ai.knowledge.KnowledgeBase;
 import com.carrental.modules.ai.knowledge.KnowledgeRetriever;
+import com.carrental.modules.ai.itinerary.service.ItineraryChatPlanner;
 import com.carrental.modules.ai.parser.CriteriaResolver;
 import com.carrental.modules.ai.routing.TripRouteService;
 import com.carrental.modules.booking.service.RentalBranchCatalog;
@@ -101,6 +102,8 @@ public class ChatService {
         ROUTE_QUESTION,
         /** A2.2: asks where KDrive has branches; the ACTIVE branches and the approved rule, without the model or the allowance. */
         BRANCH_QUESTION,
+        /** C-ITIN-CHAT: a one-day sightseeing plan (or an ask-back for it) computed by the backend; no model. */
+        ITINERARY_ADVICE,
         /** A permitted model failure was handled by backend rules without charging the customer's allowance. */
         MODEL_FAILURE_FALLBACK,
         /** Model failure followed by the approved injection refusal. */
@@ -232,6 +235,9 @@ public class ChatService {
     /** P7b: lists catalog places along a branch-to-branch route; absent in unit tests built without Spring. */
     @Autowired(required = false) private TripRouteService routes;
     void routes(TripRouteService routes) { this.routes = routes; }
+    /** C-ITIN-CHAT: one-day sightseeing plans for the chat; absent in unit tests built without Spring. */
+    @Autowired(required = false) private ItineraryChatPlanner itineraryPlanner;
+    void itineraryPlanner(ItineraryChatPlanner planner) { this.itineraryPlanner = planner; }
     private final ChatVehicleSearch search;
     private final ChatTimings timings;
     /** L5: per-day outcome counts, no content. */
@@ -468,6 +474,14 @@ public class ChatService {
                     return new Answer("ANSWER", ChatRoutePlaces.reply(listed), List.of(routeGuide), knowledge.version(), List.copyOf(guards),
                         null, List.of(), List.of(), List.of(), List.of(), listed);
                 return done("ANSWER", approvedText(List.of(routeGuide)), List.of(routeGuide), guards);
+            }
+            if (search != null && actor != null && "USER".equals(actor.role()) && ChatItineraryAdvice.cue(message)) {
+                // C-ITIN-CHAT (14/12/2026): "gợi ý lịch trình 1 ngày ở Đà Nẵng" is planned by the backend (OSRM,
+                // opening hours) and worded from its figures; no model, no allowance, nothing saved.
+                guards.add(Guard.ITINERARY_ADVICE);
+                guards.add(Guard.ANSWERED_WITHOUT_MODEL);
+                clock.answeredWithoutModel = true;
+                return done("ANSWER", itineraryAdvice(actor, message, session, read, clock, deadline), List.of(), guards);
             }
         }
         boolean searching = actor != null && search != null;
@@ -1027,6 +1041,22 @@ public class ChatService {
     }
 
     private static final CriteriaResolver PLACE_NAMES = new CriteriaResolver(null);
+
+    /** C-ITIN-CHAT: reads branch, day and hours; asks back what it cannot read for sure, else plans and words it. */
+    private String itineraryAdvice(Actor actor, String message, ChatVehicleSearch.Session session,
+                                   List<RentalBranchCatalog.Item> read, ChatTimings.Clock clock, AiRequestDeadline deadline) {
+        var active = activeBranches(read, clock);
+        if (itineraryPlanner == null)
+            return "Chức năng gợi ý lịch tham quan trong chat chưa được bật trên hệ thống này. Bạn mở mục \"Lập hành trình\" trên thanh menu để lập lịch.";
+        var today = search.today();
+        String dated = CriteriaResolver.withRelativeDates(message, today, null);
+        var q = ChatItineraryAdvice.read(message, dated, active, PLACE_NAMES,
+            session == null ? null : session.pickupBranchId(), session == null ? null : session.pickupDate(),
+            today, search.timeNow());
+        if (q.need() != ChatItineraryAdvice.Need.PLAN) return ChatItineraryAdvice.askBack(q.need(), active);
+        var outcome = itineraryPlanner.suggest(actor, q.branchId(), q.date(), q.start(), q.end(), deadline);
+        return ChatItineraryAdvice.reply(q, outcome);
+    }
 
     /** R7: the ACTIVE branches already read for this request, or one timed read. */
     private List<RentalBranchCatalog.Item> activeBranches(List<RentalBranchCatalog.Item> read, ChatTimings.Clock clock) {

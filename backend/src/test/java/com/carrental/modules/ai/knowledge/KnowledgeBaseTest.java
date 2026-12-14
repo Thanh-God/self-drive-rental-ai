@@ -19,8 +19,8 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-12-v11", kb.version());
-        assertEquals("2026-12-12", kb.approvedOn().toString());
+        assertEquals("2026-12-14-v12", kb.version());
+        assertEquals("2026-12-14", kb.approvedOn().toString());
         assertEquals(41, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));
@@ -81,6 +81,10 @@ class KnowledgeBaseTest {
         for (String required : List.of("mục \"Lập hành trình\" trên thanh menu", "Lộ trình chuyến đi", "chi nhánh nhận", "chi nhánh trả", "danh mục gần tuyến"))
             assertTrue(places.contains(required), required);
         for (String forbidden : List.of("nổi bật", "nổi tiếng", "Đà Nẵng", "Huế")) assertFalse(places.contains(forbidden));
+        // C-ITIN-CHAT (v12): the chat does list places along a route for a signed-in renter (P7b), so K-D07 no longer
+        // says it cannot; it points to that question form without naming any place.
+        assertFalse(places.contains("chưa tự liệt kê"));
+        assertTrue(places.contains("trợ lý chat") && places.contains("đã đăng nhập"));
         String fuel = kb.find("K-D08").orElseThrow().answer();
         assertTrue(fuel.contains("chưa có dữ liệu"));
         assertTrue(fuel.contains("ứng dụng bản đồ"));

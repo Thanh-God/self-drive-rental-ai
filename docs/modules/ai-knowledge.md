@@ -29,3 +29,5 @@ Trước khi gọi model, backend chọn tối đa 4 mục `ANSWER` liên quan �
 Hướng dẫn cho model gồm quy tắc, các đoạn kèm ID và phiên bản kho; tin nhắn của khách luôn ở vai người dùng, không ghép vào hướng dẫn. Không gửi tài khoản, token hay ID người dùng. Câu hỏi hiện tại 1–500 ký tự và bị từ chối nếu có email, số điện thoại hoặc số giấy tờ; lịch sử chỉ giữ 6 lượt gần nhất, tối đa 2000 ký tự, bỏ lượt có các dữ liệu này, lượt của khách dài quá 500 ký tự và lượt của trợ lý dài quá 1000 ký tự.
 
 Phiên bản `2026-12-12-v11` thêm K-D07 (hướng dẫn xem điểm trong danh mục gần tuyến) và K-D08 (chưa có dữ liệu trạm xăng/trạm sạc, xem ứng dụng bản đồ). Không đổi câu trả lời cũ nên không thêm `answerChanges`.
+
+Phiên bản `2026-12-14-v12` (`answerChanges`: K-D07) bỏ câu “trợ lý chat chưa tự liệt kê các điểm này” vì chat đã liệt kê điểm gần tuyến cho khách đã đăng nhập (P7b); K-D07 giờ chỉ thêm rằng khách đã đăng nhập có thể hỏi chat theo dạng “từ chi nhánh nhận đến chi nhánh trả có chỗ nào tham quan”, không nêu tên địa điểm.

@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-12-v11",
-  "approvedOn": "2026-12-12",
+  "version": "2026-12-14-v12",
+  "approvedOn": "2026-12-14",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -17,6 +17,11 @@
       "version": "2026-12-11-v10",
       "entries": ["K-E02"],
       "reason": "Chủ dự án 11/12/2026: câu trả lời theo chính sách cọc của đơn mới (chốt 12/11/2026): hủy sát giờ qua nhân viên hoàn toàn bộ cọc, không đến nhận và không báo thì không hoàn phần cọc đã áp dụng; đơn cũ theo quy tắc lưu trên đơn."
+    },
+    {
+      "version": "2026-12-14-v12",
+      "entries": ["K-D07"],
+      "reason": "C-ITIN-CHAT 14/12/2026: bỏ câu \"trợ lý chat chưa tự liệt kê\" vì chat đã liệt kê điểm gần tuyến cho người đã đăng nhập (P7b); phần hướng dẫn mục Lập hành trình giữ nguyên."
     }
   ],
   "hotline": {
@@ -417,7 +422,7 @@
         "Dọc tuyến đường có chỗ ghé chơi nào?",
         "Xem địa điểm tham quan trên tuyến đi ở đâu?"
       ],
-      "answer": "Bạn mở mục \"Lập hành trình\" trên thanh menu, chọn tab \"Lộ trình chuyến đi\", rồi chọn chi nhánh nhận và chi nhánh trả để xem các điểm trong danh mục gần tuyến. Trợ lý chat hiện chưa tự liệt kê các điểm này.",
+      "answer": "Bạn mở mục \"Lập hành trình\" trên thanh menu, chọn tab \"Lộ trình chuyến đi\", rồi chọn chi nhánh nhận và chi nhánh trả để xem các điểm trong danh mục gần tuyến. Khi đã đăng nhập, bạn cũng có thể hỏi trợ lý chat theo dạng \"từ chi nhánh nhận đến chi nhánh trả có chỗ nào tham quan\" để xem danh sách này.",
       "sources": [
         "docs/modules/ai-chat.md"
       ]

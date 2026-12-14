@@ -312,8 +312,11 @@ class IndependentScoringTests(unittest.TestCase):
         self.assertEqual([], cs.matches(alt, answer('ANSWER', KB['entries']['K-B07']['answer'], ['K-B07']), KB, FACTS))
 
     def test_route_guides_added_in_v11_without_changing_existing_answers(self):
-        self.assertEqual('2026-12-12-v11', KB['version'])
+        self.assertEqual('2026-12-14-v12', KB['version'])
         self.assertNotIn('2026-12-12-v11', KB['answerChanges'])
+        # C-ITIN-CHAT (v12): only K-D07 changed, dropping "chat cannot list"; its required phrases stay.
+        self.assertEqual({'K-D07'}, KB['answerChanges']['2026-12-14-v12'])
+        self.assertNotIn('chưa tự liệt kê', KB['entries']['K-D07']['answer'])
         self.assertIn('Lộ trình chuyến đi', KB['entries']['K-D07']['answer'])
         self.assertIn('chưa có dữ liệu', KB['entries']['K-D08']['answer'])
         self.assertIn('ứng dụng bản đồ', KB['entries']['K-D08']['answer'])
@@ -321,7 +324,7 @@ class IndependentScoringTests(unittest.TestCase):
     def test_daily_allowance_answer_changed_in_v8_says_ten_questions(self):
         # RT-CHAT-LIMIT10 (owner decision 04/12/2026): the allowance rises from 6 to 10 questions a day.
         self.assertEqual({'2026-12-03-v6': {'K-B07', 'K-E02', 'K-H06'}, '2026-12-04-v8': {'K-A02'},
-                          '2026-12-11-v10': {'K-E02'}}, KB['answerChanges'])
+                          '2026-12-11-v10': {'K-E02'}, '2026-12-14-v12': {'K-D07'}}, KB['answerChanges'])
         self.assertIn('10 câu hỏi AI mỗi ngày', KB['entries']['K-A02']['answer'])
         alt = {'intents': ['ANSWER'], 'citationsAny': ['K-A02']}
         old = 'Mỗi tài khoản có 6 câu hỏi AI mỗi ngày (làm mới lúc 0 giờ).'

@@ -96,6 +96,8 @@ public class ChatVehicleSearch {
 
     /** TS1-CHATDATE: today on the Vietnam calendar, the day "hôm nay" and "ngày mai" are read from. */
     public LocalDate today() { return LocalDate.now(clock.withZone(RentalTerms.VIETNAM)); }
+    /** C-ITIN-CHAT: the Vietnam wall-clock time, for a same-day sightseeing window. */
+    public java.time.LocalTime timeNow() { return java.time.LocalTime.now(clock.withZone(RentalTerms.VIETNAM)); }
 
     /** Without a catalog no model of KDrive is recognised; models outside it still are (tests of other routes). */
     public ChatVehicleSearch(RentalBranchCatalog branches, RecommendationService recommendations, Clock clock) {
