@@ -115,6 +115,15 @@ public class ItineraryPreviewService {
             .filter(l -> l.id().equals(request.startLocationId()))
             .findFirst()
             .orElseThrow(() -> DomainException.bad("Địa điểm bắt đầu không tồn tại trong danh mục hoạt động."));
+        var branch = request.startBranchId() == null ? null : branchService.activeCoordinates(request.startBranchId());
+        if (branch != null) {
+            // C-ITIN-AREA: with a start branch the plan, its candidates and its suggestions stay in the branch's area.
+            if (!BranchArea.contains(branch, startLocation)) {
+                throw DomainException.bad("Địa điểm bắt đầu '" + startLocation.name() + "' nằm ngoài khu vực tham quan của "
+                    + branch.name() + " (cách chi nhánh quá " + (int) BranchArea.KM + " km đường chim bay). Hãy chọn một điểm gần chi nhánh.");
+            }
+            catalog = BranchArea.within(branch, catalog);
+        }
 
         CriteriaInfo criteria = new CriteriaInfo(
             CONTRACT_VERSION,
@@ -127,7 +136,6 @@ public class ItineraryPreviewService {
             request.preferredCategoryId()
         );
 
-        var branch = request.startBranchId() == null ? null : branchService.activeCoordinates(request.startBranchId());
         RouteContext legs = new RouteContext(branch, request.returnToBranch());
         ItineraryPreviewResponse result = plan(criteria, catalog, startLocation, request.tripDate(), startTime, endTime,
             request.preferredCategoryId(), deadline, legs);

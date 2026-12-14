@@ -110,6 +110,21 @@ class ItineraryChatPlannerTest {
         assertTrue(r.facts().calls.isEmpty());
     }
 
+    @Test void placesOnlyOutsideTheBranchAreaAreNoCandidateNotAServiceErrorAndNeverRouted() {
+        // C-ITIN-AREA: the places sit at 16.100x,108.200x; a branch 0.5 deg north (~55 km) has none in its 30 km area.
+        var r = real(List.of(open("a", "x", 1), open("b", "x", 2)), "16.6", "108.2");
+        var out = r.planner().suggest(USER, "dn", WEDNESDAY, EIGHT, FIVE_PM, deadline());
+        assertEquals(Kind.NO_CANDIDATE, out.kind());
+        assertEquals(0, out.tries());
+        assertNull(out.reason());
+        assertTrue(r.facts().calls.isEmpty());
+        // With places on both sides of the 30 km line, the one outside (~33 km) is never part of the plan.
+        var mixed = real(List.of(open("a", "x", 1), open("b", "x", 2), ItineraryBranchTest.at("far", "16.5", "108.2")), "16.2", "108.2");
+        var plan = mixed.planner().suggest(USER, "dn", WEDNESDAY, EIGHT, FIVE_PM, deadline());
+        assertEquals(Kind.VALIDATED, plan.kind());
+        assertFalse(plan.plan().orderedLocationIds().contains("far"));
+    }
+
     @Test void routingDownIsUnavailableAfterOneTryNotNoPlan() {
         var r = real(List.of(open("a", "x", 1), open("b", "x", 2), open("c", "x", 3)), "16.10011", "108.20011");
         r.facts().unavailableAfterCalls = 0;

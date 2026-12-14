@@ -84,6 +84,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-036", "GET", "/admin/vehicles/{vehicleId}/images", "/admin/vehicles/v1/images", "images", "401 401 403 403 403 403 403 403 200"),
         r("API-040", "GET", "/admin/{kind:vehicle-brands|vehicle-categories|amenities}", "/admin/vehicle-brands", "brands", "401 401 403 403 403 403 403 403 200"),
         r("API-047", "GET", "/ai/locations", "/ai/locations", "locations", "401 401 200 200 200 403 403 403 403"),
+        r("API-112", "GET", "/ai/locations/near-branch/{branchId}", "/ai/locations/near-branch/matrix-area", "branch area", "401 401 200 200 200 403 403 403 403"),
         r("API-048", "GET", "/ai/quota", "/ai/quota", "quota", "401 401 200 200 200 403 403 403 403"),
         r("API-051", "POST", "/auth/email/resend", "/auth/email/resend", "fresh account; OTP older than 60 seconds", "401 401 204 409 409 403 403 403 403"),
         r("API-052", "POST", "/auth/email/verify", "/auth/email/verify", "fresh account; valid captured OTP", "401 401 200 200 200 403 403 403 403"),
@@ -314,6 +315,8 @@ class EndpointAuthorizationMatrixTest {
         jdbc.update("insert into location_categories(id,name) values('matrix-category','Matrix category')");
         jdbc.update("insert into locations(id,category_id,name,latitude,longitude,status) values('matrix-location','matrix-category','Matrix location',16.05,108.2,'ACTIVE')");
         jdbc.update("insert into locations(id,category_id,name,latitude,longitude,status) values('matrix-location-2','matrix-category','Matrix location two',16.06,108.21,'ACTIVE')");
+        // C-ITIN-AREA: an ACTIVE branch with coordinates next to the matrix locations, for the near-branch list.
+        jdbc.update("insert into branches(id,name,address,status,version,latitude,longitude) values('matrix-area','Matrix area','x','ACTIVE',0,16.05,108.2)");
         itinerary();
     }
     Account account(Who who) throws Exception {
@@ -379,12 +382,13 @@ class EndpointAuthorizationMatrixTest {
             }
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
-        assertEquals(116, actual.size()); assertEquals(116, declared.size());
+        // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
+        assertEquals(117, actual.size()); assertEquals(117, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(51, B1.size()); assertEquals(27, B2.size()); assertEquals(32, B3.size());
+        assertEquals(52, B1.size()); assertEquals(27, B2.size()); assertEquals(32, B3.size());
         assertEquals(3, B4.size());
-        assertEquals(116, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(117, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -513,7 +517,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-004" -> { assertTrue(b.path("days").isArray()); assertTrue(b.path("since").isTextual()); }
             case "TS8-COORDS" -> { assertTrue(has(b, "branchId", "dn")); assertTrue(has(b, "branchId", "hn")); }
             case "API-010" -> assertTrue(has(b, "id", "matrix-category"));
-            case "API-013", "API-047" -> assertTrue(has(b, "id", "matrix-location"));
+            case "API-013", "API-047", "API-112" -> assertTrue(has(b, "id", "matrix-location"));
             case "API-015" -> { assertEquals("matrix-location", b.path("id").asText()); assertEquals("Matrix location", b.path("name").asText()); }
             case "API-017" -> { assertTrue(b.path("payments").isArray()); assertTrue(b.path("refunds").isArray()); }
             case "API-026" -> { assertEquals(fixture.get("from"), b.path("fromDate").asText()); assertEquals("Asia/Ho_Chi_Minh", b.path("timeZone").asText()); }

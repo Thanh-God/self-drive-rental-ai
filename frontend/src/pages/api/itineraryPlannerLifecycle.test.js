@@ -17,6 +17,7 @@ let apiClient;
 let ApiItineraryPlannerPage;
 let createRoot;
 let MemoryRouter;
+let RouterLink;
 let AuthContext;
 let AppRoutes;
 
@@ -161,6 +162,10 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
       select.value = "branch-1";
       select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
     });
+    // C-ITIN-AREA: a start branch reloads the places of its area.
+    await act(async () => resolve(take("/ai/locations/near-branch/branch-1"), [
+      { id: "loc-1", name: "Test A", categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } },
+    ]));
     const checkbox = container.querySelector('input[type="checkbox"]');
     assert.ok(checkbox.closest("label").textContent.includes("Quay về trạm"));
     await act(async () => checkbox.click());
@@ -183,6 +188,9 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
       select.value = "";
       select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
     });
+    await act(async () => resolve(take("/ai/locations"), [
+      { id: "loc-1", name: "Test A", categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } },
+    ]));
     assert.equal(container.querySelector('input[type="checkbox"]'), null);
     await submit();
     const cleared = JSON.parse(take("/ai/itineraries/preview", "post").config.data);
@@ -252,6 +260,7 @@ before(async () => {
   ({ createRoot } = await import("react-dom/client"));
   const rrd = await import("react-router-dom");
   MemoryRouter = rrd.MemoryRouter;
+  RouterLink = rrd.Link;
 
   viteServer = await createServer({
     configFile: `${frontendRoot}/vite.config.js`,
@@ -894,3 +903,156 @@ for (const user of [
     }
   });
 }
+
+// ---- C-ITIN-AREA (14/12/2026): places by the start branch's 30 km area; links rebuild the open page ----
+
+const place = (id, minutes = 30, categoryId = "c1") => ({ id, name: `Điểm ${id}`, categoryId, categoryName: `Loại ${categoryId}`,
+  metadata: minutes ? { durationMinutes: minutes } : null });
+
+async function mountPlanner(entries = ["/ai/itinerary"], extra = []) {
+  const container = document.createElement("div"); document.body.append(container);
+  const root = createRoot(container); roots.add(root);
+  await act(async () => root.render(createElement(AuthContext.Provider, { value: { user: { id: "u1", role: "USER" } } },
+    createElement(MemoryRouter, { initialEntries: entries }, createElement(ApiItineraryPlannerPage), ...extra))));
+  return container;
+}
+
+function startOptions(container) {
+  const select = [...container.querySelectorAll("form select")].find((el) => el !== container.querySelector('[data-testid="start-branch"]')
+    && [...el.options].some((o) => o.textContent.includes("Điểm ")));
+  return select ? { values: [...select.options].map((o) => o.value), value: select.value } : null;
+}
+
+test("C-ITIN-AREA: a start branch loads its area nearest first; a newer choice wins; empty, no-data and failed loads differ", async () => {
+  resetRequests();
+  try {
+    const container = await mountPlanner();
+    await act(async () => resolve(take("/ai/locations"), [place("dn1"), place("hue1")]));
+    await act(async () => resolve(take("/branches"), []));
+    await act(async () => resolve(take("/branches"), [
+      { id: "hue", name: "KDrive Huế", status: "ACTIVE" }, { id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }]));
+    assert.deepEqual(startOptions(container).values, ["dn1", "hue1"], "no branch: the whole catalog, as before");
+    const branch = container.querySelector('[data-testid="start-branch"]');
+    const choose = async (value) => act(async () => { branch.value = value; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    const submit = () => container.querySelector('button[type="submit"]');
+
+    await choose("hue");
+    const hue = take("/ai/locations/near-branch/hue");
+    assert.equal(submit().disabled, true, "no plan while the area loads");
+    await choose("dn");
+    assert.equal(hue.config.signal.aborted, true, "the older load is cancelled");
+    const dn = take("/ai/locations/near-branch/dn");
+    await act(async () => resolve(hue, [place("hue1")]));
+    await act(async () => resolve(dn, [place("near"), place("far")]));
+    assert.deepEqual(startOptions(container), { values: ["near", "far"], value: "near" }, "nearest first; the late Huế answer is ignored");
+    assert.equal(container.querySelector('[data-testid="route-tab-link"]').getAttribute("href"), "/ai/itinerary?tab=route&pickupBranchId=dn");
+    assert.ok(container.querySelector('[data-testid="branch-area-note"]').textContent.includes("30 km"));
+    // A preferred category the next area lacks is dropped from the form and from what is sent.
+    await choose("hue");
+    await act(async () => resolve(take("/ai/locations/near-branch/hue"), [place("h1", 30, "c1"), place("h2", 30, "c2")]));
+    const category = [...container.querySelectorAll("form select")].find((el) => [...el.options].some((o) => o.textContent === "Tất cả danh mục"));
+    await act(async () => { category.value = "c2"; category.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    assert.equal(category.value, "c2");
+    await choose("dn");
+    await act(async () => resolve(take("/ai/locations/near-branch/dn"), [place("near"), place("far")]));
+    assert.equal(category.value, "");
+    await act(async () => container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+    const sent = JSON.parse(take("/ai/itineraries/preview", "post").config.data);
+    assert.equal(sent.preferredCategoryId, null, "the dropped category is not sent");
+    assert.equal(sent.startBranchId, "dn");
+
+    await choose("hue");
+    await act(async () => resolve(take("/ai/locations/near-branch/hue"), []));
+    assert.equal(container.querySelector('[data-testid="location-empty"]').textContent,
+      "Danh mục chưa có điểm tham quan nào trong khu vực 30 km quanh KDrive Huế.");
+    assert.equal(submit().disabled, true);
+    await choose("dn");
+    await act(async () => resolve(take("/ai/locations/near-branch/dn"), [place("nodata", 0)]));
+    assert.equal(container.querySelector('[data-testid="location-empty"]').textContent,
+      "Các điểm trong khu vực 30 km quanh KDrive Đà Nẵng chưa có đủ dữ liệu (thời lượng tham quan) để lập lịch.");
+    await choose("hue");
+    const failing = take("/ai/locations/near-branch/hue");
+    await act(async () => failing.reject(new AxiosError("Request failed", "ERR_BAD_REQUEST", failing.config, {},
+      { status: 400, data: { message: "Chi nhánh xuất phát chưa có tọa độ được xác nhận." } })));
+    assert.equal(container.querySelector('[data-testid="location-load-error"]').textContent, "Chi nhánh xuất phát chưa có tọa độ được xác nhận.");
+    assert.equal(container.querySelector('[data-testid="location-empty"]'), null, "an error is not shown as an empty area");
+    assert.equal(submit().disabled, true);
+    await choose("");
+    await act(async () => resolve(take("/ai/locations"), [place("dn1"), place("hue1")]));
+    assert.deepEqual(startOptions(container).values, ["dn1", "hue1"]);
+    assert.equal(container.querySelector('[data-testid="location-load-error"]'), null);
+    assert.equal(requests.filter((r) => r.config.url === "/ai/itineraries/preview").length, 1, "only the one submit plans");
+  } finally { await unmountAll(); }
+});
+
+test("C-ITIN-AREA: a link to the open page rebuilds it with what it carries; tabs switched by hand keep the form", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T18:30:00Z") });
+  resetRequests();
+  try {
+    const chatLink = createElement(RouterLink, { key: "chat", "data-testid": "chat-link",
+      to: "/ai/itinerary?tab=plan&date=2027-01-05&start=09:00&end=12:00&startBranchId=dn&startLocationId=far" }, "chat");
+    const container = await mountPlanner(["/ai/itinerary"], [chatLink]);
+    await act(async () => resolve(take("/ai/locations"), [place("dn1")]));
+    assert.equal(container.querySelector('input[type="date"]').value, "2027-01-02");
+    await act(async () => container.querySelector('[data-testid="chat-link"]').click());
+    await act(async () => resolve(take("/ai/locations/near-branch/dn"), [place("near"), place("far")]));
+    assert.equal(container.querySelector('input[type="date"]').value, "2027-01-05", "the open page took the link's day");
+    assert.deepEqual([...container.querySelectorAll('input[type="time"]')].map((i) => i.value), ["09:00", "12:00"]);
+    assert.equal(startOptions(container).value, "far", "the linked start, inside the area");
+    const pending = requests.filter((r) => !r.claimed && r.config.url === "/branches");
+    for (const r of pending) { r.claimed = true; await act(async () => resolve(r, [{ id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }])); }
+    assert.equal(container.querySelector('[data-testid="start-branch"]').value, "dn", "the linked branch, once branches load");
+    // The linked start applied once: after the customer changes branch, the nearest usable place is chosen.
+    const branch = container.querySelector('[data-testid="start-branch"]');
+    await act(async () => { branch.value = ""; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    await act(async () => resolve(take("/ai/locations"), [place("near"), place("far")]));
+    assert.equal(startOptions(container).value, "near");
+    await act(async () => { branch.value = "dn"; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    await act(async () => resolve(take("/ai/locations/near-branch/dn"), [place("near"), place("far")]));
+    assert.equal(startOptions(container).value, "near", "not the linked far place again");
+    await act(async () => container.querySelector('[data-testid="route-tab-link"]').click());
+    const tabs = [...container.querySelectorAll('[role="tab"]')];
+    assert.equal(tabs[1].getAttribute("aria-selected"), "true", "the route link opens the route tab of the open page");
+    await act(async () => tabs[0].click());
+    const form = container.querySelector("form");
+    await act(async () => tabs[1].click());
+    await act(async () => tabs[0].click());
+    assert.equal(container.querySelector("form"), form, "switching by hand keeps the form");
+  } finally { await unmountAll(); }
+});
+
+test("C-ITIN-AREA: a branch list retried after the customer left a dropped linked branch never blanks the places", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T18:30:00Z") });
+  resetRequests();
+  try {
+    const container = await mountPlanner(["/ai/itinerary?tab=plan&startBranchId=gone"]);
+    const area = take("/ai/locations/near-branch/gone");
+    await act(async () => area.reject(new AxiosError("Request failed", "ERR_BAD_REQUEST", area.config, {},
+      { status: 400, data: { message: "Chi nhánh xuất phát không hoạt động." } })));
+    const branchLoads = requests.filter((r) => !r.claimed && r.config.url === "/branches");
+    for (const r of branchLoads) { r.claimed = true; await act(async () => r.reject(new Error("Network Error"))); }
+    const branch = container.querySelector('[data-testid="start-branch"]');
+    await act(async () => { branch.value = ""; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    await act(async () => resolve(take("/ai/locations"), [place("dn1")]));
+    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" });
+    await act(async () => container.querySelector('[data-testid="branch-load-retry"]').click());
+    await act(async () => resolve(take("/branches"), [{ id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }]));
+    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" }, "the places stay; nothing waits for a reload");
+    assert.equal(container.querySelector('button[type="submit"]').disabled, false);
+  } finally { await unmountAll(); }
+});
+
+test("C-ITIN-AREA: a linked branch that is not ACTIVE is dropped while still chosen, and the whole catalog loads", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T18:30:00Z") });
+  resetRequests();
+  try {
+    const container = await mountPlanner(["/ai/itinerary?tab=plan&startBranchId=gone"]);
+    const area = take("/ai/locations/near-branch/gone");
+    const branchLoads = requests.filter((r) => !r.claimed && r.config.url === "/branches");
+    for (const r of branchLoads) { r.claimed = true; await act(async () => resolve(r, [{ id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }])); }
+    assert.equal(area.config.signal.aborted, true, "the dropped branch's load is cancelled");
+    assert.equal(container.querySelector('[data-testid="start-branch"]').value, "");
+    await act(async () => resolve(take("/ai/locations"), [place("dn1")]));
+    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" });
+  } finally { await unmountAll(); }
+});

@@ -97,12 +97,15 @@ public class ItineraryChatPlanner {
         return new Outcome(Kind.NOT_FOUND, last, branch.name(), tries, null);
     }
 
-    /** Places that can start a plan that day, nearest to the branch first (straight line), ties by id. */
+    /**
+     * Places that can start a plan that day, nearest to the branch first (straight line), ties by id; only places in
+     * the branch's area (C-ITIN-AREA), which the preview itself requires of a start.
+     */
     List<PublicView> startCandidates(List<PublicView> catalog, BranchService.Coordinates branch, LocalDate date) {
         double lat = branch.latitude().doubleValue(), lon = branch.longitude().doubleValue();
         var out = new ArrayList<PublicView>();
         for (var v : catalog) {
-            if (v.latitude() == null || v.longitude() == null || v.metadata() == null) continue;
+            if (!BranchArea.contains(branch, v) || v.metadata() == null) continue;
             Integer duration = v.metadata().durationMinutes();
             if (duration == null || duration <= 0) continue;
             if (preview.effectiveIntervals(v.metadata(), date).isEmpty()) continue;
@@ -113,8 +116,8 @@ public class ItineraryChatPlanner {
         return out;
     }
 
-    /** C-ITIN-CHAT2: radius and size of the reference list shown when no plan could be made. */
-    public static final double NEARBY_KM = 30;
+    /** C-ITIN-CHAT2: radius and size of the reference list shown when no plan could be made (the branch's area). */
+    public static final double NEARBY_KM = BranchArea.KM;
     public static final int NEARBY_LIMIT = 5;
 
     /** One catalog place near a branch: straight-line distance only, nothing about routes or opening hours. */
@@ -132,15 +135,8 @@ public class ItineraryChatPlanner {
         } catch (DomainException e) {
             return null;
         }
-        double lat = branch.latitude().doubleValue(), lon = branch.longitude().doubleValue();
-        var out = new ArrayList<Place>();
-        for (var v : locations.activeCatalog(actor)) {
-            if (v.latitude() == null || v.longitude() == null) continue;
-            double km = meters(lat, lon, v.latitude().doubleValue(), v.longitude().doubleValue()) / 1000;
-            if (km <= NEARBY_KM) out.add(new Place(v.id(), v.name(), v.categoryName(), km));
-        }
-        out.sort(Comparator.comparingDouble(Place::km).thenComparing(Place::id));
-        return List.copyOf(out.subList(0, Math.min(NEARBY_LIMIT, out.size())));
+        return BranchArea.nearestFirst(branch, locations.activeCatalog(actor)).stream().limit(NEARBY_LIMIT)
+            .map(v -> new Place(v.id(), v.name(), v.categoryName(), BranchArea.km(branch, v))).toList();
     }
 
     private static boolean lowBudget(AiRequestDeadline deadline) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listActiveLocations, previewItinerary, saveItinerary } from "../../api/itineraries";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { listActiveLocations, listAreaLocations, previewItinerary, saveItinerary } from "../../api/itineraries";
 import { listBranches } from "../../api/rental";
 import { Page, Field } from "../../components/common/PageKit";
 import Tabs from "../../components/common/Tabs";
@@ -32,7 +32,17 @@ function getVietnamDateStrings() {
   return { todayStr, tomorrowStr, maxDateStr };
 }
 
+/**
+ * C-ITIN-AREA: a link carrying ?tab=… (from the chat, or to the route tab) builds the page afresh with what it carries,
+ * even when the page is already open; switching tabs by hand keeps the form.
+ */
 export default function ApiItineraryPlannerPage() {
+  const location = useLocation();
+  const linked = new URLSearchParams(location.search).has("tab");
+  return <PlannerPage key={linked ? `link:${location.key}` : "page"} />;
+}
+
+function PlannerPage() {
   const { user } = useAuth();
   const pendingEmailVerification = user?.role === "USER" && user.emailVerified === false;
   const navigate = useNavigate();
@@ -46,11 +56,16 @@ export default function ApiItineraryPlannerPage() {
   const [namesById, setNamesById] = useState({});
   const [categories, setCategories] = useState([]);
   const [loadingLocations, setLoadingLocations] = useState(true);
+  // C-ITIN-AREA: why the list is empty (NONE / NO_DATA), or the load error, for the chosen branch's area.
+  const [locationsEmpty, setLocationsEmpty] = useState(null);
+  const [locationError, setLocationError] = useState("");
 
   // Form criteria state tính theo múi giờ Việt Nam Asia/Ho_Chi_Minh (F05)
   const { todayStr, tomorrowStr, maxDateStr } = getVietnamDateStrings();
   // C-ITIN-CHAT2: the chat's "Mở Lập hành trình" button fills in what it read; anything malformed is ignored.
   const [planLink] = useState(() => planTabQuery(query, todayStr, maxDateStr));
+  // C-ITIN-AREA: the linked start place applies to the first list that loads, never again after a branch change.
+  const linkedStartRef = useRef(planLink?.startLocationId || "");
 
   const [tripDate, setTripDate] = useState(planLink?.tripDate || tomorrowStr);
   const [startTime, setStartTime] = useState(planLink?.startTime || "08:00");
@@ -64,6 +79,8 @@ export default function ApiItineraryPlannerPage() {
   const [branchLoadError, setBranchLoadError] = useState(false);
   const [branchLoadAttempt, setBranchLoadAttempt] = useState(0);
   const [startBranchId, setStartBranchId] = useState(planLink?.startBranchId || "");
+  // C-ITIN-AREA: the branch now chosen, for the branch-list answer that may arrive after the customer changed it.
+  const chosenBranchRef = useRef(planLink?.startBranchId || "");
   const [returnToBranch, setReturnToBranch] = useState(Boolean(planLink?.startBranchId));
 
   // Result & UI state
@@ -134,36 +151,48 @@ export default function ApiItineraryPlannerPage() {
     };
   }, []);
 
+  /** C-ITIN-AREA: called with every change of start branch, before the effect below loads that branch's places. */
+  function resetLocations() {
+    setLoadingLocations(true);
+    setLocations([]);
+    setStartLocationId("");
+    setLocationsEmpty(null);
+    setLocationError("");
+  }
+
+  // C-ITIN-AREA: with a start branch only the places in its 30 km area are offered, nearest first; a newer branch
+  // choice aborts the older load and its late answer is ignored.
   useEffect(() => {
     let active = true;
     const ctrl = new globalThis.AbortController();
-    listActiveLocations(ctrl.signal)
+    (startBranchId ? listAreaLocations(startBranchId, ctrl.signal) : listActiveLocations(ctrl.signal))
       .then((data) => {
         if (!active) return;
-        const all = data || [];
-        setNamesById(Object.fromEntries(all.filter((l) => l.id && l.name).map((l) => [l.id, l.name])));
-        const valid = all.filter((l) => l.metadata && l.metadata.durationMinutes > 0);
-        setLocations(valid);
-        if (valid.length > 0) {
-          const linked = planLink?.startLocationId && valid.find((l) => l.id === planLink.startLocationId);
-          setStartLocationId(linked ? linked.id : valid[0].id);
-        }
+        const area = locationArea(data);
+        setNamesById(area.names);
+        setLocations(area.selectable);
+        setLocationsEmpty(area.empty);
+        const linkedStart = linkedStartRef.current && area.selectable.find((l) => l.id === linkedStartRef.current);
+        linkedStartRef.current = "";
+        setStartLocationId(linkedStart ? linkedStart.id : area.selectable[0]?.id || "");
         const cats = Array.from(
-          new Map(valid.map((l) => [l.categoryId, { id: l.categoryId, name: l.categoryName }])).values()
+          new Map(area.selectable.map((l) => [l.categoryId, { id: l.categoryId, name: l.categoryName }])).values()
         );
         setCategories(cats);
+        // A preferred category the new area does not have is dropped, so the form shows what is sent.
+        setPreferredCategoryId((current) => (cats.some((cat) => cat.id === current) ? current : ""));
         setLoadingLocations(false);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err?.response?.data?.message || err.message || "Không thể tải danh mục địa điểm.");
+        setLocationError(err?.response?.data?.message || err.message || "Không thể tải danh mục địa điểm.");
         setLoadingLocations(false);
       });
     return () => {
       active = false;
       ctrl.abort();
     };
-  }, [planLink]);
+  }, [startBranchId]);
 
   useEffect(() => {
     let active = true;
@@ -173,7 +202,11 @@ export default function ApiItineraryPlannerPage() {
         const activeBranches = (data || []).filter((b) => b.status === "ACTIVE");
         setBranches(activeBranches);
         setBranchLoadError(false);
-        if (planLink?.startBranchId && !activeBranches.some((b) => b.id === planLink.startBranchId)) {
+        // A linked branch that is not ACTIVE is dropped, only while it is still the one chosen.
+        const linkedBranch = planLink?.startBranchId;
+        if (linkedBranch && chosenBranchRef.current === linkedBranch && !activeBranches.some((b) => b.id === linkedBranch)) {
+          chosenBranchRef.current = "";
+          resetLocations();
           setStartBranchId("");
           setReturnToBranch(false);
         }
@@ -340,6 +373,8 @@ export default function ApiItineraryPlannerPage() {
               value={startBranchId}
               data-testid="start-branch"
               onChange={(e) => {
+                if (e.target.value !== startBranchId) resetLocations();
+                chosenBranchRef.current = e.target.value;
                 handleCriteriaChange(setStartBranchId, e.target.value);
                 if (!e.target.value) setReturnToBranch(false);
               }}
@@ -350,6 +385,15 @@ export default function ApiItineraryPlannerPage() {
               ))}
             </select>
           </Field>
+          {startBranchId && (
+            <p className="text-xs text-slate-500" data-testid="branch-area-note">
+              Chỉ gợi ý điểm cách chi nhánh tối đa 30 km (đường chim bay). Muốn ghé điểm trên đường đến chi nhánh khác?{" "}
+              <Link className="font-semibold underline" data-testid="route-tab-link"
+                to={`/ai/itinerary?${new URLSearchParams({ tab: "route", pickupBranchId: startBranchId })}`}>
+                Mở “Lộ trình chuyến đi”
+              </Link>
+            </p>
+          )}
           {branchLoadError && (
             <div className="text-sm text-red-700">
               <p role="alert">Không tải được danh sách trạm.</p>
@@ -424,10 +468,12 @@ export default function ApiItineraryPlannerPage() {
               <select disabled value="">
                 <option value="">Đang tải danh mục địa điểm...</option>
               </select>
+            ) : locationError ? (
+              <p role="alert" className="text-sm text-rose-600" data-testid="location-load-error">{locationError}</p>
             ) : locations.length === 0 ? (
-              <select disabled value="">
-                <option value="">Chưa có địa điểm nào có dữ liệu kiểm chứng.</option>
-              </select>
+              <p className="text-sm text-amber-700" data-testid="location-empty">
+                {emptyAreaMessage(locationsEmpty, startBranchId ? branches.find((b) => b.id === startBranchId)?.name || "chi nhánh đã chọn" : null)}
+              </p>
             ) : (
               <select
                 required
@@ -622,6 +668,26 @@ const TIME_PRESETS = [
   { label: "Buổi sáng 08:00–12:00", start: "08:00", end: "12:00" },
   { label: "Buổi chiều 13:00–17:00", start: "13:00", end: "17:00" },
 ];
+
+/**
+ * C-ITIN-AREA: the places a load returned. Every named place keeps its name (the backend may explain one it left
+ * out); only those with a visit duration can be chosen. {@code empty} says why nothing can be chosen: NONE (no place
+ * at all) or NO_DATA (places, none with a duration); null when something can be chosen.
+ */
+export function locationArea(data) {
+  const all = Array.isArray(data) ? data : [];
+  const selectable = all.filter((l) => l?.id && l.metadata && l.metadata.durationMinutes > 0);
+  const empty = selectable.length ? null : all.length ? "NO_DATA" : "NONE";
+  return { names: Object.fromEntries(all.filter((l) => l?.id && l.name).map((l) => [l.id, l.name])), selectable, empty };
+}
+
+/** C-ITIN-AREA: the message shown instead of the start place list when nothing can be chosen. */
+export function emptyAreaMessage(empty, branchName) {
+  if (!branchName) return "Chưa có địa điểm nào có dữ liệu kiểm chứng.";
+  return empty === "NO_DATA"
+    ? `Các điểm trong khu vực 30 km quanh ${branchName} chưa có đủ dữ liệu (thời lượng tham quan) để lập lịch.`
+    : `Danh mục chưa có điểm tham quan nào trong khu vực 30 km quanh ${branchName}.`;
+}
 
 /**
  * C-ITIN-CHAT2: what a chat link to the plan tab fills in (?tab=plan&date=&start=&end=&startBranchId=&startLocationId=),
