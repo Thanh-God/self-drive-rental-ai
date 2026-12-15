@@ -513,7 +513,8 @@ public class ChatVehicleSearch {
             }
             var modelCards = problem == null && pastPickup == null ? modelCards(model, passengers, catalog) : List.<Card>of();
             if (pickupDate != null && problem == null && pastPickup == null && modelCards.isEmpty()) {
-                var day = dayAvailability(actor, LocalDate.parse(pickupDate), pickupBranch, passengers, transmission, active);
+                var day = dayAvailability(actor, LocalDate.parse(pickupDate), returnDate == null ? null : LocalDate.parse(returnDate),
+                    pickupBranch, passengers, transmission, active);
                 if (day != null) return new Result("ASK_MISSING", day.text() + ask, asking, List.copyOf(missing), day.cards());
             }
             return new Result("ASK_MISSING", ask, asking, List.copyOf(missing), modelCards);
@@ -569,16 +570,21 @@ public class ChatVehicleSearch {
      * RT-CHAT-DAY-FREE (owner 04/12/2026): with only the pickup day known, the cars free that day are shown at once, at
      * every active branch (or the pickup branch when given), for a one-day rental returned to the same branch. The whole
      * trip is still checked once the return day and pickup branch are known. Null when the search cannot run or finds none.
+     * C-CHAT-TRIP-ENDS (owner 15/12/2026): with the return day already known (checked after the pickup day), the cars are
+     * those free for the whole span, still assumed returned to the branch they leave from, and the reply says so; that
+     * assumption is never put in the session. With no pickup branch the reply gives the count at each branch and shows no
+     * car card, so a card never leads the customer to a car at a branch they did not choose.
      */
-    private Group dayAvailability(Actor actor, LocalDate day, String pickupBranch, Integer passengers, String transmission,
-                                  List<RentalBranchCatalog.Item> active) {
+    private Group dayAvailability(Actor actor, LocalDate day, LocalDate returnDay, String pickupBranch, Integer passengers,
+                                  String transmission, List<RentalBranchCatalog.Item> active) {
+        LocalDate until = returnDay == null ? day.plusDays(1) : returnDay;
         var counts = new LinkedHashMap<String, Integer>();
         var found = new ArrayList<RecommendationModels.Item>();
         try {
             for (var branch : active) {
                 if (pickupBranch != null && !pickupBranch.equals(branch.id())) continue;
                 var request = new RecommendationModels.Request("chat-day-" + UUID.randomUUID(), new RecommendationModels.Criteria(
-                    day, day.plusDays(1), branch.id(), branch.id(), passengers, null,
+                    day, until, branch.id(), branch.id(), passengers, null,
                     new RecommendationModels.Preferences(transmission, List.of())));
                 var free = recommendations.chatAvailable(actor, request);
                 if (!free.isEmpty()) counts.put(branch.name(), free.size());
@@ -590,10 +596,15 @@ public class ChatVehicleSearch {
         String date = day.format(VN_DATE);
         // Nothing free is not announced here: the full search with the return day and branch gives the reason.
         if (found.isEmpty()) return null;
-        String text = "Ngày " + date + " còn " + found.size() + " xe trống" + (passengers == null ? "" : " đủ chỗ cho " + passengers
-            + " người") + " (tính thuê 1 ngày, nhận và trả cùng chi nhánh): " + String.join(", ", counts.entrySet().stream()
-            .map(e -> e.getKey() + " " + e.getValue() + " xe").toList()) + ". Giá và lịch cho cả chuyến được kiểm lại khi có "
-            + "ngày trả và chi nhánh nhận. ";
+        String party = passengers == null ? "" : " đủ chỗ cho " + passengers + " người";
+        String where = String.join(", ", counts.entrySet().stream().map(e -> e.getKey() + " " + e.getValue() + " xe").toList());
+        String text = returnDay == null
+            ? "Ngày " + date + " còn " + found.size() + " xe trống" + party + " (tính thuê 1 ngày, nhận và trả cùng chi nhánh): "
+                + where + ". Giá và lịch cho cả chuyến được kiểm lại khi có ngày trả và chi nhánh nhận. "
+            : "Từ " + date + " đến " + returnDay.format(VN_DATE) + " (" + java.time.temporal.ChronoUnit.DAYS.between(day, returnDay)
+                + " ngày) còn " + found.size() + " xe trống cả chuyến" + party + " nếu nhận và trả cùng một chi nhánh: " + where
+                + ". Giá, lịch và phí tuyến được kiểm lại khi có chi nhánh nhận và chi nhánh trả. ";
+        if (pickupBranch == null) return new Group(text, List.of());
         var cards = found.stream().sorted(Comparator.comparingLong(RecommendationModels.Item::rentalTotal)
                 .thenComparing(RecommendationModels.Item::vehicleId)).limit(MAX_CARDS)
             .map(i -> new Card(i.vehicleId(), i.vehicleName(), i.seats(), i.transmission(), i.rentalDays(), i.rentalTotal(),

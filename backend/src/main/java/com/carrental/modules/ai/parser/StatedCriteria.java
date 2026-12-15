@@ -9,7 +9,11 @@ final class StatedCriteria {
     static final String PICKUP="pickupBranchName", RETURN="returnBranchName", PEOPLE="passengers";
     private static final String DATE="(?:[0-9]{4} [0-9]{1,2} [0-9]{1,2}|[0-9]{1,2} [0-9]{1,2}(?: [0-9]{4})?)";
     // DEMO-H2 (chat-v8 V8-08): a settling word may open the clause, "chốt nhận ở Hà Nội …", "ok vậy nhận …".
-    private static final Pattern ROLE=Pattern.compile("^(?:(?:toi|minh|em|ok|oke|vay|the|thoi|chot|quyet) ){0,3}(nhan|tra)(?: xe)? (.+)$");
+    // C-CHAT-TRIP-ENDS (website 15/12/2026): so may a word of intent, "tôi sẽ nhận …", "mình dự định nhận …", "em muốn nhận …";
+    // "còn nhận …" after a comma is the other end. A supposition anywhere in the message ("nếu …, tôi sẽ nhận …") binds no
+    // end by role, since clauses are split at commas; it and an alternative ("hoặc") are left to the model.
+    private static final Pattern ROLE=Pattern.compile("^(?:(?:toi|minh|em|ok|oke|vay|the|thoi|chot|quyet|se|dinh|du dinh|muon|con) ){0,3}(nhan|tra)(?: xe)? (.+)$");
+    private static final Pattern SUPPOSITION=Pattern.compile("\\b(?:neu|gia su|gia nhu|truong hop|lo nhu|phong khi)\\b");
     // After "rồi"/"và" the second role may name the branch directly, "… rồi trả Đà Nẵng ngày 13/02/2027".
     private static final Pattern OTHER_ROLE=Pattern.compile(" (?:(?:roi|va) (?:nhan|tra)(?: xe)? |(?:nhan|tra)(?: xe)? (?=(?:tai |o |kdrive |chi nhanh |[0-9])))");
     private static final Pattern UNKNOWN=Pattern.compile("\\bchua (?:chon|quyet|biet) (?:chi nhanh|diem|noi) (nhan|tra)\\b");
@@ -24,6 +28,7 @@ final class StatedCriteria {
     static Map<String,String> from(String text,List<String> mentionedNames){
         Map<String,String> fields=new LinkedHashMap<>();
         if(words(text).matches(".*\\b(?:doi y|thay doi|thay vi|dinh chinh|da chot|chot lai)\\b.*"))return fields;
+        boolean supposed=SUPPOSITION.matcher(words(text)).find();
         for(String part:text.split("(?iuU)[;!?\\n]|,(?!\\s*(?:hoặc|hoac|hay)\\b)|\\.(?=\\s|$)")){
             // Keep Vietnamese "đừng" (don't) distinct from "dùng" (use) before accent folding.
             String clause=words(Normalizer.normalize(part,Normalizer.Form.NFC).replaceAll("(?iuU)\\bđừng\\b","không"));
@@ -47,7 +52,7 @@ final class StatedCriteria {
             while(unset.find())merge(fields,key(unset.group(1)),null);
             if(BOTH_UNSET.matcher(clause).find()){merge(fields,PICKUP,null);merge(fields,RETURN,null);}
             var role=ROLE.matcher(clause);
-            if(role.matches()){
+            if(role.matches()&&!supposed){
                 String tail=role.group(2);
                 var boundary=OTHER_ROLE.matcher(tail);
                 if(boundary.find()){
