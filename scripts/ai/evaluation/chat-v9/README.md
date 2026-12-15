@@ -22,4 +22,4 @@
 - Biên dịch: `python -X utf8 compile_heldout_v9.py compile --writer ai-agent ...` → `heldout.json`: 213 ca, 26 hội thoại.
   Hai file được khóa bằng SHA-256 trong `test_chat_scoring.py` (`ChatV9HeldoutTests`).
 - Chạy: `run_chat_evaluation.py prepare --dataset chat-v9 --split heldout`, `run_chat_live.py --provider gemini
-  --branch-names website`, rồi `run_chat_evaluation.py score`. Nhãn tìm xe không chấm ngân sách/hộp số.
+  --branch-names website --max-gemini-requests N --budget-purpose <mã>` (hai cờ cuối bắt buộc từ 15/12/2026), rồi `run_chat_evaluation.py score`. Nhãn tìm xe không chấm ngân sách/hộp số.
