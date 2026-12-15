@@ -115,6 +115,23 @@ class ChatQualityWishesTest {
         assertFalse(ChatQualityWishes.read("cốp rộng nghĩa là gì vậy").any());
         assertFalse(ChatQualityWishes.read("tháng trước thuê xe hao xăng quá").any(), "a past complaint is not a wish");
         assertFalse(ChatQualityWishes.read("ghế xe hôm qua màu đen nhỉ").any());
+        // C-CHAT-COLOUR (lecturer question 15/12/2026): a colour after the size or gearbox of the car is named, not dropped.
+        for (String text : List.of("tôi muốn thuê xe 4 chỗ màu đỏ", "cần xe 7 chỗ màu trắng", "xe số tự động màu đen",
+                "thuê 5 chỗ màu bạc ở đà nẵng", "xe màu xanh nhé"))
+            assertEquals(List.of("màu xe"), ChatQualityWishes.read(text).unsupported(), text);
+        assertEquals(List.of(), ChatQualityWishes.read("không cần xe 4 chỗ màu đỏ").unsupported(), "a declined colour is not named");
+        assertFalse(ChatQualityWishes.read("xe 4 chỗ hôm qua màu đỏ đẹp nhỉ").any(), "a remark about a past car is not a wish");
+        assertEquals(List.of("màu xe"), ChatQualityWishes.read("tôi muốn thuê xe 4 chỗ màu ghi").unsupported());
+        for (String text : List.of("tôi muốn thuê xe 4 chỗ mẫu đó", "Tôi muốn thuê xe 4 chỗ Mẫu đó", "cho mình xe mẫu đó nhé",
+                "cho mình xe mẫu này", "cho mình xe mẫu mới", "Xe Mẫu Vios nhé"))
+            assertEquals(List.of(), ChatQualityWishes.read(text).unsupported(), "\"mẫu đó\" is a model, not red: " + text);
+        assertEquals(List.of(), ChatQualityWishes.read("hôm qua tôi thuê xe 4 chỗ màu đỏ").unsupported(), "a past trip is not a wish");
+        assertEquals(List.of(), ChatQualityWishes.read("Cần xe 4 chỗ màu đỏ. Thôi không cần xe 4 chỗ màu đỏ nữa.").unsupported(),
+            "a colour taken back later is not named");
+        assertEquals(List.of("màu xe"), ChatQualityWishes.read("Không cần xe 4 chỗ màu đỏ. À cần xe 4 chỗ màu đỏ.").unsupported(),
+            "the last word stands");
+        assertEquals("thue xe o da nang mau ngay 20 12 2026", ChatQualityWishes.withoutWishes("thuê xe ở Đà Nẵng · mẫu ngày 20/12/2026"),
+            "a \"mẫu\" not followed by a colour word is left as written (a branch name may hold it)");
         assertEquals("thue xe o hue", ChatQualityWishes.withoutWishes("thuê xe ở Huế, cốp to nhưng không cần ghế êm"));
     }
 

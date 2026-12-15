@@ -75,7 +75,11 @@ final class ChatQualityWishes {
         UNSUPPORTED.put("xe đời mới", Pattern.compile("\\b(?:doi moi|doi xe moi|xe moi tinh|doi 20\\d\\d|(?:muon|can|uu tien|lay|chon) xe moi)\\b"));
         UNSUPPORTED.put("cách âm, yên tĩnh", Pattern.compile("\\b(?:cach am|yen tinh|on ao|it (?:nghe )?tieng (?:on|lop|dong))\\b"));
         UNSUPPORTED.put("điều hòa mát", Pattern.compile("\\b(?:dieu hoa|may lanh)(?: \\S+)?? mat\\b"));
-        UNSUPPORTED.put("màu xe", Pattern.compile("\\b(?:xe mau \\S+|mau (?:xanh|do|trang|den|bac|xam|vang|nau|cam|tim|hong)(?: \\S+)? (?:nha|nhe|nhen|di|giup|cho|nghe))\\b"));
+        // C-CHAT-COLOUR (lecturer question 15/12/2026): "xe 4 chỗ màu đỏ" — a colour right after the size, gearbox or body
+        // of the car wanted; "ghế xe hôm qua màu đen" (a remark, not a wish) stays out.
+        UNSUPPORTED.put("màu xe", Pattern.compile("\\b(?:xe mau \\S+|(?:[0-9]+ cho|so san|so tu dong|tu dong|sedan|suv|hatchback|mpv|ban tai)"
+            + " mau (?:xanh|do|trang|den|bac|xam|ghi|vang|nau|cam|tim|hong)"
+            + "|mau (?:xanh|do|trang|den|bac|xam|vang|nau|cam|tim|hong)(?: \\S+)? (?:nha|nhe|nhen|di|giup|cho|nghe))\\b"));
         UNSUPPORTED.put("cửa sổ trời", Pattern.compile("\\bcua so troi\\b"));
         UNSUPPORTED.put("camera 360", Pattern.compile("\\bcamera\\b"));
         UNSUPPORTED.put("gầm cao", Pattern.compile("\\bgam cao\\b"));
@@ -97,6 +101,14 @@ final class ChatQualityWishes {
     /** Asking what a word means or where it is on screen is not a wish. */
     private static final Pattern META = Pattern.compile("\\b(?:nghia la gi|la gi|giai thich|bam vao|nhan vao|man hinh)\\b");
     private static final Pattern SENTENCES = Pattern.compile("[.;!?\\n]+");
+    /** C-CHAT-COLOUR: a part about a past trip ("hôm qua tôi thuê xe 4 chỗ màu đỏ") names no outside wish. */
+    private static final Pattern PAST = Pattern.compile("\\b(?:hom qua|hom truoc|lan truoc|thang truoc|tuan truoc|nam ngoai|nam truoc|truoc day|da tung|tung thue|da thue)\\b");
+    /**
+     * C-CHAT-COLOUR: "mẫu" (model) and "màu" (colour) fold to the same word; "mẫu đó" is never a colour. Only a "mẫu"
+     * right after "xe" ("xe mẫu này") or followed by a word a colour pattern reads is marked, so other text (a branch named "Đà Nẵng · mẫu") is unchanged.
+     */
+    private static final Pattern MODEL_WORD = Pattern.compile("(?iu)(?<=(?<![\\p{L}\\p{N}])xe\\s)m\u1eabu|m\u1eabu(?=\\s+(?:\\S+\\s+)?(?:\u0111\u00f3|\u0111\u1ecf|xanh|"
+        + "tr\u1eafng|\u0111en|b\u1ea1c|x\u00e1m|ghi|v\u00e0ng|n\u00e2u|cam|t\u00edm|h\u1ed3ng)(?![\\p{L}\\p{N}]))");
     /** The word a part was split at; it goes with the wish when the wish is blanked. */
     private static final Pattern CONNECTOR = Pattern.compile("^ *(?:nhung|chi can|van can|ma can)\\b");
     private static final Pattern PARTS = Pattern.compile("[,:()\\[\\]]+| (?=(?:nhung|chi can|van can|ma can)\\b)");
@@ -119,7 +131,8 @@ final class ChatQualityWishes {
         var out = new ArrayList<List<Part>>();
         for (var sentence : SENTENCES.split(message)) {
             var parts = new ArrayList<Part>();
-            for (var raw : PARTS.split(ChatService.fold(sentence))) {
+            String marked = MODEL_WORD.matcher(java.text.Normalizer.normalize(sentence, java.text.Normalizer.Form.NFC)).replaceAll("kiểu");
+            for (var raw : PARTS.split(ChatService.fold(marked))) {
                 var text = " " + raw.replaceAll("[^a-z0-9]+", " ").strip() + " ";
                 text = DOUBLE_NEGATION.matcher(text).replaceAll("can");
                 if (text.isBlank()) continue;
@@ -160,7 +173,9 @@ final class ChatQualityWishes {
                     (no ? declined : wanted).add(tag);
                     (no ? wanted : declined).remove(tag);
                 }
-                if (!no) unsupported.addAll(part.unsupported().keySet());
+                // The last word stands for an outside wish too ("cần xe màu đỏ. thôi không cần xe màu đỏ nữa").
+                if (no) unsupported.removeAll(part.unsupported().keySet());
+                else if (!PAST.matcher(part.text()).find()) unsupported.addAll(part.unsupported().keySet());
             }
         }
         return new Read(TAGS.stream().filter(wanted::contains).toList(), List.copyOf(unsupported),
