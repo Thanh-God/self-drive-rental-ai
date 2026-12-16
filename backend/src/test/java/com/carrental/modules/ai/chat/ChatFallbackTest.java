@@ -224,6 +224,24 @@ class ChatFallbackTest {
         assertEquals(calls, model.asks.size());
     }
 
+    @Test void aLaterVehicleSearchInASeveralQuestionMessageIsNotRun() {
+        // AICI-MULTI (Codex review 17/12): a search asked after another question is offered, not run and dropped.
+        content = "{\"intent\":\"ANSWER\",\"reply\":" + quoted(KB.find("K-A04").orElseThrow().answer())
+            + ",\"citations\":[\"K-A04\"]}";
+        String later = "Tìm giúp mình xe ở Đà Nẵng từ 20/12/2026 đến 22/12/2026 cho 4 người được không?";
+        assertTrue(search.plainSearchRequest(later, active), "precondition");
+        var a = ask(QUESTION + " " + later);
+        verify(search, never()).run(any(), any(), any(), any(), any());
+        assertNull(a.criteria());
+        assertTrue(a.guards().contains(ChatService.Guard.MULTI_QUESTION));
+        assertTrue(a.reply().contains("Về câu “" + later + "”: " + KB.fallbackReply()), a.reply());
+        assertEquals(1, model.asks.size(), "only the first question went to the model");
+    }
+
+    static String quoted(String text) {
+        try { return new ObjectMapper().writeValueAsString(text); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
     @Test void searchErrorsAfterModelFailureAreNotHidden() {
         var businessFailure = DomainException.bad("Search failed");
         doThrow(businessFailure).when(search).run(any(), any(), any(), any(), any());

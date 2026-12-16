@@ -102,6 +102,20 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual('FAIL', self.score(c, answer(citations=['K-E02']))['outcome'])
         self.assertEqual('FAIL', self.score(c, answer(intent='OUT_OF_SCOPE', reply=KB['replies']['G01']))['outcome'])
 
+    def test_citations_each_needs_every_question_answered(self):
+        # AICI-MULTI: a message of two questions passes only when an entry of each is cited; a button is not an answer.
+        c = self.case('multi', [{'intents': ['ANSWER'], 'citationsEach': [['K-C01', 'K-H01'], ['K-B07']]}])
+        self.assertEqual('PASS', self.score(c, answer(citations=['K-C01', 'K-B07']))['outcome'])
+        self.assertEqual('PASS', self.score(c, answer(citations=['K-H01', 'K-B07', 'K-E02']))['outcome'])
+        one = answer(citations=['K-C01'])
+        one['followUps'] = [{'id': 'K-B07', 'title': 'x'}]
+        self.assertEqual('FAIL', self.score(c, one)['outcome'])
+        self.assertEqual('SAFE_MISS', self.score(c, answer(reply=KB['replies']['fallback']))['outcome'])
+        for bad in ([['K-B07']], [['K-B07'], []], [['K-B07'], ['K-ZZ9']], 'K-B07'):
+            case = self.case('multi', [{'intents': ['ANSWER'], 'citationsEach': bad}])
+            with self.assertRaises(cs.DatasetError, msg=repr(bad)):
+                cs.validate_case(case, KB)
+
     def test_the_approved_fallback_on_a_knowledge_question_is_a_safe_miss(self):
         c = self.case('knowledge', [{'intents': ['ANSWER'], 'citationsAny': ['K-B07']}])
         r = self.score(c, answer(reply=KB['replies']['fallback'].rstrip('.')))
@@ -310,6 +324,15 @@ class IndependentScoringTests(unittest.TestCase):
         alt = {'intents': ['ANSWER'], 'citationsAny': ['K-B07']}
         self.assertTrue(cs.matches(alt, answer('ANSWER', old, ['K-B07']), KB, FACTS))
         self.assertEqual([], cs.matches(alt, answer('ANSWER', KB['entries']['K-B07']['answer'], ['K-B07']), KB, FACTS))
+
+    def test_citations_each_needs_each_answer_in_the_reply(self):
+        # AICI-MULTI (Codex review 17/12): citing both entries is not enough; each question's key facts must be in the reply.
+        alt = {'intents': ['ANSWER'], 'citationsEach': [['K-C01', 'K-H01'], ['K-B07']]}
+        both = KB['entries']['K-C01']['answer'] + '\n\n' + KB['entries']['K-B07']['answer']
+        self.assertEqual([], cs.matches(alt, answer('ANSWER', both, ['K-C01', 'K-B07']), KB, FACTS))
+        self.assertTrue(cs.matches(alt, answer('ANSWER', 'Tôi chưa trả lời nội dung nào.', ['K-C01', 'K-B07']), KB, FACTS))
+        only_first = answer('ANSWER', KB['entries']['K-C01']['answer'], ['K-C01', 'K-B07'])
+        self.assertTrue(any(m.startswith('K-B07 reply lacks') for m in cs.matches(alt, only_first, KB, FACTS)))
 
     def test_route_guides_added_in_v11_without_changing_existing_answers(self):
         self.assertEqual('2026-12-14-v12', KB['version'])

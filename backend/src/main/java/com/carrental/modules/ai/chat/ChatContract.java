@@ -203,7 +203,8 @@ public final class ChatContract {
         try { return java.time.LocalDate.parse(s).toString(); } catch (java.time.format.DateTimeParseException e) { return null; }
     }
 
-    private static DomainException unavailable() {
+    /** Also the wording of a later question that failed in a several-question message (AICI-MULTI). */
+    static DomainException unavailable() {
         return new DomainException(HttpStatus.SERVICE_UNAVAILABLE, "Trợ lý chưa trả lời được lúc này; vui lòng thử lại sau.");
     }
 }
