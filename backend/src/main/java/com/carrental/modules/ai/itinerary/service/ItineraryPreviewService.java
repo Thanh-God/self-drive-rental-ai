@@ -169,7 +169,7 @@ public class ItineraryPreviewService {
                 List.of("Địa điểm bắt đầu '" + startLocation.name() + "' đóng cửa vào ngày " + tripDate + "."));
         }
 
-        // Tập ứng viên hữu hạn, không phụ thuộc thứ tự/tên catalog: điểm đầu, rồi loại ưu tiên, rồi ID (G6.2)
+        // Tập ứng viên hữu hạn, không phụ thuộc thứ tự/tên catalog: điểm đầu, rồi loại ưu tiên, rồi gần điểm đầu (đường chim bay), rồi ID (G6.2, ITIN-Q-1)
         ItineraryCandidateSelector.Selection selection = ItineraryCandidateSelector.select(
             catalog, startLocation, preferredCategoryId,
             view -> !effectiveIntervals(view.metadata(), tripDate).isEmpty());
@@ -206,7 +206,7 @@ public class ItineraryPreviewService {
         List<PublicView> best;
         int[] bestKey;
         int examined;
-        /** First order rejected as infeasible (candidates in ID order): its reason explains a NO_FEASIBLE_PLAN. */
+        /** First order rejected as infeasible (candidates in selection order: category, distance from the start, ID): its reason explains a NO_FEASIBLE_PLAN. */
         ItineraryPreviewResponse firstFailure;
         ItineraryPreviewResponse unavailable;
         /**

@@ -157,7 +157,7 @@ Luồng dưới đây là bản hiện hành từ G3/G4 (03/12/2026): backend t�
 
 1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên, loại ưu tiên (không bắt buộc) và chi nhánh xuất phát (không bắt buộc, có thể chọn quay về).
 2. Backend xác thực dữ liệu; có chi nhánh thì chỉ xét địa điểm trong 30 km đường chim bay quanh chi nhánh.
-3. Backend chọn tập ứng viên từ catalog: điểm đầu và tối đa 7 điểm có giờ mở cửa ngày đó và thời lượng tham quan.
+3. Backend chọn tập ứng viên từ catalog: điểm đầu và tối đa 7 điểm có giờ mở cửa ngày đó và thời lượng tham quan, ưu tiên loại đã chọn rồi điểm gần điểm đầu (đường chim bay).
 4. OSRM ước tính từng chặng giữa các điểm, và chặng chi nhánh nếu có.
 5. Backend xét mọi thứ tự 2–4 điểm bắt đầu từ điểm đầu, kiểm giờ mở cửa, thời lượng và giờ kết thúc, rồi chọn thứ tự theo quy tắc xếp hạng cố định.
 6. Khi lịch đã kiểm chứng, Gemini viết lời giải thích; backend kiểm số liệu, sai hoặc lỗi thì dùng lời giải thích mẫu. Lịch không đổi theo lời giải thích.

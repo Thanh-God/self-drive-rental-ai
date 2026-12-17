@@ -341,7 +341,8 @@ class ItineraryPreviewServiceTest {
             when(locations.activeCatalog(user)).thenReturn(catalog);
             var res = service.preview(user, new ItineraryPreviewRequest(tripDate, "08:00", "14:00", "loc-a", null));
             assertEquals(ItineraryPreviewResponse.Status.VALIDATED, res.status());
-            assertEquals(List.of("loc-a", "loc-b", "loc-c"), res.candidateSet().candidateIds());
+            // ITIN-Q-1: candidates follow the straight-line distance from the start (loc-c ≈ 2.5 km, loc-b ≈ 7.3 km).
+            assertEquals(List.of("loc-a", "loc-c", "loc-b"), res.candidateSet().candidateIds());
             results.add(res);
         }
         // 08:00-14:00 fits all three; equal legs, so the IDs decide: a, b, c.
