@@ -13,11 +13,18 @@ public record ItineraryPreviewRequest(
     @NotBlank String startLocationId,
     String preferredCategoryId,
     String startBranchId,
-    boolean returnToBranch
+    boolean returnToBranch,
+    /** ITIN-Q-2: optional 60-minute lunch break starting between 11:00 and 13:30; off by default, preview only. */
+    boolean lunchBreak
 ) {
     public ItineraryPreviewRequest(LocalDate tripDate, String startTime, String endTime,
             String startLocationId, String preferredCategoryId) {
-        this(tripDate, startTime, endTime, startLocationId, preferredCategoryId, null, false);
+        this(tripDate, startTime, endTime, startLocationId, preferredCategoryId, null, false, false);
+    }
+
+    public ItineraryPreviewRequest(LocalDate tripDate, String startTime, String endTime, String startLocationId,
+            String preferredCategoryId, String startBranchId, boolean returnToBranch) {
+        this(tripDate, startTime, endTime, startLocationId, preferredCategoryId, startBranchId, returnToBranch, false);
     }
 
     public LocalTime parsedStartTime() {

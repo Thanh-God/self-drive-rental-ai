@@ -158,3 +158,26 @@ test('DEMO-H1: other no-plan results keep their hints', () => {
   assert.equal(branchOutOfRegion({ status: 'NO_FEASIBLE_PLAN' }), false);
   assert.equal(branchOutOfRegion(null), false);
 });
+
+test('ITIN-Q-2: lunch break view, preview-only message and finish time', async () => {
+  const { lunchView, previewOnlyMessage, planFinish, planStart, LUNCH_PREVIEW_ONLY, BRANCH_PREVIEW_ONLY } = await import('./itineraryPreview.js');
+  const first = [{ arrival: '13:30', departure: '15:00' }];
+  assert.equal(planStart({ items: first }), '13:30');
+  assert.equal(planStart({ items: first, lunchBreak: { afterStops: 0, start: '12:30' } }), '12:30', 'a break before the first stop starts the day');
+  assert.equal(planStart({ items: first, lunchBreak: { afterStops: 1, start: '15:00' } }), '13:30');
+  assert.equal(lunchView(null), null);
+  assert.deepEqual(lunchView({ afterStops: 2, start: '11:10', end: '12:10', minutes: 60, idleMinutes: 0 }),
+    { afterStops: 2, time: '11:10–12:10', text: 'Nghỉ trưa 60 phút', idle: null });
+  assert.equal(lunchView({ afterStops: 1, start: '11:00', end: '12:00', minutes: 60, idleMinutes: 50 }).idle,
+    'Chờ đến giờ nghỉ trưa: 50 phút');
+  const items = [{ departure: '10:00' }, { departure: '11:10' }];
+  assert.equal(previewOnlyMessage(null), null);
+  assert.equal(previewOnlyMessage({ items }), null, 'a plain plan can be saved');
+  assert.equal(previewOnlyMessage({ items, lunchBreak: { afterStops: 1 } }), LUNCH_PREVIEW_ONLY);
+  assert.equal(previewOnlyMessage({ items, lunchBreak: { afterStops: 1 }, branchJourney: { outbound: {} } }), BRANCH_PREVIEW_ONLY,
+    'the branch message comes first when both apply');
+  assert.equal(planFinish({ items }), '11:10');
+  assert.equal(planFinish({ items, lunchBreak: { afterStops: 1, end: '12:00' } }), '11:10', 'a break between stops does not end the day');
+  assert.equal(planFinish({ items, lunchBreak: { afterStops: 2, end: '12:10' } }), '12:10', 'a break after the last stop does');
+  assert.equal(planFinish({ items, lunchBreak: { afterStops: 2, end: '12:10' }, branchJourney: { finishTime: '12:30' } }), '12:30');
+});

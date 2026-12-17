@@ -222,6 +222,26 @@ public class ItineraryStorageIntegrationTest {
         org.mockito.Mockito.verifyNoInteractions(osrmRoutingClient);
     }
 
+    /** ITIN-Q-2: a plan with a lunch break is preview only, whether the flag or only the fingerprint gives it away. */
+    @Test
+    void lunchPreviewCannotBeSavedAndWritesNothing() throws Exception {
+        var before = List.of(jdbc.queryForObject("select count(*) from itineraries", Long.class),
+            jdbc.queryForObject("select count(*) from itinerary_days", Long.class),
+            jdbc.queryForObject("select count(*) from itinerary_items", Long.class));
+        for (boolean stripFlag : List.of(false, true)) {
+            var request = new CreateItineraryRequest("Chuyến đi", stripFlag ? "preview-lunch:checked" : "checked", LocalDate.now().plusDays(3),
+                "08:00", "17:00", locAId, null, List.of(locAId, locBId), null, false, !stripFlag);
+            mvc.perform(post(ITINERARIES_URL).header("Authorization", "Bearer " + userToken)
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được."));
+        }
+        assertEquals(before, List.of(jdbc.queryForObject("select count(*) from itineraries", Long.class),
+            jdbc.queryForObject("select count(*) from itinerary_days", Long.class),
+            jdbc.queryForObject("select count(*) from itinerary_items", Long.class)));
+        org.mockito.Mockito.verifyNoInteractions(osrmRoutingClient);
+    }
+
     @Test
     void saveAndRetrieveItineraryFlow() throws Exception {
 

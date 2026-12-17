@@ -112,6 +112,53 @@ for (const branchMode of ["none", "one-way", "return"]) {
   });
 }
 
+test("ITIN-Q-2: lunch option is off by default, sends lunchBreak, shows the break in the timeline and blocks saving", async () => {
+  resetRequests();
+  const container = document.createElement("div"); document.body.append(container);
+  const root = createRoot(container); roots.add(root);
+  try {
+    await act(async () => root.render(createElement(AuthContext.Provider, { value: { user: { id: "u1", role: "USER" } } },
+      createElement(MemoryRouter, null, createElement(ApiItineraryPlannerPage)))));
+    await act(async () => resolve(take("/ai/locations"), [
+      { id: "loc-1", name: "Test A", categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 60 } },
+    ]));
+    const submit = async () => act(async () => container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+    const lunch = container.querySelector('[data-testid="lunch-break"]');
+    assert.equal(lunch.checked, false, "off by default (Q4)");
+    assert.ok(lunch.closest("label").textContent.includes("nghỉ trưa 60 phút (bắt đầu trong 11:00–13:30)"));
+    await submit();
+    assert.equal(JSON.parse(take("/ai/itineraries/preview", "post").config.data).lunchBreak, false);
+    await act(async () => lunch.click());
+    await submit();
+    const req = take("/ai/itineraries/preview", "post");
+    const criteria = JSON.parse(req.config.data);
+    assert.equal(criteria.lunchBreak, true);
+    await act(async () => resolve(req, {
+      status: "VALIDATED", fingerprint: "preview-lunch:x", criteria, orderedLocationIds: ["loc-1", "loc-2"], planSource: "BACKEND_SEARCH",
+      lunchBreak: { afterStops: 1, start: "11:00", end: "12:00", minutes: 60, idleMinutes: 20 },
+      items: [
+        { locationId: "loc-1", locationName: "Test A", arrival: "09:40", departure: "10:40", dwellMinutes: 60, travelToNextMinutes: 10, distanceToNextMeters: 2000 },
+        { locationId: "loc-2", locationName: "Test B", arrival: "12:10", departure: "13:10", dwellMinutes: 60 },
+      ], totals: { totalTravelMinutes: 10, totalDistanceMeters: 2000 },
+    }));
+    assert.equal(container.querySelector('[data-testid="plan-summary"]').textContent, "2 điểm · 09:40 → 13:10 · 10 phút lái xe · 2.0 km");
+    const rows = [...container.querySelectorAll('section[aria-label="Lịch tham quan"] ol > li')].map(li => li.textContent);
+    const lunchAt = rows.findIndex(t => t.includes("Nghỉ trưa 60 phút"));
+    assert.ok(lunchAt > rows.findIndex(t => t.includes("Test A")) && lunchAt < rows.findIndex(t => t.includes("Test B")), rows.join(" | "));
+    assert.ok(rows[lunchAt].includes("11:00–12:00") && rows[lunchAt].includes("Chờ đến giờ nghỉ trưa: 20 phút"));
+    assert.ok(rows[lunchAt + 1].includes("10 phút"), "the drive to the next stop comes after the break");
+    assert.equal(container.querySelector('[data-testid="lunch-preview-only"]').textContent,
+      "Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được. Bỏ chọn nghỉ trưa để lưu hành trình.");
+    assert.equal(container.querySelectorAll("form").length, 1, "no save form for a lunch plan");
+    assert.equal(requests.filter(r => r.config.url === "/itineraries").length, 0);
+  } finally { await unmountAll(); }
+});
+
+/** The "return to the branch" checkbox; the lunch option (ITIN-Q-2) is another checkbox on the page. */
+function returnToBranchBox(container) {
+  return [...container.querySelectorAll("label")].find(l => l.textContent.includes("Quay về trạm"))?.querySelector('input[type="checkbox"]') ?? null;
+}
+
 function deferred() {
   let resolve;
   let reject;
@@ -157,7 +204,7 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
     assert.equal(container.querySelector('[data-testid="branch-load-retry"]'), null);
     assert.deepEqual([...select.options].map(o => o.value), ["", "branch-1"]);
     assert.equal(select.options[1].textContent, "Trạm hoạt động");
-    assert.equal(container.querySelector('input[type="checkbox"]'), null);
+    assert.equal(returnToBranchBox(container), null);
     await act(async () => {
       select.value = "branch-1";
       select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
@@ -166,7 +213,7 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
     await act(async () => resolve(take("/ai/locations/near-branch/branch-1"), [
       { id: "loc-1", name: "Test A", categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } },
     ]));
-    const checkbox = container.querySelector('input[type="checkbox"]');
+    const checkbox = returnToBranchBox(container);
     assert.ok(checkbox.closest("label").textContent.includes("Quay về trạm"));
     await act(async () => checkbox.click());
     assert.equal(checkbox.checked, true);
@@ -191,7 +238,7 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
     await act(async () => resolve(take("/ai/locations"), [
       { id: "loc-1", name: "Test A", categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } },
     ]));
-    assert.equal(container.querySelector('input[type="checkbox"]'), null);
+    assert.equal(returnToBranchBox(container), null);
     await submit();
     const cleared = JSON.parse(take("/ai/itineraries/preview", "post").config.data);
     assert.equal(cleared.startBranchId, null);
@@ -200,7 +247,7 @@ test("ITIN-BRANCH-LOAD: failed load permits preview, retry restores active branc
       select.value = "branch-1";
       select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
     });
-    assert.equal(container.querySelector('input[type="checkbox"]').checked, false, "clearing resets the return choice");
+    assert.equal(returnToBranchBox(container).checked, false, "clearing resets the return choice");
     assert.equal(requests.filter(r => r.config.url === "/itineraries").length, 0);
   } finally { await unmountAll(); }
 });

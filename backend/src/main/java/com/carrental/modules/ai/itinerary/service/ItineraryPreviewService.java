@@ -43,10 +43,16 @@ public class ItineraryPreviewService {
     private static final class RouteContext {
         final BranchService.Coordinates branch;
         final boolean returnToBranch;
+        /** ITIN-Q-2: every plan of this request must hold the 60-minute lunch break. */
+        final boolean lunch;
         final Map<Pair, LegResult> memo = new HashMap<>();
         RouteContext(BranchService.Coordinates branch, boolean returnToBranch) {
+            this(branch, returnToBranch, false);
+        }
+        RouteContext(BranchService.Coordinates branch, boolean returnToBranch, boolean lunch) {
             this.branch = branch;
             this.returnToBranch = returnToBranch;
+            this.lunch = lunch;
         }
         Endpoint branchEndpoint() {
             return new Endpoint("BRANCH", branch.branchId(), new OsrmRoutingClient.Point(
@@ -105,6 +111,15 @@ public class ItineraryPreviewService {
             throw DomainException.bad("Giờ bắt đầu phải trước giờ kết thúc.");
         }
 
+        // ITIN-Q-2 (Q4, 17/12/2026): the window must be able to hold a break starting by 13:30.
+        if (request.lunchBreak()) {
+            int from = Math.max(parseMinutes(startTime.toString()), LUNCH_EARLIEST);
+            if (from > LUNCH_LATEST || from + LUNCH_MINUTES > parseMinutes(endTime.toString())) {
+                throw DomainException.bad("Khung giờ " + startTime + "–" + endTime + " không có chỗ cho " + LUNCH_MINUTES
+                    + " phút nghỉ trưa bắt đầu trong 11:00–13:30. Hãy bắt đầu không muộn hơn 13:30 và kết thúc sau giờ nghỉ, hoặc bỏ chọn nghỉ trưa.");
+            }
+        }
+
         // Chặn giờ hôm nay đã qua (F03)
         if (request.tripDate().isEqual(today) && startTime.isBefore(nowVn.toLocalTime())) {
             throw DomainException.bad("Giờ bắt đầu trong ngày hôm nay phải ở tương lai.");
@@ -136,7 +151,7 @@ public class ItineraryPreviewService {
             request.preferredCategoryId()
         );
 
-        RouteContext legs = new RouteContext(branch, request.returnToBranch());
+        RouteContext legs = new RouteContext(branch, request.returnToBranch(), request.lunchBreak());
         ItineraryPreviewResponse result = plan(criteria, catalog, startLocation, request.tripDate(), startTime, endTime,
             request.preferredCategoryId(), deadline, legs);
         ItineraryPreviewResponse outOfRegion = branchOutOfRegion(result, criteria, startLocation, legs);
@@ -255,7 +270,7 @@ public class ItineraryPreviewService {
             chosen.totals,
             chosen.fingerprint,
             List.of()
-        ).withBranchJourney(chosen.branchJourney);
+        ).withBranchJourney(chosen.branchJourney).withLunchBreak(chosen.lunch);
     }
 
     private void extendSearch(
@@ -283,6 +298,9 @@ public class ItineraryPreviewService {
                 ScheduleComputationResult complete = finishAtBranch(result, criteria, chain, endTime, deadline, state.legs);
                 if (complete.errorResponse == null) {
                     Totals ranking = complete.totals;
+                    if (complete.lunch != null) ranking = new Totals(ranking.totalDwellMinutes(),
+                        ranking.totalWaitMinutes() + complete.lunch.idleMinutes(), ranking.totalTravelMinutes(),
+                        ranking.totalDistanceMeters(), ranking.locationCount());
                     if (complete.branchJourney != null) ranking = new Totals(ranking.totalDwellMinutes(),
                         ranking.totalWaitMinutes(), complete.branchJourney.totalTravelMinutes(),
                         complete.branchJourney.totalDistanceKm() * 1000, ranking.locationCount());
@@ -379,6 +397,7 @@ public class ItineraryPreviewService {
             String why = switch (state.startFailure) {
                 case PAST_END -> "tham quan xong sau giờ kết thúc " + endTime;
                 case CLOSED_ON_ARRIVAL -> "không có khung giờ mở cửa đủ thời gian tham quan khi bắt đầu lúc " + startTime;
+                case LUNCH -> LUNCH_REASON;
                 default -> "tham quan xong sau nửa đêm";
             };
             return "Lý do: riêng điểm đầu '" + start.name() + "' đã không vừa khung giờ " + startTime + "–" + endTime
@@ -391,6 +410,7 @@ public class ItineraryPreviewService {
             case CLOSED_ON_ARRIVAL -> "không còn khung giờ mở cửa đủ thời gian tham quan khi tới";
             case NO_ROUTE -> "không có tuyến lái xe từ điểm đầu";
             case PAST_MIDNIGHT -> "quá nửa đêm";
+            case LUNCH -> LUNCH_REASON;
         } + ": " + String.join(", ", names)));
         return "Lý do với từng điểm sau điểm đầu '" + start.name() + "': " + String.join("; ", parts) + ".";
     }
@@ -612,6 +632,8 @@ public class ItineraryPreviewService {
 
     private static class ScheduleComputationResult {
         BranchJourney branchJourney;
+        /** ITIN-Q-2: the placed lunch break, or null. */
+        LunchBreak lunch;
         final List<ScheduleItem> items;
         final Totals totals;
         final String fingerprint;
@@ -641,6 +663,12 @@ public class ItineraryPreviewService {
             this.failure = failure;
             this.failedStop = failedStop;
         }
+
+        /** When the stops are done: the last departure, or the end of a break taken after the last stop. */
+        String endOfVisits() {
+            if (lunch != null && lunch.afterStops() == items.size()) return lunch.end();
+            return items.getLast().departure();
+        }
     }
 
     /**
@@ -664,6 +692,15 @@ public class ItineraryPreviewService {
                 "preview-branch:" + CatalogRevision.of(result.fingerprint, startTime.toString(),
                     legs.branch.toString(), Boolean.toString(legs.returnToBranch), result.branchJourney.toString()));
             signed.branchJourney = result.branchJourney;
+            signed.lunch = result.lunch;
+            result = signed;
+        }
+        if (result.errorResponse == null && result.lunch != null) {
+            // ITIN-Q-2: a lunch plan is preview only; its fingerprint can never match a plain save.
+            var signed = new ScheduleComputationResult(result.items, result.totals,
+                "preview-lunch:" + CatalogRevision.of(result.fingerprint, result.lunch.toString()));
+            signed.branchJourney = result.branchJourney;
+            signed.lunch = result.lunch;
             return signed;
         }
         return result;
@@ -683,17 +720,57 @@ public class ItineraryPreviewService {
                 return branchTooLate(criteria, locations);
             arrival = LocalTime.of(minutes / 60, minutes % 60);
         }
-        var result = scheduleWith(criteria, locations, date, arrival, end,
-            i -> memoLeg(routes, locations.get(i), locations.get(i + 1), deadline));
+        LegSource legSource = i -> memoLeg(routes, locations.get(i), locations.get(i + 1), deadline);
+        var result = routes.lunch ? withLunch(criteria, locations, date, arrival, end, legSource)
+            : scheduleWith(criteria, locations, date, arrival, end, legSource, NO_LUNCH);
         if (result.errorResponse == null && outbound != null) {
             // Branch previews cannot be replayed as a location-only save even if branch fields are stripped.
+            var lunch = result.lunch;
             result = new ScheduleComputationResult(result.items, result.totals, "preview-branch:" + result.fingerprint);
+            result.lunch = lunch;
             result.branchJourney = new BranchJourney(outbound, null,
                 result.totals.totalTravelMinutes() + outbound.travelMinutes(),
-                result.totals.totalDistanceMeters() / 1000.0 + outbound.distanceKm(), result.items.getLast().departure());
+                result.totals.totalDistanceMeters() / 1000.0 + outbound.distanceKm(), result.endOfVisits());
         }
         return result;
     }
+
+    static final int LUNCH_MINUTES = 60, LUNCH_EARLIEST = 11 * 60, LUNCH_LATEST = 13 * 60 + 30;
+    static final String LUNCH_REASON = "không xếp được nghỉ trưa 60 phút bắt đầu trong 11:00–13:30";
+    private static final int NO_LUNCH = -1;
+
+    /**
+     * ITIN-Q-2: tries the break at every position of this order (0 = before the first visit, n = after the last) and
+     * keeps the one whose visits end earliest, the earlier position on a tie. Legs are the same pairs, so no extra
+     * routing. If the order fails even without a break, that failure stands; otherwise the break is the reason.
+     */
+    private ScheduleComputationResult withLunch(CriteriaInfo criteria, List<PublicView> locations, LocalDate date,
+            LocalTime start, LocalTime end, LegSource legs) {
+        ScheduleComputationResult best = null;
+        for (int after = 0; after <= locations.size(); after++) {
+            var placed = scheduleWith(criteria, locations, date, start, end, legs, after);
+            if (placed.errorResponse != null) {
+                if (placed.errorResponse.status() == Status.UNAVAILABLE) return placed;
+                continue;
+            }
+            if (best == null || parseMinutes(placed.endOfVisits()) < parseMinutes(best.endOfVisits())) best = placed;
+        }
+        if (best != null) return best;
+        var plain = scheduleWith(criteria, locations, date, start, end, legs, NO_LUNCH);
+        if (plain.errorResponse != null) return plain;
+        // The search only extends prefixes that held a break, so the stop just added is what broke it: for the start
+        // alone that is the start itself, otherwise the last stop (never the start, which held a break on its own).
+        return lunchMissed(criteria, ids(locations), locations.size() - 1);
+    }
+
+    /** The break starting when the traveller is free, or at 11:00 if earlier; null if that is after 13:30. */
+    private static LunchBreak placeLunch(int freeMinutes, int afterStops) {
+        int begin = Math.max(freeMinutes, LUNCH_EARLIEST);
+        if (begin > LUNCH_LATEST) return null;
+        return new LunchBreak(afterStops, hhmm(begin), hhmm(begin + LUNCH_MINUTES), LUNCH_MINUTES, begin - freeMinutes);
+    }
+
+    private static String hhmm(int minutes) { return LocalTime.of(minutes / 60, minutes % 60).toString(); }
 
     private ScheduleComputationResult finishAtBranch(ScheduleComputationResult prefix, CriteriaInfo criteria,
             List<PublicView> locations, LocalTime end, AiRequestDeadline deadline, RouteContext routes) {
@@ -702,7 +779,7 @@ public class ItineraryPreviewService {
         var error = branchLegError(leg, criteria, locations);
         if (error != null) return error;
         BranchLeg inbound = branchLeg(routes.branch, leg.leg());
-        int finish = parseMinutes(prefix.items.getLast().departure()) + inbound.travelMinutes();
+        int finish = parseMinutes(prefix.endOfVisits()) + inbound.travelMinutes();
         if (finish >= 1440 || finish > parseMinutes(end.toString())) return branchTooLate(criteria, locations);
         var journey = prefix.branchJourney;
         prefix.branchJourney = new BranchJourney(journey.outbound(), inbound,
@@ -732,7 +809,7 @@ public class ItineraryPreviewService {
     }
 
     /** RT-ITIN-NOPLAN: why one order is infeasible; enum order is the order of the reason summary. */
-    enum Failure { PAST_END, CLOSED_ON_ARRIVAL, NO_ROUTE, PAST_MIDNIGHT }
+    enum Failure { PAST_END, CLOSED_ON_ARRIVAL, NO_ROUTE, PAST_MIDNIGHT, LUNCH }
 
     /** One leg between stop i and i+1, or why it is unusable. */
     private record LegResult(OsrmRoutingClient.Status status, OsrmRoutingClient.Leg leg) {}
@@ -750,9 +827,16 @@ public class ItineraryPreviewService {
             LocalDate tripDate,
             LocalTime startTime,
             LocalTime endTime,
-            LegSource legSource) {
+            LegSource legSource,
+            int lunchAfter) {
         List<String> orderedIds = orderedLocations.stream().map(PublicView::id).toList();
         LocalTime current = startTime;
+        LunchBreak lunch = null;
+        if (lunchAfter == 0) {
+            lunch = placeLunch(parseMinutes(startTime.toString()), 0);
+            if (lunch == null) return lunchMissed(criteria, orderedIds, 0);
+            current = LocalTime.parse(lunch.end());
+        }
         List<ScheduleItem> items = new ArrayList<>();
         List<Integer> dwellList = new ArrayList<>();
         List<Integer> waitList = new ArrayList<>();
@@ -791,6 +875,16 @@ public class ItineraryPreviewService {
                     Failure.PAST_END, i);
             }
 
+            int leaveMins = departureMins;
+            if (lunchAfter == i + 1) {
+                lunch = placeLunch(departureMins, i + 1);
+                if (lunch == null) return lunchMissed(criteria, orderedIds, i);
+                leaveMins = parseMinutes(lunch.end());
+                if (i == orderedLocations.size() - 1 && leaveMins > parseMinutes(endTime.toString())) {
+                    return lunchMissed(criteria, orderedIds, i);
+                }
+            }
+
             Integer travelMinutes = null;
             Double travelDistanceMeters = null;
             if (i < orderedLocations.size() - 1) {
@@ -807,7 +901,7 @@ public class ItineraryPreviewService {
                 OsrmRoutingClient.Leg leg = legResult.leg();
                 travelDistanceMeters = leg.distanceMeters();
                 travelMinutes = (int) Math.ceil(leg.durationSeconds() / 60.0);
-                int nextArrivalMins = departureMins + travelMinutes;
+                int nextArrivalMins = leaveMins + travelMinutes;
                 if (nextArrivalMins >= 24 * 60) {
                     return new ScheduleComputationResult(noFeasiblePlan(criteria, orderedIds,
                         List.of("Thời gian di chuyển từ '" + loc.name() + "' đến điểm kế tiếp vượt quá trong ngày.")),
@@ -872,7 +966,15 @@ public class ItineraryPreviewService {
             distanceMetersList
         );
 
-        return new ScheduleComputationResult(items, totals, fingerprint);
+        var result = new ScheduleComputationResult(items, totals, fingerprint);
+        result.lunch = lunch;
+        return result;
+    }
+
+    private ScheduleComputationResult lunchMissed(CriteriaInfo criteria, List<String> orderedIds, int stop) {
+        return new ScheduleComputationResult(noFeasiblePlan(criteria, orderedIds,
+            List.of("Không xếp được nghỉ trưa " + LUNCH_MINUTES + " phút bắt đầu trong 11:00–13:30 cho thứ tự này.")),
+            Failure.LUNCH, stop);
     }
 
     private OsrmRoutingClient.Estimate route(

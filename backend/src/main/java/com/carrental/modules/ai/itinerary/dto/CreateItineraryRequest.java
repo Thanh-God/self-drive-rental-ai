@@ -17,11 +17,20 @@ public record CreateItineraryRequest(
     String preferredCategoryId,
     @NotEmpty @Size(min = 2, max = 4) List<String> orderedLocationIds,
     String startBranchId,
-    boolean returnToBranch
+    boolean returnToBranch,
+    /** ITIN-Q-2: only so a lunch preview is refused with a clear message; such plans are not saved. */
+    boolean lunchBreak
 ) {
+    public CreateItineraryRequest(String title, String fingerprint, LocalDate tripDate, String startTime,
+            String endTime, String startLocationId, String preferredCategoryId, List<String> orderedLocationIds,
+            String startBranchId, boolean returnToBranch) {
+        this(title, fingerprint, tripDate, startTime, endTime, startLocationId, preferredCategoryId,
+            orderedLocationIds, startBranchId, returnToBranch, false);
+    }
+
     public CreateItineraryRequest(String title, String fingerprint, LocalDate tripDate, String startTime,
             String endTime, String startLocationId, String preferredCategoryId, List<String> orderedLocationIds) {
         this(title, fingerprint, tripDate, startTime, endTime, startLocationId, preferredCategoryId,
-            orderedLocationIds, null, false);
+            orderedLocationIds, null, false, false);
     }
 }

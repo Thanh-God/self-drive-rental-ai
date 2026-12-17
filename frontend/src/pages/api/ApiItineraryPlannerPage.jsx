@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { listActiveLocations, listAreaLocations, previewItinerary, saveItinerary } from "../../api/itineraries";
 import { listBranches } from "../../api/rental";
@@ -6,7 +6,7 @@ import { Page, Field } from "../../components/common/PageKit";
 import Tabs from "../../components/common/Tabs";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import { useAuth } from "../../context/AuthContext";
-import { BRANCH_PREVIEW_ONLY, branchFields, branchJourneyView, candidateSetLines, explanationView, noPlanHint, planSourceLabel, previewExplanation, previewHeading, suggestionButtons } from "../../utils/itineraryPreview";
+import { LUNCH_OPTION_LABEL, branchFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, suggestionButtons } from "../../utils/itineraryPreview";
 
 function formatDateVn(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return "";
@@ -82,6 +82,7 @@ function PlannerPage() {
   // C-ITIN-AREA: the branch now chosen, for the branch-list answer that may arrive after the customer changed it.
   const chosenBranchRef = useRef(planLink?.startBranchId || "");
   const [returnToBranch, setReturnToBranch] = useState(Boolean(planLink?.startBranchId));
+  const [lunchBreak, setLunchBreak] = useState(false);
 
   // Result & UI state
   const [previewResult, setPreviewResult] = useState(null);
@@ -260,6 +261,7 @@ function PlannerPage() {
         startLocationId,
         preferredCategoryId: preferredCategoryId || null,
         ...branchFields(startBranchId, returnToBranch),
+        lunchBreak,
         ...overrides,
       };
       const res = await previewItinerary(payload, ctrl.signal);
@@ -288,7 +290,7 @@ function PlannerPage() {
       navigate("/login");
       return;
     }
-    if (!previewResult || !previewResult.fingerprint || previewResult.status !== "VALIDATED" || previewResult.branchJourney) {
+    if (!previewResult || !previewResult.fingerprint || previewResult.status !== "VALIDATED" || previewOnlyMessage(previewResult)) {
       return;
     }
 
@@ -503,6 +505,16 @@ function PlannerPage() {
             </select>
           </Field>
 
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              data-testid="lunch-break"
+              checked={lunchBreak}
+              onChange={(e) => handleCriteriaChange(setLunchBreak, e.target.checked)}
+            />
+            {LUNCH_OPTION_LABEL}
+          </label>
+
           </details>
 
           {error && <div className="rounded bg-rose-50 p-3 text-sm text-rose-600">{error}</div>}
@@ -544,8 +556,9 @@ function PlannerPage() {
                     </details>
 
                     <div className="border-t border-slate-100 pt-4">
-                      {previewResult.branchJourney ? (
-                        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-testid="branch-preview-only">{BRANCH_PREVIEW_ONLY}</p>
+                      {previewOnlyMessage(previewResult) ? (
+                        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+                          data-testid={previewResult.branchJourney ? "branch-preview-only" : "lunch-preview-only"}>{previewOnlyMessage(previewResult)}</p>
                       ) : saveSuccessId ? (
                         <div className="rounded-lg bg-emerald-50 p-4 text-emerald-800">
                           <p className="font-semibold">Hành trình đã được lưu thành công!</p>
@@ -760,12 +773,19 @@ function TravelLeg({ minutes, km }) {
 function PlanTimeline({ plan }) {
   const journey = plan.branchJourney;
   const items = plan.items;
-  const finish = journey?.finishTime || items.at(-1)?.departure;
+  const finish = planFinish(plan);
+  const lunch = lunchView(plan.lunchBreak);
+  const lunchRow = lunch && <li className="relative pl-7" data-testid="timeline-lunch">
+    <span className="absolute -left-4 bg-white px-1" aria-hidden="true">🍽</span>
+    <p className="text-sm font-medium text-slate-500">{lunch.time}</p>
+    <h3 className="mt-1 font-semibold text-slate-900">{lunch.text}</h3>
+    {lunch.idle && <p className="text-xs text-amber-700">{lunch.idle}</p>}
+  </li>;
   const minutes = journey ? journey.totalTravelMinutes : plan.totals.totalTravelMinutes;
   const km = journey ? journey.totalDistanceKm : plan.totals.totalDistanceMeters / 1000;
   return <section aria-label="Lịch tham quan">
     <h2 className="text-xl font-bold leading-relaxed" data-testid="plan-summary">
-      {items.length} điểm · {items[0]?.arrival || "—"} → {finish || "—"} · {minutes} phút lái xe · {Number(km).toFixed(1)} km
+      {items.length} điểm · {planStart(plan) || "—"} → {finish || "—"} · {minutes} phút lái xe · {Number(km).toFixed(1)} km
     </h2>
     <ol className="ml-4 mt-6 border-l-2 border-slate-200">
       {journey?.outbound && <li className="relative pl-7" data-testid="timeline-start-branch">
@@ -774,14 +794,20 @@ function PlanTimeline({ plan }) {
         <h3 className="font-semibold">{journey.outbound.branchName}</h3>
         <TravelLeg minutes={journey.outbound.travelMinutes} km={journey.outbound.distanceKm} />
       </li>}
-      {items.map((item, index) => <li key={item.locationId} className="relative pl-7">
+      {lunch?.afterStops === 0 && lunchRow}
+      {items.map((item, index) => <Fragment key={item.locationId}><li className="relative pl-7">
         <span className="absolute -left-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">{index + 1}</span>
         <p className="text-sm font-medium text-slate-500">{item.arrival}–{item.departure}</p>
         <h3 className="mt-1 font-semibold text-slate-900">{item.locationName}</h3>
         <p className="mt-1 text-sm text-slate-500">Tham quan {item.dwellMinutes} phút</p>
         {item.waitMinutes > 0 && <p className="text-xs text-amber-700">Chờ mở cửa: {item.waitMinutes} phút</p>}
-        {index < items.length - 1 && item.travelToNextMinutes != null && <TravelLeg minutes={item.travelToNextMinutes} km={item.distanceToNextMeters / 1000} />}
-      </li>)}
+        {index < items.length - 1 && item.travelToNextMinutes != null && lunch?.afterStops !== index + 1
+          && <TravelLeg minutes={item.travelToNextMinutes} km={item.distanceToNextMeters / 1000} />}
+      </li>
+      {lunch?.afterStops === index + 1 && lunchRow}
+      {lunch?.afterStops === index + 1 && index < items.length - 1 && item.travelToNextMinutes != null
+        && <li className="relative pl-7"><TravelLeg minutes={item.travelToNextMinutes} km={item.distanceToNextMeters / 1000} /></li>}
+      </Fragment>)}
       {journey?.inbound && <li className="relative pl-7" data-testid="timeline-return-branch">
         <TravelLeg minutes={journey.inbound.travelMinutes} km={journey.inbound.distanceKm} />
         <span className="absolute -left-4 bg-white px-1" aria-hidden="true">⌂</span>

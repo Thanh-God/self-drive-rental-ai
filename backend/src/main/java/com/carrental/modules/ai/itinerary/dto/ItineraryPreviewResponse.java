@@ -14,7 +14,8 @@ public record ItineraryPreviewResponse(
     CandidateSet candidateSet,
     Explanation explanation,
     List<Suggestion> suggestions,
-    BranchJourney branchJourney
+    BranchJourney branchJourney,
+    LunchBreak lunchBreak
 ) {
     public ItineraryPreviewResponse {
         suggestions = suggestions == null ? List.of() : List.copyOf(suggestions);
@@ -24,7 +25,24 @@ public record ItineraryPreviewResponse(
             List<ScheduleItem> items, Totals totals, String fingerprint, List<String> notices, String planSource,
             CandidateSet candidateSet, Explanation explanation, List<Suggestion> suggestions) {
         this(status, criteria, orderedLocationIds, items, totals, fingerprint, notices, planSource, candidateSet,
-            explanation, suggestions, null);
+            explanation, suggestions, null, null);
+    }
+
+    public ItineraryPreviewResponse(Status status, CriteriaInfo criteria, List<String> orderedLocationIds,
+            List<ScheduleItem> items, Totals totals, String fingerprint, List<String> notices, String planSource,
+            CandidateSet candidateSet, Explanation explanation, List<Suggestion> suggestions, BranchJourney branchJourney) {
+        this(status, criteria, orderedLocationIds, items, totals, fingerprint, notices, planSource, candidateSet,
+            explanation, suggestions, branchJourney, null);
+    }
+
+    /**
+     * ITIN-Q-2: the lunch break of a plan that asked for one. afterStops: stops visited before it (0 = before the first
+     * visit); idleMinutes: time spent waiting for 11:00 before it starts. The break is not counted as waiting.
+     */
+    public record LunchBreak(int afterStops, String start, String end, int minutes, int idleMinutes) {}
+    public ItineraryPreviewResponse withLunchBreak(LunchBreak lunch) {
+        return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
+            planSource, candidateSet, explanation, suggestions, branchJourney, lunch);
     }
 
     /** Existing totals remain stop-to-stop; journey totals include the optional branch legs. */
@@ -33,7 +51,7 @@ public record ItineraryPreviewResponse(
                                 double totalDistanceKm, String finishTime) {}
     public ItineraryPreviewResponse withBranchJourney(BranchJourney journey) {
         return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
-            planSource, candidateSet, explanation, suggestions, journey);
+            planSource, candidateSet, explanation, suggestions, journey, lunchBreak);
     }
 
     /** Response with plan context and explanation, without suggestions. */
@@ -59,19 +77,19 @@ public record ItineraryPreviewResponse(
 
     public ItineraryPreviewResponse withPlanContext(String planSource, CandidateSet candidateSet) {
         return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
-            planSource, candidateSet, explanation, suggestions, branchJourney);
+            planSource, candidateSet, explanation, suggestions, branchJourney, lunchBreak);
     }
 
     /** G4: the explanation never changes the schedule, its order or the fingerprint. */
     public ItineraryPreviewResponse withExplanation(Explanation explanation) {
         return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
-            planSource, candidateSet, explanation, suggestions, branchJourney);
+            planSource, candidateSet, explanation, suggestions, branchJourney, lunchBreak);
     }
 
     /** RT-ITIN-NOPLAN: suggestions never change the plan, its order, notices or fingerprint. */
     public ItineraryPreviewResponse withSuggestions(List<Suggestion> suggestions) {
         return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
-            planSource, candidateSet, explanation, suggestions, branchJourney);
+            planSource, candidateSet, explanation, suggestions, branchJourney, lunchBreak);
     }
 
     /**

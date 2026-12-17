@@ -186,6 +186,44 @@ export function branchJourneyView(journey) {
 
 export const BRANCH_PREVIEW_ONLY = 'Hành trình xuất phát từ chi nhánh hiện chỉ xem trước, chưa lưu được. Bỏ chọn chi nhánh để lưu hành trình.';
 
+/** ITIN-Q-2 (Q4, 17/12/2026): optional 60-minute lunch break starting between 11:00 and 13:30; preview only. */
+export const LUNCH_OPTION_LABEL = 'Có nghỉ trưa 60 phút (bắt đầu trong 11:00–13:30)';
+export const LUNCH_PREVIEW_ONLY = 'Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được. Bỏ chọn nghỉ trưa để lưu hành trình.';
+
+/** The timeline row of a lunch break, or null. afterStops: stops visited before it (0 = before the first). */
+export function lunchView(lunch) {
+  if (!lunch) return null;
+  return {
+    afterStops: lunch.afterStops,
+    time: `${lunch.start}–${lunch.end}`,
+    text: `Nghỉ trưa ${lunch.minutes} phút`,
+    idle: lunch.idleMinutes > 0 ? `Chờ đến giờ nghỉ trưa: ${lunch.idleMinutes} phút` : null,
+  };
+}
+
+/** Why a VALIDATED plan cannot be saved (branch first), or null when it can. */
+export function previewOnlyMessage(plan) {
+  if (!plan) return null;
+  if (plan.branchJourney) return BRANCH_PREVIEW_ONLY;
+  if (plan.lunchBreak) return LUNCH_PREVIEW_ONLY;
+  return null;
+}
+
+/** When the visits begin: a break before the first stop starts the day. */
+export function planStart(plan) {
+  const lunch = plan.lunchBreak;
+  if (lunch && lunch.afterStops === 0) return lunch.start;
+  return plan.items[0]?.arrival;
+}
+
+/** When the day ends: back at the branch, else after a break taken after the last stop, else the last departure. */
+export function planFinish(plan) {
+  if (plan.branchJourney?.finishTime) return plan.branchJourney.finishTime;
+  const lunch = plan.lunchBreak;
+  if (lunch && lunch.afterStops === plan.items.length) return lunch.end;
+  return plan.items.at(-1)?.departure;
+}
+
 /** The branch fields of a preview request: none without a branch; returning needs a branch. */
 export function branchFields(startBranchId, returnToBranch) {
   return startBranchId ? { startBranchId, returnToBranch: Boolean(returnToBranch) } : { startBranchId: null, returnToBranch: false };
