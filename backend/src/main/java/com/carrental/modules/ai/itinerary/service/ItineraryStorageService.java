@@ -95,6 +95,8 @@ public class ItineraryStorageService {
             request.preferredCategoryId(),
             request.orderedLocationIds(),
             request.fingerprint(),
+            request.mustVisitIds(),
+            request.excludedIds(),
             deadline
         );
 
@@ -120,7 +122,7 @@ public class ItineraryStorageService {
             verified.criteria().startLocationName(),
             verified.criteria().preferredCategoryId(),
             verified.fingerprint()
-        );
+        ).withConstraints(verified.criteria().mustVisitIds(), verified.criteria().excludedIds());
         try {
             itinerary.criteria = json.writeValueAsString(savedCriteria);
         } catch (JsonProcessingException e) {

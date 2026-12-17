@@ -136,8 +136,27 @@ public record ItineraryPreviewResponse(
         String startLocationId,
         String startLocationName,
         String preferredCategoryId,
-        String fingerprint
+        String fingerprint,
+        /** ITIN-Q-3A: the customer's must-visit and left-out places, sorted; absent when none. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<String> mustVisitIds,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<String> excludedIds
     ) {
+        public CriteriaInfo(String contractVersion, int planVersion, String tripDate, String startTime, String endTime,
+                String startLocationId, String startLocationName, String preferredCategoryId, String fingerprint) {
+            this(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId, startLocationName,
+                preferredCategoryId, fingerprint, null, null);
+        }
+
+        /** The same criteria with these constraints; empty lists are kept as absent. */
+        public CriteriaInfo withConstraints(List<String> must, List<String> excluded) {
+            return new CriteriaInfo(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId,
+                startLocationName, preferredCategoryId, fingerprint,
+                must == null || must.isEmpty() ? null : List.copyOf(must),
+                excluded == null || excluded.isEmpty() ? null : List.copyOf(excluded));
+        }
+
         public CriteriaInfo(
             String contractVersion,
             int planVersion,

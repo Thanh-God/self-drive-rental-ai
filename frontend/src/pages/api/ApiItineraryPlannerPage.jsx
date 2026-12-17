@@ -6,7 +6,7 @@ import { Page, Field } from "../../components/common/PageKit";
 import Tabs from "../../components/common/Tabs";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import { useAuth } from "../../context/AuthContext";
-import { LUNCH_OPTION_LABEL, branchFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, suggestionButtons } from "../../utils/itineraryPreview";
+import { LUNCH_OPTION_LABEL, MAX_MUST_VISIT, MUST, SKIP, branchFields, canMarkMust, constraintFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, suggestionButtons } from "../../utils/itineraryPreview";
 
 function formatDateVn(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return "";
@@ -83,6 +83,8 @@ function PlannerPage() {
   const chosenBranchRef = useRef(planLink?.startBranchId || "");
   const [returnToBranch, setReturnToBranch] = useState(Boolean(planLink?.startBranchId));
   const [lunchBreak, setLunchBreak] = useState(false);
+  /** ITIN-Q-3A: per place "must" (Phải ghé) or "skip" (Bỏ qua); cleared with every new set of places. */
+  const [placeChoice, setPlaceChoice] = useState({});
 
   // Result & UI state
   const [previewResult, setPreviewResult] = useState(null);
@@ -157,6 +159,7 @@ function PlannerPage() {
     setLoadingLocations(true);
     setLocations([]);
     setStartLocationId("");
+    setPlaceChoice({});
     setLocationsEmpty(null);
     setLocationError("");
   }
@@ -262,6 +265,7 @@ function PlannerPage() {
         preferredCategoryId: preferredCategoryId || null,
         ...branchFields(startBranchId, returnToBranch),
         lunchBreak,
+        ...constraintFields(placeChoice, overrides.startLocationId || startLocationId, locations),
         ...overrides,
       };
       const res = await previewItinerary(payload, ctrl.signal);
@@ -315,6 +319,8 @@ function PlannerPage() {
         startLocationId: previewResult.criteria.startLocationId,
         preferredCategoryId: previewResult.criteria.preferredCategoryId || null,
         orderedLocationIds: previewResult.orderedLocationIds,
+        mustVisitIds: previewResult.criteria.mustVisitIds || [],
+        excludedIds: previewResult.criteria.excludedIds || [],
       };
       const saved = await saveItinerary(payload, ctrl.signal);
       if (saveGen !== generationRef.current) return;
@@ -504,6 +510,28 @@ function PlannerPage() {
               ))}
             </select>
           </Field>
+
+          {locations.length > 1 && (
+            <fieldset className="space-y-2" data-testid="place-constraints">
+              <legend className="text-sm font-semibold text-slate-700">Điểm phải ghé / bỏ qua (không bắt buộc)</legend>
+              <p className="text-xs text-slate-500">Chọn tối đa {MAX_MUST_VISIT} điểm phải ghé. Điểm bỏ qua không được xếp vào lịch.</p>
+              {locations.filter((loc) => loc.id !== startLocationId).map((loc) => (
+                <label key={loc.id} className="flex items-center justify-between gap-2 text-sm text-slate-700">
+                  <span className="min-w-0 truncate">{loc.name}</span>
+                  <select
+                    aria-label={`Lựa chọn cho ${loc.name}`}
+                    className="w-36 shrink-0"
+                    value={placeChoice[loc.id] || ""}
+                    onChange={(e) => handleCriteriaChange(setPlaceChoice, { ...placeChoice, [loc.id]: e.target.value })}
+                  >
+                    <option value="">Tùy hệ thống</option>
+                    <option value={MUST} disabled={!canMarkMust(placeChoice, startLocationId, locations, loc.id)}>Phải ghé</option>
+                    <option value={SKIP}>Bỏ qua</option>
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+          )}
 
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
@@ -799,6 +827,7 @@ function PlanTimeline({ plan }) {
         <span className="absolute -left-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">{index + 1}</span>
         <p className="text-sm font-medium text-slate-500">{item.arrival}–{item.departure}</p>
         <h3 className="mt-1 font-semibold text-slate-900">{item.locationName}</h3>
+        {plan.criteria?.mustVisitIds?.includes(item.locationId) && <p className="text-xs font-medium text-emerald-700" data-testid="must-visit-tag">Điểm bạn chọn phải ghé</p>}
         <p className="mt-1 text-sm text-slate-500">Tham quan {item.dwellMinutes} phút</p>
         {item.waitMinutes > 0 && <p className="text-xs text-amber-700">Chờ mở cửa: {item.waitMinutes} phút</p>}
         {index < items.length - 1 && item.travelToNextMinutes != null && lunch?.afterStops !== index + 1

@@ -197,6 +197,36 @@ async function main(){
   check('Lunch off again: no break, savable',[plain.status,plain.lunchBreak,plain.fingerprint.startsWith('preview-'),await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).count()],['VALIDATED',null,false,1]);
   check('Lunch off again: no break row',await page.getByTestId('timeline-lunch').count(),0);
 
+  // ITIN-Q-3A (17/12/2026): one must-visit and one left-out place; such a plan can be saved with its constraints.
+  // The admin edit above may have renamed a place (suffix " (đổi)"), so match the label by its start.
+  const choose=async(id,value)=>page.locator(`select[aria-label^="Lựa chọn cho ${names[id]}"]`).selectOption(value);
+  await choose(ids[3],'must');await choose(ids[2],'skip');
+  const mustRequest=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
+  const must=await preview('Preview 08:00-17:00 must-visit and skip','08:00','17:00',false);
+  const mustSent=(await mustRequest).postDataJSON();
+  check('Must preview sends the choices',[mustSent.mustVisitIds,mustSent.excludedIds],[[ids[3]],[ids[2]]]);
+  check('Must preview VALIDATED',must.status,'VALIDATED');
+  check('Must preview holds the must-visit place, not the skipped one',[must.orderedLocationIds.includes(ids[3]),must.orderedLocationIds.includes(ids[2])],[true,false]);
+  check('Must preview criteria echo the choices',[must.criteria.mustVisitIds,must.criteria.excludedIds],[[ids[3]],[ids[2]]]);
+  check('Timeline marks the must-visit place',await page.getByRole('region',{name:'Lịch tham quan'}).getByTestId('must-visit-tag').count(),1);
+  const mustPreview=await call('POST','/ai/itineraries/preview',user.body.token,{tripDate,startTime:'08:00',endTime:'17:00',startLocationId:ids[0],mustVisitIds:[ids[0]]});
+  check('Must-visit start is refused 400',mustPreview.status,400);
+  const countBeforeMust=await savedCount(user.body.token);
+  const strippedMust=await call('POST','/itineraries',user.body.token,{title:'G8 phải ghé '+tag,tripDate,startTime:'08:00',endTime:'17:00',startLocationId:ids[0],preferredCategoryId:null,orderedLocationIds:must.orderedLocationIds,fingerprint:must.fingerprint});
+  check('Save without the previewed constraints 409',strippedMust.status,409);
+  check('Refused must save writes nothing',await savedCount(user.body.token),countBeforeMust);
+  await page.getByPlaceholder('Đặt tên cho hành trình...',{exact:true}).fill('G8 phải ghé '+tag);
+  const mustSave=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/itineraries'),{timeout:PREVIEW_TIMEOUT});
+  await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).click();
+  const ms=await mustSave;const mustSaved=await ms.json();const mustSaveSent=ms.request().postDataJSON();
+  check('Must save HTTP 201 with its constraints',[ms.status(),mustSaveSent.mustVisitIds,mustSaveSent.excludedIds,mustSaved.criteria.mustVisitIds],[201,[ids[3]],[ids[2]],[ids[3]]]);
+  check('Must save adds one itinerary',await savedCount(user.body.token),countBeforeMust+1);
+  await page.getByText('Hành trình đã được lưu thành công!',{exact:true}).waitFor();
+  await page.goto(origin+'/user/itineraries/'+mustSaved.id);
+  await page.getByTestId('must-visit-tag').first().waitFor();
+  check('Saved detail marks the must-visit place',await page.getByTestId('must-visit-tag').count(),1);
+  await page.screenshot({path:path.join(out,'itinerary-must-visit-detail-1440.png'),fullPage:true});
+
   // Negative: another customer can neither open nor list the first customer's itinerary.
   // TS1-LIVE F-L01: since EV1 an unverified account gets 403 EMAIL_NOT_VERIFIED before the ownership check, so the
   // ownership case needs a verified stranger (same pattern as TS1-D in verify-qr-deposit.cjs). The dev-log sender writes

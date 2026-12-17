@@ -155,7 +155,7 @@ Luồng dưới đây là bản hiện hành từ G3/G4 (03/12/2026): backend t�
 
 ### Luồng chính
 
-1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên, loại ưu tiên (không bắt buộc), chi nhánh xuất phát (không bắt buộc, có thể chọn quay về) và nghỉ trưa 60 phút (không bắt buộc, mặc định tắt).
+1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên, loại ưu tiên (không bắt buộc), chi nhánh xuất phát (không bắt buộc, có thể chọn quay về), nghỉ trưa 60 phút (không bắt buộc, mặc định tắt), tối đa 2 điểm phải ghé và tối đa 20 điểm bỏ qua (không bắt buộc).
 2. Backend xác thực dữ liệu; có chi nhánh thì chỉ xét địa điểm trong 30 km đường chim bay quanh chi nhánh.
 3. Backend chọn tập ứng viên từ catalog: điểm đầu và tối đa 7 điểm có giờ mở cửa ngày đó và thời lượng tham quan, ưu tiên loại đã chọn rồi điểm gần điểm đầu (đường chim bay).
 4. OSRM ước tính từng chặng giữa các điểm, và chặng chi nhánh nếu có.
@@ -173,6 +173,7 @@ Luồng dưới đây là bản hiện hành từ G3/G4 (03/12/2026): backend t�
 - Gemini lỗi, hết lượt hoặc trả số liệu không khớp: dùng lời giải thích mẫu; lịch vẫn dùng được.
 - Dữ liệu địa điểm đổi giữa xem trước và lưu: từ chối lưu (409; địa điểm mất thời lượng tham quan trả 400), User xem trước lại.
 - Hành trình có chi nhánh xuất phát hoặc có nghỉ trưa: chỉ xem trước, chưa lưu được.
+- Điểm phải ghé/bỏ qua chọn sai (trùng, là điểm đầu, vừa phải ghé vừa bỏ qua, vượt hạn mức, không hoạt động, ngoài khu vực chi nhánh): báo lỗi nhập. Điểm phải ghé thiếu dữ liệu: báo thiếu dữ liệu; đóng cửa hoặc không xếp đủ: báo không lập được lịch kèm lý do.
 - Bật nghỉ trưa mà khung giờ không chứa được 60 phút nghỉ bắt đầu trong 11:00–13:30: báo lỗi nhập; không xếp được khối nghỉ vào thứ tự nào: báo không lập được lịch kèm lý do.
 - Chưa có trình chỉnh sửa thủ công thứ tự trong MVP.
 

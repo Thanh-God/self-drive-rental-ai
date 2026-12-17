@@ -228,3 +228,26 @@ export function planFinish(plan) {
 export function branchFields(startBranchId, returnToBranch) {
   return startBranchId ? { startBranchId, returnToBranch: Boolean(returnToBranch) } : { startBranchId: null, returnToBranch: false };
 }
+
+/** ITIN-Q-3A (17/12/2026): at most two places the plan must hold; left-out places are never planned. */
+export const MAX_MUST_VISIT = 2;
+export const MUST = 'must';
+export const SKIP = 'skip';
+
+/**
+ * The constraint fields of a preview request from the per-place choices: sorted IDs, never the start and only
+ * places still offered (a place of another branch area or a former start is dropped).
+ */
+export function constraintFields(choices, startLocationId, locations) {
+  const offered = new Set((locations || []).map((l) => l.id));
+  const pick = (kind) => Object.entries(choices || {})
+    .filter(([id, choice]) => choice === kind && id !== startLocationId && offered.has(id))
+    .map(([id]) => id).sort();
+  return { mustVisitIds: pick(MUST), excludedIds: pick(SKIP) };
+}
+
+/** Whether "Phải ghé" can still be chosen for this place: it already is, or fewer than two are. */
+export function canMarkMust(choices, startLocationId, locations, id) {
+  if (choices?.[id] === MUST) return true;
+  return constraintFields(choices, startLocationId, locations).mustVisitIds.length < MAX_MUST_VISIT;
+}

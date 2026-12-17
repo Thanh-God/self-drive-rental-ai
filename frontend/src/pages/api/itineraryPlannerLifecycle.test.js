@@ -154,6 +154,49 @@ test("ITIN-Q-2: lunch option is off by default, sends lunchBreak, shows the brea
   } finally { await unmountAll(); }
 });
 
+test("ITIN-Q-3A: must-visit and left-out choices are limited, sent with the preview and saved as previewed", async () => {
+  resetRequests();
+  const container = document.createElement("div"); document.body.append(container);
+  const root = createRoot(container); roots.add(root);
+  try {
+    await act(async () => root.render(createElement(AuthContext.Provider, { value: { user: { id: "u1", role: "USER" } } },
+      createElement(MemoryRouter, null, createElement(ApiItineraryPlannerPage)))));
+    await act(async () => resolve(take("/ai/locations"), ["1", "2", "3", "4"].map(n =>
+      ({ id: "loc-" + n, name: "Test " + n, categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } }))));
+    const choice = name => container.querySelector(`select[aria-label="Lựa chọn cho ${name}"]`);
+    const pick = async (name, value) => act(async () => {
+      const el = choice(name); el.value = value; el.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    const submit = async () => act(async () => container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+    assert.equal(choice("Test 1"), null, "the start has no choice");
+    assert.deepEqual(["Test 2", "Test 3", "Test 4"].map(n => choice(n).value), ["", "", ""]);
+    await submit();
+    const plain = JSON.parse(take("/ai/itineraries/preview", "post").config.data);
+    assert.deepEqual([plain.mustVisitIds, plain.excludedIds], [[], []]);
+    await pick("Test 3", "must"); await pick("Test 2", "must");
+    assert.equal(choice("Test 4").querySelector('option[value="must"]').disabled, true, "at most two must-visit places");
+    assert.equal(choice("Test 2").querySelector('option[value="must"]').disabled, false);
+    await pick("Test 4", "skip");
+    await submit();
+    const req = take("/ai/itineraries/preview", "post");
+    const criteria = JSON.parse(req.config.data);
+    assert.deepEqual([criteria.mustVisitIds, criteria.excludedIds], [["loc-2", "loc-3"], ["loc-4"]]);
+    await act(async () => resolve(req, {
+      status: "VALIDATED", fingerprint: "fp-must", planSource: "BACKEND_SEARCH",
+      criteria: { ...criteria, mustVisitIds: ["loc-2", "loc-3"], excludedIds: ["loc-4"] },
+      orderedLocationIds: ["loc-1", "loc-2", "loc-3"],
+      items: ["1", "2", "3"].map((n, i) => ({ locationId: "loc-" + n, locationName: "Test " + n, arrival: `0${8 + i}:00`, departure: `0${8 + i}:30`, dwellMinutes: 30 })),
+      totals: { totalTravelMinutes: 0, totalDistanceMeters: 0 },
+    }));
+    assert.equal(container.querySelectorAll('[data-testid="must-visit-tag"]').length, 2);
+    const forms = container.querySelectorAll("form");
+    assert.equal(forms.length, 2, "a must-visit plan can be saved");
+    await act(async () => forms[1].querySelector("button[type='submit']").click());
+    const saved = JSON.parse(take("/itineraries", "post").config.data);
+    assert.deepEqual([saved.mustVisitIds, saved.excludedIds, saved.fingerprint], [["loc-2", "loc-3"], ["loc-4"], "fp-must"]);
+  } finally { await unmountAll(); }
+});
+
 /** The "return to the branch" checkbox; the lunch option (ITIN-Q-2) is another checkbox on the page. */
 function returnToBranchBox(container) {
   return [...container.querySelectorAll("label")].find(l => l.textContent.includes("Quay về trạm"))?.querySelector('input[type="checkbox"]') ?? null;

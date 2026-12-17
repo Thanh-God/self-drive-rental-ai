@@ -32,7 +32,17 @@ public final class ItineraryCandidateSelector {
 
     public static Selection select(List<PublicView> activeCatalog, PublicView start, String preferredCategoryId,
                                    Predicate<PublicView> openOnTripDate) {
+        return select(activeCatalog, start, preferredCategoryId, openOnTripDate, List.of());
+    }
+
+    /**
+     * ITIN-Q-3A: eligible must-visit places take the slots right after the start, by ID, before any other place,
+     * so the cap never drops them.
+     */
+    public static Selection select(List<PublicView> activeCatalog, PublicView start, String preferredCategoryId,
+                                   Predicate<PublicView> openOnTripDate, List<String> mustIds) {
         Objects.requireNonNull(start, "start");
+        var must = new TreeSet<>(mustIds == null ? List.<String>of() : mustIds);
         boolean preference = preferredCategoryId != null && !preferredCategoryId.isBlank();
         var excluded = new ArrayList<Excluded>();
         var eligibleOthers = new ArrayList<PublicView>();
@@ -45,7 +55,9 @@ public final class ItineraryCandidateSelector {
         }
         excluded.sort(Comparator.comparing(Excluded::locationId));
         eligibleOthers.sort(Comparator
-            .comparing((PublicView v) -> preference && preferredCategoryId.equals(v.categoryId()) ? 0 : 1)
+            .comparing((PublicView v) -> must.contains(v.id()) ? 0 : 1)
+            .thenComparing((PublicView v) -> must.contains(v.id()) ? v.id() : "")
+            .thenComparing((PublicView v) -> preference && preferredCategoryId.equals(v.categoryId()) ? 0 : 1)
             .thenComparingDouble(v -> metersFromStart(start, v))
             .thenComparing(PublicView::id));
         var candidates = new ArrayList<PublicView>();

@@ -358,6 +358,8 @@ public class GeminiItineraryExplainer {
             int after = (int) lunch.get("afterStops");
             summary.append(after == 0 ? ", trước khi tham quan điểm đầu." : ", sau điểm thứ " + after + ".");
         }
+        if (!plan.mustVisitNames().isEmpty())
+            summary.append(" Lịch gồm điểm bạn chọn phải ghé: ").append(String.join(", ", plan.mustVisitNames())).append('.');
         var notes = new ArrayList<StopNote>();
         for (var stop : plan.stops()) {
             var note = new StringBuilder("Đến lúc " + stop.arrival());
@@ -377,7 +379,7 @@ public class GeminiItineraryExplainer {
 
     record Plan(String startTime, String endTime, List<Stop> stops, int visitMinutes, int waitMinutes, int travelMinutes,
                 String distanceKm, Set<String> times, Set<String> numbers, Set<String> names,
-                List<Map<String, Object>> branchLegs, Map<String, Object> lunchBreak) {
+                List<Map<String, Object>> branchLegs, Map<String, Object> lunchBreak, List<String> mustVisitNames) {
         static Plan of(ItineraryPreviewResponse response) {
             var stops = new ArrayList<Stop>();
             var items = response.items();
@@ -459,7 +461,14 @@ public class GeminiItineraryExplainer {
             numbers.add(number(distance));
             return new Plan(start, end, List.copyOf(stops), visit, wait, travel, distance, Set.copyOf(times),
                 Set.copyOf(numbers), Set.copyOf(names), List.copyOf(branchLegs),
-                lunchBreak == null ? null : Collections.unmodifiableMap(lunchBreak));
+                lunchBreak == null ? null : Collections.unmodifiableMap(lunchBreak), mustVisitNames(response, stops));
+        }
+
+        /** ITIN-Q-3A: names of the stops the customer required, in plan order. */
+        private static List<String> mustVisitNames(ItineraryPreviewResponse response, List<Stop> stops) {
+            var must = response.criteria() == null ? null : response.criteria().mustVisitIds();
+            if (must == null || must.isEmpty()) return List.of();
+            return stops.stream().filter(s -> must.contains(s.locationId())).map(Stop::name).toList();
         }
 
         private static void addTime(Set<String> times, String value) {
@@ -501,6 +510,7 @@ public class GeminiItineraryExplainer {
             facts.put("totals", totals);
             if (!branchLegs.isEmpty()) facts.put("branchLegs", branchLegs);
             if (lunchBreak != null) facts.put("lunchBreak", lunchBreak);
+            if (!mustVisitNames.isEmpty()) facts.put("mustVisitPlaces", mustVisitNames);
             return facts;
         }
     }

@@ -242,6 +242,41 @@ public class ItineraryStorageIntegrationTest {
         org.mockito.Mockito.verifyNoInteractions(osrmRoutingClient);
     }
 
+    /** ITIN-Q-3A: a plan with a must-visit place saves, keeps the constraint in its criteria and needs it at save. */
+    @Test
+    void mustVisitPlanSavesWithItsConstraint() throws Exception {
+        String tripDate = LocalDate.now().plusDays(3).toString();
+        var previewReq = new ItineraryPreviewRequest(LocalDate.parse(tripDate), "08:00", "17:00", locAId, null,
+            null, false, false, List.of(locBId), null);
+        JsonNode preview = json.readTree(mvc.perform(post(PREVIEW_URL).header("Authorization", "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(previewReq)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VALIDATED"))
+            .andExpect(jsonPath("$.criteria.mustVisitIds[0]").value(locBId))
+            .andReturn().getResponse().getContentAsString());
+        String fingerprint = preview.path("fingerprint").asText();
+        List<String> order = ordered(preview);
+        assertTrue(order.contains(locBId));
+        int before = jdbc.queryForObject("SELECT count(*) FROM itineraries", Integer.class);
+
+        var stripped = new CreateItineraryRequest("Phải ghé", fingerprint, LocalDate.parse(tripDate), "08:00", "17:00",
+            locAId, null, order, null, false, false, null, null);
+        mvc.perform(post(ITINERARIES_URL).header("Authorization", "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(stripped)))
+            .andExpect(status().isConflict());
+        assertEquals(before, jdbc.queryForObject("SELECT count(*) FROM itineraries", Integer.class));
+
+        var save = new CreateItineraryRequest("Phải ghé", fingerprint, LocalDate.parse(tripDate), "08:00", "17:00",
+            locAId, null, order, null, false, false, List.of(locBId), null);
+        String id = json.readTree(mvc.perform(post(ITINERARIES_URL).header("Authorization", "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(save)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText();
+        String criteria = jdbc.queryForObject("SELECT criteria FROM itineraries WHERE id = ?", String.class, id);
+        assertTrue(criteria.contains("\"mustVisitIds\":[\"" + locBId + "\"]"), criteria);
+        assertFalse(criteria.contains("excludedIds"), "an empty list is not stored: " + criteria);
+        mvc.perform(get(ITINERARIES_URL + "/" + id).header("Authorization", "Bearer " + userToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.criteria.mustVisitIds[0]").value(locBId));
+    }
+
     @Test
     void saveAndRetrieveItineraryFlow() throws Exception {
 

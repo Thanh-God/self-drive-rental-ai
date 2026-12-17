@@ -181,3 +181,17 @@ test('ITIN-Q-2: lunch break view, preview-only message and finish time', async (
   assert.equal(planFinish({ items, lunchBreak: { afterStops: 2, end: '12:10' } }), '12:10', 'a break after the last stop does');
   assert.equal(planFinish({ items, lunchBreak: { afterStops: 2, end: '12:10' }, branchJourney: { finishTime: '12:30' } }), '12:30');
 });
+
+test('ITIN-Q-3A: must-visit and left-out fields never hold the start or places no longer offered', async () => {
+  const { constraintFields, canMarkMust } = await import('./itineraryPreview.js');
+  const locations = [{ id: 's' }, { id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(constraintFields({}, 's', locations), { mustVisitIds: [], excludedIds: [] });
+  assert.deepEqual(constraintFields(undefined, 's', locations), { mustVisitIds: [], excludedIds: [] });
+  const choices = { c: 'must', a: 'must', b: 'skip', s: 'must', gone: 'skip' };
+  assert.deepEqual(constraintFields(choices, 's', locations), { mustVisitIds: ['a', 'c'], excludedIds: ['b'] },
+    'sorted; the start and a place not offered are dropped');
+  assert.deepEqual(constraintFields({ a: '' }, 's', locations), { mustVisitIds: [], excludedIds: [] });
+  assert.equal(canMarkMust({ a: 'must', c: 'must' }, 's', locations, 'b'), false, 'two are already chosen');
+  assert.equal(canMarkMust({ a: 'must', c: 'must' }, 's', locations, 'a'), true, 'a chosen place keeps its choice');
+  assert.equal(canMarkMust({ a: 'must', s: 'must' }, 's', locations, 'b'), true, 'the start does not count');
+});
