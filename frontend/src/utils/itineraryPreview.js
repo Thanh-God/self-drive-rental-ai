@@ -246,6 +246,17 @@ export function constraintFields(choices, startLocationId, locations) {
   return { mustVisitIds: pick(MUST), excludedIds: pick(SKIP) };
 }
 
+/**
+ * Review 17/12/2026: the choices once a place becomes the start. Its must-visit or left-out choice is dropped, so it
+ * cannot come back as a third must-visit place when the start changes again (the backend refuses more than two).
+ */
+export function withoutChoice(choices, startLocationId) {
+  if (!choices || !Object.hasOwn(choices, startLocationId)) return choices;
+  const rest = { ...choices };
+  delete rest[startLocationId];
+  return rest;
+}
+
 /** Whether "Phải ghé" can still be chosen for this place: it already is, or fewer than two are. */
 export function canMarkMust(choices, startLocationId, locations, id) {
   if (choices?.[id] === MUST) return true;

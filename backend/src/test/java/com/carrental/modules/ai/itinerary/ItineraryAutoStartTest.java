@@ -9,7 +9,13 @@ import com.carrental.modules.ai.itinerary.dto.ItineraryPreviewRequest;
 import com.carrental.modules.ai.itinerary.dto.ItineraryPreviewResponse;
 import com.carrental.modules.ai.itinerary.dto.ItineraryPreviewResponse.Status;
 import com.carrental.modules.ai.itinerary.service.ItineraryPreviewService;
+import com.carrental.modules.ai.AiRequestDeadline;
 import com.carrental.modules.location.service.LocationService;
+import com.carrental.modules.location.service.LocationService.PublicView;
+import com.carrental.modules.location.service.VisitMetadata;
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
@@ -138,5 +144,84 @@ class ItineraryAutoStartTest {
         var r = auto(plain(facts), "09:00", "12:30", null, null, null);
         assertEquals(Status.UNAVAILABLE, r.status());
         assertEquals(List.of("b"), r.criteria().autoStartTriedIds());
+    }
+
+    /** The e, d, c case above; e is tried first and has a valid plan, c (tried third) would be best. */
+    static Facts slowFromEAndD() {
+        var facts = hourVisits("a", "b", "c", "d", "e");
+        for (String to : List.of("a", "b", "c", "d", "e")) {
+            if (!to.equals("e")) facts.leg("e", to, 5000, 1800);
+            if (!to.equals("d")) facts.leg("d", to, 5000, 1800);
+        }
+        return facts;
+    }
+
+    /** Route calls the first try (start e) makes, counted by planning from e as a given start on fresh facts. */
+    static int callsOfFirstTry() {
+        var facts = slowFromEAndD();
+        var fromE = given(branch(facts), "e", "08:00", "12:00", "br");
+        assertEquals(Status.VALIDATED, fromE.status());
+        var all = slowFromEAndD();
+        auto(branch(all), "08:00", "12:00", "br", null, null);
+        assertTrue(all.calls.size() > facts.calls.size(), "the later tries make route calls of their own");
+        assertEquals(facts.calls, all.calls.subList(0, facts.calls.size()), "the first try routes exactly as start e");
+        return facts.calls.size();
+    }
+
+    /**
+     * Review 17/12 (finding 1): the request budget runs out right after the first try. The plan from e is kept and
+     * says only 1 of 3 starts was tried, instead of the spent budget throwing the plan away.
+     */
+    @Test void aBudgetSpentAfterAPlanKeepsThatPlanAndSaysSo() {
+        int firstTry = callsOfFirstTry();
+        var facts = slowFromEAndD();
+        var service = branch(facts);
+        var budget = Duration.ofSeconds(60);
+        var deadline = AiRequestDeadline.withTicker(budget,
+            () -> facts.calls.size() >= firstTry ? budget.toNanos() + 1 : 0L);
+        var r = service.preview(USER, new ItineraryPreviewRequest(WEDNESDAY, "08:00", "12:00", null, null, "br", false,
+            false, null, null), deadline);
+        assertEquals(Status.VALIDATED, r.status());
+        assertEquals("e", r.criteria().startLocationId());
+        assertEquals(List.of("e"), r.criteria().autoStartTriedIds());
+        assertTrue(r.notices().stream().anyMatch(n -> n.contains("chỉ thử được 1/3 điểm đầu (hết thời gian xử lý)")),
+            r.notices().toString());
+    }
+
+    /** Review 17/12 (finding 2, owner's choice): routing down after a plan keeps that plan and names the reason. */
+    @Test void routingDownAfterAPlanKeepsThatPlanAndSaysSo() {
+        int firstTry = callsOfFirstTry();
+        var facts = slowFromEAndD();
+        facts.unavailableAfterCalls = firstTry;
+        var r = auto(branch(facts), "08:00", "12:00", "br", null, null);
+        assertEquals(Status.VALIDATED, r.status());
+        assertEquals(List.of("e"), r.criteria().autoStartTriedIds());
+        assertTrue(r.notices().stream().anyMatch(n -> n.contains("chỉ thử được 1/3 điểm đầu (dịch vụ định tuyến không trả lời)")),
+            r.notices().toString());
+    }
+
+    @Test void everyStartTriedLeavesNoReducedTriesNotice() {
+        var r = auto(branch(slowFromEAndD()), "08:00", "12:00", "br", null, null);
+        assertEquals(List.of("e", "d", "c"), r.criteria().autoStartTriedIds());
+        assertTrue(r.notices().stream().noneMatch(n -> n.contains("chỉ thử được")), r.notices().toString());
+    }
+
+    /** Review 17/12 (finding 4): every place is a must-visit or left out, so no start is left: no plan, not a data gap. */
+    @Test void noStartLeftByTheCustomersChoicesIsNoPlan() {
+        var r = auto(plain(hourVisits("b", "c", "d")), "09:00", "12:30", null, List.of("b", "c"), List.of("d"));
+        assertEquals(Status.NO_FEASIBLE_PLAN, r.status());
+        assertTrue(r.notices().get(0).contains("ngoài các điểm phải ghé và điểm bỏ qua"), r.notices().toString());
+    }
+
+    /** Review 17/12 (finding 4): places with full facts that are recorded closed that day are no plan, not a data gap. */
+    @Test void placesKnownClosedThatDayAreNoPlan() {
+        var ev = new VisitMetadata.Evidence("https://example.invalid/x", java.time.Instant.parse("2027-01-01T00:00:00Z"));
+        var closed = new VisitMetadata("Asia/Ho_Chi_Minh",
+            Map.of(DayOfWeek.WEDNESDAY, new VisitMetadata.Hours(VisitMetadata.State.CLOSED, List.of())), Map.of(), 60, ev, ev);
+        var facts = complete(List.of(new PublicView("b", "x", "x", "Điểm b", new BigDecimal("16.1001"), new BigDecimal("108.2001"), closed),
+            new PublicView("c", "x", "x", "Điểm c", new BigDecimal("16.1002"), new BigDecimal("108.2002"), closed)), 600);
+        var r = auto(plain(facts), "09:00", "12:30", null, null, null);
+        assertEquals(Status.NO_FEASIBLE_PLAN, r.status());
+        assertTrue(r.notices().get(0).contains("đều đóng cửa vào ngày 2027-02-10"), r.notices().toString());
     }
 }

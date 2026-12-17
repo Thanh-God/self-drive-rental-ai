@@ -6,7 +6,7 @@ import { Page, Field } from "../../components/common/PageKit";
 import Tabs from "../../components/common/Tabs";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import { useAuth } from "../../context/AuthContext";
-import { AUTO_START, AUTO_START_LABEL, LUNCH_OPTION_LABEL, MAX_MUST_VISIT, MUST, SKIP, autoStartLine, branchFields, canMarkMust, constraintFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, startField, suggestionButtons } from "../../utils/itineraryPreview";
+import { AUTO_START, AUTO_START_LABEL, LUNCH_OPTION_LABEL, MAX_MUST_VISIT, MUST, SKIP, autoStartLine, branchFields, canMarkMust, constraintFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, startField, suggestionButtons, withoutChoice } from "../../utils/itineraryPreview";
 
 function formatDateVn(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return "";
@@ -486,7 +486,10 @@ function PlannerPage() {
               <select
                 required
                 value={startLocationId}
-                onChange={(e) => handleCriteriaChange(setStartLocationId, e.target.value)}
+                onChange={(e) => handleCriteriaChange((next) => {
+                  setStartLocationId(next);
+                  setPlaceChoice((choices) => withoutChoice(choices, next));
+                }, e.target.value)}
               >
                 <option value={AUTO_START}>{AUTO_START_LABEL}</option>
                 {locations.map((loc) => (

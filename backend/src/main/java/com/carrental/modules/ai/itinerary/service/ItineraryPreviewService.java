@@ -201,8 +201,23 @@ public class ItineraryPreviewService {
         if (starts.isEmpty()) {
             var none = new CriteriaInfo(CONTRACT_VERSION, PLAN_VERSION, tripDate.toString(), request.startTime(),
                 request.endTime(), null, null, preferred).withConstraints(constraints.must(), constraints.excluded());
-            return needsData(none, List.of("Không có địa điểm nào"
-                + (branch == null ? "" : " trong khu vực của " + branch.name())
+            String area = branch == null ? "" : " trong khu vực của " + branch.name();
+            // Review 17/12: no start left because of the customer's choices, or places known to be closed that day,
+            // is no plan; only places without verified facts are a data gap.
+            var others = catalog.stream().filter(v -> !constraints.must().contains(v.id())
+                && !constraints.excluded().contains(v.id())).toList();
+            if (others.isEmpty()) {
+                return noFeasiblePlan(none, List.of(), List.of("Không còn địa điểm nào" + area
+                    + " ngoài các điểm phải ghé và điểm bỏ qua để hệ thống chọn làm điểm đầu. Hãy bớt điểm bỏ qua hoặc chọn điểm đầu."));
+            }
+            boolean knownClosed = others.stream().anyMatch(v -> v.metadata() != null
+                && v.metadata().durationMinutes() != null && v.metadata().durationMinutes() > 0
+                && v.metadata().hoursOn(tripDate).state() != State.UNKNOWN);
+            if (knownClosed) {
+                return noFeasiblePlan(none, List.of(), List.of("Các địa điểm" + area + " có đủ dữ liệu đều đóng cửa vào ngày "
+                    + tripDate + "; hệ thống không có điểm nào để chọn làm điểm đầu. Hãy đổi ngày."));
+            }
+            return needsData(none, List.of("Không có địa điểm nào" + area
                 + " vừa có thời lượng tham quan vừa mở cửa (giờ đã kiểm chứng) vào ngày " + tripDate
                 + " để hệ thống chọn làm điểm đầu. Hãy chọn điểm đầu hoặc đổi ngày."));
         }
@@ -215,19 +230,26 @@ public class ItineraryPreviewService {
         var results = new ArrayList<ItineraryPreviewResponse>();
         ItineraryPreviewResponse best = null;
         int[] bestKey = null;
+        String stopped = null; // why the tries ended early, said with a plan already in hand (review 17/12)
         for (PublicView start : starts) {
-            if (!tried.isEmpty() && budgetLow(deadline)) break;
+            if (!tried.isEmpty() && budgetLowOrOver(deadline)) { stopped = "hết thời gian xử lý"; break; }
             ItineraryPreviewResponse r;
             try {
                 r = plan(criteria(tripDate, startTime, endTime, start, preferred)
                     .withConstraints(legs.must, legs.excluded), catalog, start, tripDate, startTime, endTime,
                     preferred, deadline, legs);
-            } catch (DomainException | AiRequestDeadline.DeadlineExceededException stop) {
+            } catch (AiRequestDeadline.DeadlineExceededException stop) {
                 if (best == null) throw stop;
-                break; // a verified plan is already in hand
+                stopped = "hết thời gian xử lý";
+                break;
+            } catch (DomainException stop) {
+                if (best == null) throw stop;
+                stopped = "dịch vụ định tuyến đang quá tải";
+                break;
             }
             if (r.status() == Status.UNAVAILABLE) {
                 if (best == null) return r.withCriteriaAndNotices(r.criteria().withAutoStart(List.of(start.id())), r.notices());
+                stopped = "dịch vụ định tuyến không trả lời";
                 break;
             }
             tried.add(start.id());
@@ -241,7 +263,12 @@ public class ItineraryPreviewService {
                 }
             }
         }
-        if (best != null) return best.withCriteriaAndNotices(best.criteria().withAutoStart(tried), best.notices());
+        if (best != null) {
+            var notices = new ArrayList<String>(best.notices());
+            if (stopped != null) notices.add("Hệ thống chỉ thử được " + tried.size() + "/" + starts.size()
+                + " điểm đầu (" + stopped + "); lịch này là lịch tốt nhất trong các điểm đã thử.");
+            return best.withCriteriaAndNotices(best.criteria().withAutoStart(tried), notices);
+        }
         // No plan: the first start whose answer is not a data gap explains it; all data gaps keep the first one.
         int at = 0;
         while (at < results.size() - 1 && results.get(at).status() == Status.NEEDS_DATA) at++;
@@ -698,6 +725,15 @@ public class ItineraryPreviewService {
             // Capacity or budget ran out while looking for alternatives: keep what was verified so far.
         }
         return out;
+    }
+
+    /** Like {@link #budgetLow} but a budget already spent is low too, instead of an exception. */
+    private static boolean budgetLowOrOver(AiRequestDeadline deadline) {
+        try {
+            return budgetLow(deadline);
+        } catch (AiRequestDeadline.DeadlineExceededException spent) {
+            return true;
+        }
     }
 
     private static boolean budgetLow(AiRequestDeadline deadline) {

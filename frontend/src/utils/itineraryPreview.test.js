@@ -182,6 +182,17 @@ test('ITIN-Q-2: lunch break view, preview-only message and finish time', async (
   assert.equal(planFinish({ items, lunchBreak: { afterStops: 2, end: '12:10' }, branchJourney: { finishTime: '12:30' } }), '12:30');
 });
 
+test('review 17/12: a place that becomes the start loses its own choice; other choices and an unchanged object stay', async () => {
+  const { withoutChoice } = await import('./itineraryPreview.js');
+  const choices = { a: 'must', b: 'must', c: 'skip' };
+  assert.deepEqual(withoutChoice(choices, 'a'), { b: 'must', c: 'skip' });
+  assert.deepEqual(withoutChoice(choices, 'c'), { a: 'must', b: 'must' });
+  assert.deepEqual(choices, { a: 'must', b: 'must', c: 'skip' }, 'the old choices are not changed in place');
+  assert.equal(withoutChoice(choices, 'auto'), choices, 'the system start drops nothing');
+  assert.equal(withoutChoice(choices, 'x'), choices);
+  assert.deepEqual(withoutChoice({}, 'a'), {});
+});
+
 test('ITIN-Q-3A: must-visit and left-out fields never hold the start or places no longer offered', async () => {
   const { constraintFields, canMarkMust } = await import('./itineraryPreview.js');
   const locations = [{ id: 's' }, { id: 'a' }, { id: 'b' }, { id: 'c' }];

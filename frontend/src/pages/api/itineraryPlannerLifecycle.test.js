@@ -233,6 +233,34 @@ test("ITIN-Q-3B: the system can pick the start; it is sent as null, named on the
   } finally { await unmountAll(); }
 });
 
+test("review 17/12: two must-visit places, one made the start, a third chosen, then the system start: two are sent", async () => {
+  resetRequests();
+  const container = document.createElement("div"); document.body.append(container);
+  const root = createRoot(container); roots.add(root);
+  try {
+    await act(async () => root.render(createElement(AuthContext.Provider, { value: { user: { id: "u1", role: "USER" } } },
+      createElement(MemoryRouter, null, createElement(ApiItineraryPlannerPage)))));
+    await act(async () => resolve(take("/ai/locations"), ["1", "2", "3", "4"].map(n =>
+      ({ id: "loc-" + n, name: "Test " + n, categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } }))));
+    const choice = name => container.querySelector(`select[aria-label="Lựa chọn cho ${name}"]`);
+    const pick = async (el, value) => act(async () => { el.value = value; el.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    const extra = [...container.querySelectorAll("details")].find(el => el.querySelector("summary").textContent === "Tùy chọn thêm");
+    const start = extra.querySelector("select");
+    await pick(choice("Test 2"), "must"); await pick(choice("Test 3"), "must");
+    await pick(start, "loc-2");
+    assert.equal(choice("Test 2"), null, "the new start has no choice");
+    assert.equal(choice("Test 1").querySelector('option[value="must"]').disabled, false, "one must-visit place is left");
+    await pick(choice("Test 1"), "must");
+    await pick(start, "auto");
+    assert.equal(choice("Test 2").value, "", "the former start comes back without its old choice");
+    assert.equal(choice("Test 2").querySelector('option[value="must"]').disabled, true, "still at most two");
+    await act(async () => container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+    const sent = JSON.parse(take("/ai/itineraries/preview", "post").config.data);
+    assert.equal(sent.startLocationId, null);
+    assert.deepEqual(sent.mustVisitIds, ["loc-1", "loc-3"], "never three must-visit places");
+  } finally { await unmountAll(); }
+});
+
 /** The "return to the branch" checkbox; the lunch option (ITIN-Q-2) is another checkbox on the page. */
 function returnToBranchBox(container) {
   return [...container.querySelectorAll("label")].find(l => l.textContent.includes("Quay về trạm"))?.querySelector('input[type="checkbox"]') ?? null;
