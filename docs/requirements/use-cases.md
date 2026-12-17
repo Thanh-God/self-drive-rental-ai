@@ -148,28 +148,32 @@ Trước khi gửi yêu cầu thuê, khách lưu thông tin và tải đủ ản
 ## 6. UC-U07 — Lập hành trình
 
 **Actor chính:** User
-**Actor phối hợp:** Gemini API, Map API
-**Tiền điều kiện:** User đăng nhập để lưu hành trình; điểm đi và thời gian hợp lệ.
+**Actor phối hợp:** OSRM (Map, định tuyến cục bộ), Gemini API (chỉ viết lời giải thích)
+**Tiền điều kiện:** User đăng nhập và đã xác thực email; catalog có địa điểm ACTIVE kèm giờ mở cửa và thời lượng tham quan đã kiểm chứng.
+
+Luồng dưới đây là bản hiện hành từ G3/G4 (03/12/2026): backend tự xét thứ tự, Gemini không còn lập lịch như phương án gốc. Contract chi tiết: [hành trình một ngày](../modules/ai-itinerary.md).
 
 ### Luồng chính
 
-1. User nhập điểm xuất phát/đến, ngày đi/về, ngân sách, số người và sở thích.
-2. Backend xác thực dữ liệu và giới hạn độ dài chuyến đi/số địa điểm.
-3. Backend xác định tọa độ bằng dữ liệu có sẵn hoặc geocoding.
-4. Backend truy vấn các địa điểm phù hợp từ catalog địa điểm.
-5. Map API trả khoảng cách/thời gian giữa các điểm cần thiết.
-6. Backend gửi constraint, candidate locations và route estimates đến Gemini.
-7. Gemini trả kế hoạch theo ngày với thứ tự và khung giờ dự kiến.
-8. Backend xác nhận các location ID thuộc candidates, ngày nằm trong chuyến đi và thời gian hợp lệ.
-9. Backend lưu itinerary và các mục lịch trình.
-10. Frontend hiển thị kế hoạch theo ngày cùng thông tin tuyến ước tính.
+1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên, loại ưu tiên (không bắt buộc) và chi nhánh xuất phát (không bắt buộc, có thể chọn quay về).
+2. Backend xác thực dữ liệu; có chi nhánh thì chỉ xét địa điểm trong 30 km đường chim bay quanh chi nhánh.
+3. Backend chọn tập ứng viên từ catalog: điểm đầu và tối đa 7 điểm có giờ mở cửa ngày đó và thời lượng tham quan.
+4. OSRM ước tính từng chặng giữa các điểm, và chặng chi nhánh nếu có.
+5. Backend xét mọi thứ tự 2–4 điểm bắt đầu từ điểm đầu, kiểm giờ mở cửa, thời lượng và giờ kết thúc, rồi chọn thứ tự theo quy tắc xếp hạng cố định.
+6. Khi lịch đã kiểm chứng, Gemini viết lời giải thích; backend kiểm số liệu, sai hoặc lỗi thì dùng lời giải thích mẫu. Lịch không đổi theo lời giải thích.
+7. Frontend hiển thị lịch theo thứ tự, từng chặng và lời giải thích.
+8. User chủ động lưu; backend kiểm lại catalog và tuyến, không xếp lại thứ tự, rồi lưu snapshot itinerary và các mục.
+9. User xem lại danh sách và chi tiết hành trình đã lưu.
 
 ### Luồng thay thế/lỗi
 
-- Không tìm thấy candidate phù hợp: yêu cầu User đổi vùng/sở thích và thử lại; chưa có trình sắp xếp thủ công đầy đủ trong MVP.
-- Map API lỗi hoặc thiếu tuyến kiểm chứng: dừng và cho thử lại, không lưu bản thiếu tuyến.
-- AI lỗi/JSON không hợp lệ: không lưu, cho thử lại; chưa có trình chỉnh sửa thủ công đầy đủ trong MVP.
-- Output dùng location ID ngoài danh sách: từ chối trước khi lưu.
+- Thiếu dữ liệu kiểm chứng (giờ mở cửa, thời lượng): báo thiếu dữ liệu, không coi địa điểm là đóng cửa.
+- Không có thứ tự khả thi: báo không lập được lịch, có thể kèm lý do theo từng điểm và gợi ý đổi khung giờ hoặc điểm đầu đã được kiểm (không có gợi ý khi dừng sớm, ví dụ điểm đầu đóng cửa ngày đó).
+- OSRM không khả dụng hoặc hết thời gian: dừng và cho thử lại, không lưu bản thiếu tuyến. Một chặng không có tuyến chỉ loại các thứ tự dùng chặng đó.
+- Gemini lỗi, hết lượt hoặc trả số liệu không khớp: dùng lời giải thích mẫu; lịch vẫn dùng được.
+- Dữ liệu địa điểm đổi giữa xem trước và lưu: từ chối lưu (409; địa điểm mất thời lượng tham quan trả 400), User xem trước lại.
+- Hành trình có chi nhánh xuất phát: chỉ xem trước, chưa lưu được.
+- Chưa có trình chỉnh sửa thủ công thứ tự trong MVP.
 
 ## 7. UC-A01 — Quản lý tài khoản
 
@@ -275,7 +279,7 @@ Tên rút gọn không bỏ nghiệp vụ đã có: U04 vẫn có chi tiết đ�
 | U04 | Xem danh sách và chi tiết đơn của mình; đọc hợp đồng khi xác nhận (hợp đồng mới có số hợp đồng, thông tin hai bên, xe, địa chỉ chi nhánh, cọc và 12 điều khoản đánh số; hợp đồng cũ giữ nguyên bản); bấm Đồng ý hợp đồng khi đơn đã xác nhận, Staff chỉ bàn giao sau bước này (hợp đồng lập từ 12/11/2026), hóa đơn khi hoàn tất | Đơn/tài liệu của User khác; tài liệu chưa phát hành; lỗi API không đổi sang demo |
 | U05 | Hủy đơn của mình trong trạng thái và thời hạn chính sách đã duyệt; đọc lại trạng thái | Đơn người khác, trạng thái/thời hạn không cho phép; backend quyết định |
 | U06 | Đánh giá chuyến đủ điều kiện; đọc lại kết quả theo chính sách kiểm duyệt | Chưa COMPLETED, không sở hữu, đánh giá trùng hoặc input sai |
-| U07 | Lập và lưu hành trình gắn chuyến hợp lệ, tuyến/thời gian được kiểm chứng; đọc lại hành trình | Không sở hữu, dữ liệu sai, provider lỗi hoặc tuyến không kiểm chứng; AI/Map còn cần quyết định |
+| U07 | Lập và lưu hành trình một ngày (chưa gắn đơn thuê), tuyến/thời gian được kiểm chứng; đọc lại hành trình | Không sở hữu, dữ liệu sai, provider lỗi hoặc tuyến không kiểm chứng; AI/Map còn cần quyết định |
 | U08 | Khai báo GPLX theo scheme đã duyệt; đọc lại dữ liệu; kiểm tra phù hợp xe và hiệu lực đến hết thuê | Sai scheme/hạng/dữ liệu/hạn; khai báo không thay xác minh trực tiếp của Staff |
 | U09 | Báo sự cố thuộc thời gian giữ xe thực tế; xem tiến trình, phản hồi yêu cầu bồi thường theo vòng đời đã duyệt | Sai chủ sở hữu/thời điểm/trạng thái; không tự kết luận trách nhiệm hoặc trừ cọc |
 

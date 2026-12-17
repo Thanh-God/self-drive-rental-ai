@@ -44,7 +44,7 @@ Guest là actor không xác thực, không phải role tài khoản. Role tài k
 5. Tra cứu hợp đồng và hóa đơn gắn với đơn; cọc giữ chỗ chỉ thử nghiệm VNPAY Sandbox theo [chính sách cọc](../modules/booking-deposit.md).
 6. User gửi rating/nội dung sau khi đơn hoàn thành; Admin kiểm duyệt trạng thái hiển thị.
 7. Recommendation: hard-filter xe bằng backend, chấm điểm/xếp hạng, AI hỗ trợ phân tích free text hoặc giải thích; công nghệ cuối cùng còn mở.
-8. Itinerary: lấy candidate location và ước tính tuyến bằng Map API, AI lập lịch từ dữ liệu được cấp, backend kiểm tra và lưu kế hoạch.
+8. Itinerary: lấy candidate location từ catalog địa điểm, ước tính tuyến bằng Map API (OSRM), backend xét thứ tự và kiểm tra lịch khả thi, AI chỉ viết lời giải thích cho lịch đã kiểm, khách chủ động lưu (hiện hành từ G3/G4, 03/12/2026; phương án gốc để AI lập lịch).
 9. Admin quản lý tài khoản, dữ liệu xe, hãng/loại xe và địa điểm.
 10. Nhận/trả khác chi nhánh được phép, Staff theo chi nhánh, phí tuyến snapshot và kiểm tra chuỗi vị trí xe.
 11. GPLX tương thích xe/hệ bằng/hạn chế/hạn dùng; Staff đối chiếu trước bàn giao, không lưu ảnh.
@@ -85,8 +85,8 @@ Guest là actor không xác thực, không phải role tài khoản. Role tài k
 | FR-12 | Backend lọc các xe không hoạt động, không đủ điều kiện hoặc bị trùng lịch trước khi recommendation. |
 | FR-13 | Backend chấm điểm và xếp hạng xe theo tiêu chí đầu vào; trả score breakdown. |
 | FR-14 | Gemini hỗ trợ phân tích yêu cầu tự nhiên và/hoặc giải thích các xe backend đã xếp hạng. |
-| FR-15 | Backend lấy địa điểm ứng viên và thông tin tuyến cần thiết từ Map API cho itinerary. |
-| FR-16 | Gemini tạo lịch trình theo ngày từ constraint và candidate locations do backend cung cấp. |
+| FR-15 | Backend lấy địa điểm ứng viên từ catalog địa điểm và thông tin tuyến cần thiết từ Map API (OSRM) cho itinerary. |
+| FR-16 | Backend lập lịch trình một ngày từ constraint và candidate locations; Gemini chỉ viết lời giải thích cho lịch đã kiểm (G3/G4, 03/12/2026; phương án gốc: Gemini tạo lịch trình). |
 | FR-17 | Backend kiểm tra itinerary, lưu và cho User xem lại kế hoạch. |
 | FR-18 | Admin quản lý User/Staff, xe, hãng/loại xe, địa điểm và đánh giá. |
 | FR-19 | Lỗi/timeout/quota từ Gemini hoặc Map API được xử lý có thông báo; không làm sai dữ liệu nghiệp vụ. |
@@ -94,7 +94,7 @@ Guest là actor không xác thực, không phải role tài khoản. Role tài k
 | FR-21 | Khai báo GPLX tương thích, còn hạn đến hết chuyến; Staff đối chiếu trước bàn giao và lưu kết quả. |
 | FR-22 | Ghi nhận sự cố/vi phạm kể cả báo muộn; thẩm định chứng cứ/căn cứ, chi trả bên khác, yêu cầu bồi thường và phản hồi, tách khỏi trạng thái booking. |
 
-FR-14/16/19 dùng Gemini theo phương án gốc; ranh giới chức năng giữ nguyên khi chốt provider/mô hình khác, chưa xem là tích hợp đã hoàn thành.
+FR-14/19 dùng Gemini theo phương án gốc, FR-16 chỉ dùng Gemini cho lời giải thích; ranh giới chức năng giữ nguyên khi chốt provider/mô hình khác, chưa xem là tích hợp đã hoàn thành.
 
 ## 6. Yêu cầu phi chức năng
 

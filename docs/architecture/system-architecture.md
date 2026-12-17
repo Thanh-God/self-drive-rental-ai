@@ -51,7 +51,7 @@ Input có cấu trúc/free text → backend validate → Gemini phân tích free
 - Gemini lỗi ở bước giải thích: trả ranking và score breakdown với thông báo rõ. Nếu bước hiểu free text lỗi và thiếu tiêu chí bắt buộc: yêu cầu người dùng nhập tiêu chí, không đoán.
 - Không có xe phù hợp thì trả rỗng; không sinh xe hoặc ID giả.
 
-### Lập hành trình — FR-15–FR-17, UC-U06
+### Lập hành trình — FR-15–FR-17, UC-U07
 
 Input → validate → `location` lấy catalog ứng viên → Map adapter (OSRM) ước tính từng chặng → backend xét mọi thứ tự 2–4 điểm và chọn lịch khả thi → Gemini chỉ viết lời giải thích cho lịch đã kiểm chứng, backend kiểm số liệu (lỗi thì dùng lời giải thích mẫu) → khách xem trước; khi lưu, backend kiểm lại rồi transaction ngắn lưu itinerary và các mục → trả DTO.
 
