@@ -75,7 +75,33 @@ final class StatedCriteria {
                 merge(fields,PEOPLE,null);
             }
         }
+        if(!fields.containsKey(PICKUP)&&!fields.containsKey(RETURN)&&!supposed)fields.putAll(pair(text,mentionedNames));
         return fields;
+    }
+    /**
+     * CHAT-BRANCH-PAIR (website 17/12/2026): exactly two branches, each written right after its own end in the same
+     * message ("nhận ở đà nẵng và trả ở huế", "lấy xe tại KDrive Đà Nẵng ngày 20/12/2026 trả tại KDrive Huế"). Each
+     * branch must follow one end word only (optionally "xe", a date, "ở/tại", "chi nhánh") and the two ends must differ.
+     * A negation, a change of mind or an alternative anywhere binds nothing; the model's draft then stands.
+     */
+    static Map<String,String> pair(String text,List<String> names){
+        if(names.size()!=2)return Map.of();
+        String w=QUESTION_END.matcher(words(text)).replaceFirst("");
+        if(NEGATED.matcher(w).find()||CHANGE.matcher(w).find())return Map.of();
+        Map<String,String> out=new LinkedHashMap<>();
+        for(String name:names){
+            var m=Pattern.compile("(?<![a-z0-9])(nhan|lay|tra)(?: xe)?(?: (?:ngay |vao )?"+DATE+")?(?: (?:o|tai))?(?: chi nhanh)? "
+                +namePattern(name,false)+"(?![a-z0-9])").matcher(w);
+            String end=null;
+            while(m.find()){
+                String found="tra".equals(m.group(1))?RETURN:PICKUP;
+                if(end!=null&&!end.equals(found))return Map.of();
+                end=found;
+            }
+            if(end==null||out.containsKey(end))return Map.of();
+            out.put(end,name);
+        }
+        return out;
     }
     private static String key(String role){return "nhan".equals(role)?PICKUP:RETURN;}
     private static void merge(Map<String,String> fields,String key,String value){
