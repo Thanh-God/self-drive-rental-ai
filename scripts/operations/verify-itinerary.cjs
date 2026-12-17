@@ -6,6 +6,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {chromium}=require(process.env.C11_PLAYWRIGHT),out=process.env.C11_EVIDENCE;
 const origin='http://127.0.0.1:5300',api='http://127.0.0.1:8300/api/v1',PASSWORD='BranchBookingTestOnly123!';
+const LUNCH_LABEL='Có nghỉ trưa 60 phút (bắt đầu trong 11:00–13:30)';
 const PREVIEW_TIMEOUT=75000,SYNTHETIC='https://example.invalid/synthetic-g8-itinerary-facts';
 const PILOT=[['Bảo tàng Điêu khắc Chăm Đà Nẵng',16.0602,108.22317,60],['Danh thắng Ngũ Hành Sơn',16.0043044,108.263527,90],
  ['Bãi biển Mỹ Khê Đà Nẵng',16.05973,108.24647,60],['Cầu Rồng Đà Nẵng',16.0611,108.2232,30]];
@@ -45,7 +46,7 @@ async function main(){
   async function login(email,password){await page.goto(origin+'/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Mật khẩu',{exact:true}).fill(password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL(u=>u.pathname!=='/login');}
   async function clear(){await page.goto(origin+'/login');await page.evaluate(()=>{localStorage.removeItem('kdrive.jwt');localStorage.removeItem('kdrive.user');});}
   const tripDate=await page.evaluate(()=>new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10));
-  async function preview(label,start,end){
+  async function preview(label,start,end,lunch=false){
    // DEMO-M2: the planner (ITIN-REDESIGN) names the date "Ngày xuất phát" and shows the time inputs under "Tùy chỉnh".
    await page.getByLabel('Ngày xuất phát',{exact:true}).fill(tripDate);
    await page.getByRole('button',{name:'Tùy chỉnh',exact:true}).click();
@@ -54,6 +55,8 @@ async function main(){
    const more=page.locator('details').filter({has:page.getByText('Tùy chọn thêm',{exact:true})});
    if(!(await more.evaluate(d=>d.open)))await more.getByText('Tùy chọn thêm',{exact:true}).click();
    await page.getByLabel('Điểm tham quan đầu tiên',{exact:true}).selectOption(ids[0]);
+   // ITIN-Q-2: the optional lunch break (off by default) is set explicitly on every preview.
+   await page.getByLabel(LUNCH_LABEL,{exact:true}).setChecked(lunch);
    const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
    const t=Date.now();await page.getByRole('button',{name:'Lập lịch',exact:true}).click();
    const r=await response;const body=await r.json();
@@ -155,6 +158,45 @@ async function main(){
   check('Infeasible preview writes nothing',await savedCount(user.body.token),countBeforeStale);
   await page.screenshot({path:path.join(out,'itinerary-infeasible-1440.png'),fullPage:true});
 
+  // ITIN-Q-2 (Q4 17/12/2026): optional 60-minute lunch break starting 11:00-13:30, preview only.
+  const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
+  const countBeforeLunch=await savedCount(user.body.token);
+  const lunchRequest=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
+  const lunch=await preview('Preview 08:00-17:00 with lunch','08:00','17:00',true);
+  check('Lunch preview sends lunchBreak',(await lunchRequest).postDataJSON().lunchBreak,true);
+  check('Lunch preview VALIDATED',lunch.status,'VALIDATED');
+  const lb=lunch.lunchBreak;timings[timings.length-1].lunchBreak=lb;
+  check('Lunch break is 60 minutes',[Boolean(lb),lb&&lb.minutes,lb&&toMin(lb.end)-toMin(lb.start)],[true,60,60]);
+  check('Lunch break starts within 11:00-13:30',toMin(lb.start)>=660&&toMin(lb.start)<=810,true);
+  check('No visit overlaps the break',lunch.items.every((it,i)=>i<lb.afterStops?toMin(it.departure)<=toMin(lb.start):toMin(it.arrival)>=toMin(lb.end)),true);
+  check('Day still ends by 17:00',toMin(lunch.items[lunch.items.length-1].departure)<=toMin('17:00')&&toMin(lb.end)<=toMin('17:00'),true);
+  check('Lunch fingerprint is preview only',lunch.fingerprint.startsWith('preview-lunch:'),true);
+  const lunchRow=page.getByTestId('timeline-lunch');await lunchRow.waitFor();
+  check('Timeline shows the break with its times',[(await lunchRow.innerText()).includes('Nghỉ trưa 60 phút'),(await lunchRow.innerText()).includes(lb.start+'–'+lb.end)],[true,true]);
+  check('Timeline puts the break after its stop',await page.getByRole('region',{name:'Lịch tham quan'}).evaluate((el,after)=>{const rows=[...el.querySelectorAll('ol > li')];const at=rows.findIndex(li=>li.dataset.testid==='timeline-lunch');return rows.slice(0,at).filter(li=>/^\d+$/.test(li.querySelector('span')?.textContent||'')).length;},lb.afterStops),lb.afterStops);
+  check('Lunch plan shows the preview-only notice',(await page.getByTestId('lunch-preview-only').innerText()).trim(),'Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được. Bỏ chọn nghỉ trưa để lưu hành trình.');
+  check('Lunch plan offers no save',await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).count(),0);
+  await page.screenshot({path:path.join(out,'itinerary-lunch-1440.png'),fullPage:true});
+  // Negative: the API refuses to save a lunch plan, with or without the flag, and writes nothing.
+  const base={title:'G8 nghỉ trưa '+tag,tripDate,startTime:'08:00',endTime:'17:00',startLocationId:ids[0],preferredCategoryId:null,orderedLocationIds:lunch.orderedLocationIds,fingerprint:lunch.fingerprint};
+  const withFlag=await call('POST','/itineraries',user.body.token,{...base,lunchBreak:true});
+  const stripped=await call('POST','/itineraries',user.body.token,{...base,lunchBreak:false});
+  check('API save of a lunch plan 400',[withFlag.status,stripped.status],[400,400]);
+  check('API save refusal names lunch',[withFlag.body&&withFlag.body.message,stripped.body&&stripped.body.message],['Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được.','Hành trình có nghỉ trưa hiện chỉ xem trước, chưa lưu được.']);
+  check('Lunch preview and refused saves write nothing',await savedCount(user.body.token),countBeforeLunch);
+  // Negative: a window that cannot hold the break is refused with the reason, before any routing.
+  await page.getByLabel('Giờ bắt đầu',{exact:true}).fill('13:31');await page.getByLabel('Giờ kết thúc',{exact:true}).fill('17:00');
+  const badResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
+  await page.getByRole('button',{name:'Lập lịch',exact:true}).click();
+  check('Window without room for lunch HTTP 400',(await badResponse).status(),400);
+  await page.getByText('phút nghỉ trưa bắt đầu trong 11:00–13:30',{exact:false}).waitFor();
+  check('Refused window shows no plan',await page.getByTestId('plan-summary').count(),0);
+  await page.screenshot({path:path.join(out,'itinerary-lunch-window-400-1440.png'),fullPage:true});
+  // Turning the option off gives back a savable plan without a break.
+  const plain=await preview('Preview 08:00-17:00 lunch off again','08:00','17:00',false);
+  check('Lunch off again: no break, savable',[plain.status,plain.lunchBreak,plain.fingerprint.startsWith('preview-'),await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).count()],['VALIDATED',null,false,1]);
+  check('Lunch off again: no break row',await page.getByTestId('timeline-lunch').count(),0);
+
   // Negative: another customer can neither open nor list the first customer's itinerary.
   // TS1-LIVE F-L01: since EV1 an unverified account gets 403 EMAIL_NOT_VERIFIED before the ownership check, so the
   // ownership case needs a verified stranger (same pattern as TS1-D in verify-qr-deposit.cjs). The dev-log sender writes
@@ -178,8 +220,8 @@ async function main(){
   await page.screenshot({path:path.join(out,'itinerary-other-user-1440.png'),fullPage:true});
 
   check('No runtime errors',errors,[]);
-  // Console errors are only the refused requests this proof provokes (409 and 404), nothing else.
-  check('Console errors only from provoked 404/409',consoleErrors.every(m=>/409|404/.test(m)),true);
+  // Console errors are only the refused requests this proof provokes (409, 404 and the ITIN-Q-2 lunch window 400).
+  check('Console errors only from provoked 400/404/409',consoleErrors.every(m=>/409|404|400/.test(m)),true);
   await setup.close();
  }finally{
   await browser.close();
