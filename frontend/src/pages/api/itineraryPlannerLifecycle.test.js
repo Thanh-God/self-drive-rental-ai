@@ -197,6 +197,42 @@ test("ITIN-Q-3A: must-visit and left-out choices are limited, sent with the prev
   } finally { await unmountAll(); }
 });
 
+test("ITIN-Q-3B: the system can pick the start; it is sent as null, named on the plan and saved as chosen", async () => {
+  resetRequests();
+  const container = document.createElement("div"); document.body.append(container);
+  const root = createRoot(container); roots.add(root);
+  try {
+    await act(async () => root.render(createElement(AuthContext.Provider, { value: { user: { id: "u1", role: "USER" } } },
+      createElement(MemoryRouter, null, createElement(ApiItineraryPlannerPage)))));
+    await act(async () => resolve(take("/ai/locations"), ["1", "2", "3"].map(n =>
+      ({ id: "loc-" + n, name: "Test " + n, categoryId: "c1", categoryName: "Test", metadata: { durationMinutes: 30 } }))));
+    const extra = [...container.querySelectorAll("details")].find(el => el.querySelector("summary").textContent === "Tùy chọn thêm");
+    const start = extra.querySelector("select");
+    assert.equal(start.value, "loc-1", "the system choice is not the default");
+    assert.equal(start.options[0].textContent, "Để hệ thống chọn (thử 3 điểm, giữ lịch tốt nhất)");
+    await act(async () => { start.value = "auto"; start.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+    assert.ok(container.querySelector('select[aria-label="Lựa chọn cho Test 1"]'), "with no start every place has a choice");
+    await act(async () => container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+    const req = take("/ai/itineraries/preview", "post");
+    const sent = JSON.parse(req.config.data);
+    assert.equal(sent.startLocationId, null);
+    await act(async () => resolve(req, {
+      status: "VALIDATED", fingerprint: "fp-auto", planSource: "BACKEND_SEARCH",
+      criteria: { ...sent, startLocationId: "loc-2", startLocationName: "Test 2", autoStartTriedIds: ["loc-1", "loc-2", "loc-3"] },
+      orderedLocationIds: ["loc-2", "loc-1"],
+      items: ["2", "1"].map((n, i) => ({ locationId: "loc-" + n, locationName: "Test " + n, arrival: `0${8 + i}:00`, departure: `0${8 + i}:30`, dwellMinutes: 30 })),
+      totals: { totalTravelMinutes: 0, totalDistanceMeters: 0 },
+    }));
+    assert.equal(container.querySelector('[data-testid="auto-start-note"]').textContent,
+      "Điểm đầu do hệ thống chọn: Test 2 (đã thử 3 điểm: Test 1, Test 2, Test 3; giữ lịch tốt nhất).");
+    assert.equal(start.value, "auto", "the form keeps the system choice");
+    const forms = container.querySelectorAll("form");
+    await act(async () => forms[1].querySelector("button[type='submit']").click());
+    const saved = JSON.parse(take("/itineraries", "post").config.data);
+    assert.deepEqual([saved.startLocationId, saved.fingerprint], ["loc-2", "fp-auto"], "saved from the chosen start");
+  } finally { await unmountAll(); }
+});
+
 /** The "return to the branch" checkbox; the lunch option (ITIN-Q-2) is another checkbox on the page. */
 function returnToBranchBox(container) {
   return [...container.querySelectorAll("label")].find(l => l.textContent.includes("Quay về trạm"))?.querySelector('input[type="checkbox"]') ?? null;
@@ -1021,7 +1057,7 @@ test("C-ITIN-AREA: a start branch loads its area nearest first; a newer choice w
     await act(async () => resolve(take("/branches"), []));
     await act(async () => resolve(take("/branches"), [
       { id: "hue", name: "KDrive Huế", status: "ACTIVE" }, { id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }]));
-    assert.deepEqual(startOptions(container).values, ["dn1", "hue1"], "no branch: the whole catalog, as before");
+    assert.deepEqual(startOptions(container).values, ["auto", "dn1", "hue1"], "no branch: the whole catalog, as before");
     const branch = container.querySelector('[data-testid="start-branch"]');
     const choose = async (value) => act(async () => { branch.value = value; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
     const submit = () => container.querySelector('button[type="submit"]');
@@ -1034,7 +1070,7 @@ test("C-ITIN-AREA: a start branch loads its area nearest first; a newer choice w
     const dn = take("/ai/locations/near-branch/dn");
     await act(async () => resolve(hue, [place("hue1")]));
     await act(async () => resolve(dn, [place("near"), place("far")]));
-    assert.deepEqual(startOptions(container), { values: ["near", "far"], value: "near" }, "nearest first; the late Huế answer is ignored");
+    assert.deepEqual(startOptions(container), { values: ["auto", "near", "far"], value: "near" }, "nearest first; the late Huế answer is ignored");
     assert.equal(container.querySelector('[data-testid="route-tab-link"]').getAttribute("href"), "/ai/itinerary?tab=route&pickupBranchId=dn");
     assert.ok(container.querySelector('[data-testid="branch-area-note"]').textContent.includes("30 km"));
     // A preferred category the next area lacks is dropped from the form and from what is sent.
@@ -1069,7 +1105,7 @@ test("C-ITIN-AREA: a start branch loads its area nearest first; a newer choice w
     assert.equal(submit().disabled, true);
     await choose("");
     await act(async () => resolve(take("/ai/locations"), [place("dn1"), place("hue1")]));
-    assert.deepEqual(startOptions(container).values, ["dn1", "hue1"]);
+    assert.deepEqual(startOptions(container).values, ["auto", "dn1", "hue1"]);
     assert.equal(container.querySelector('[data-testid="location-load-error"]'), null);
     assert.equal(requests.filter((r) => r.config.url === "/ai/itineraries/preview").length, 1, "only the one submit plans");
   } finally { await unmountAll(); }
@@ -1124,10 +1160,10 @@ test("C-ITIN-AREA: a branch list retried after the customer left a dropped linke
     const branch = container.querySelector('[data-testid="start-branch"]');
     await act(async () => { branch.value = ""; branch.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
     await act(async () => resolve(take("/ai/locations"), [place("dn1")]));
-    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" });
+    assert.deepEqual(startOptions(container), { values: ["auto", "dn1"], value: "dn1" });
     await act(async () => container.querySelector('[data-testid="branch-load-retry"]').click());
     await act(async () => resolve(take("/branches"), [{ id: "dn", name: "KDrive Đà Nẵng", status: "ACTIVE" }]));
-    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" }, "the places stay; nothing waits for a reload");
+    assert.deepEqual(startOptions(container), { values: ["auto", "dn1"], value: "dn1" }, "the places stay; nothing waits for a reload");
     assert.equal(container.querySelector('button[type="submit"]').disabled, false);
   } finally { await unmountAll(); }
 });
@@ -1143,6 +1179,6 @@ test("C-ITIN-AREA: a linked branch that is not ACTIVE is dropped while still cho
     assert.equal(area.config.signal.aborted, true, "the dropped branch's load is cancelled");
     assert.equal(container.querySelector('[data-testid="start-branch"]').value, "");
     await act(async () => resolve(take("/ai/locations"), [place("dn1")]));
-    assert.deepEqual(startOptions(container), { values: ["dn1"], value: "dn1" });
+    assert.deepEqual(startOptions(container), { values: ["auto", "dn1"], value: "dn1" });
   } finally { await unmountAll(); }
 });

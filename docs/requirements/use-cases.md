@@ -155,7 +155,7 @@ Luồng dưới đây là bản hiện hành từ G3/G4 (03/12/2026): backend t�
 
 ### Luồng chính
 
-1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên, loại ưu tiên (không bắt buộc), chi nhánh xuất phát (không bắt buộc, có thể chọn quay về), nghỉ trưa 60 phút (không bắt buộc, mặc định tắt), tối đa 2 điểm phải ghé và tối đa 20 điểm bỏ qua (không bắt buộc).
+1. User chọn ngày xuất phát (từ hôm nay đến 90 ngày tới), khung giờ, điểm tham quan đầu tiên (hoặc để hệ thống chọn: thử tối đa 3 điểm, giữ lịch tốt nhất), loại ưu tiên (không bắt buộc), chi nhánh xuất phát (không bắt buộc, có thể chọn quay về), nghỉ trưa 60 phút (không bắt buộc, mặc định tắt), tối đa 2 điểm phải ghé và tối đa 20 điểm bỏ qua (không bắt buộc).
 2. Backend xác thực dữ liệu; có chi nhánh thì chỉ xét địa điểm trong 30 km đường chim bay quanh chi nhánh.
 3. Backend chọn tập ứng viên từ catalog: điểm đầu và tối đa 7 điểm có giờ mở cửa ngày đó và thời lượng tham quan, ưu tiên loại đã chọn rồi điểm gần điểm đầu (đường chim bay).
 4. OSRM ước tính từng chặng giữa các điểm, và chặng chi nhánh nếu có.

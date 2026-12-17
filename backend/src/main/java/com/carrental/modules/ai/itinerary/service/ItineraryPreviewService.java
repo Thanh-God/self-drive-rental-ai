@@ -130,24 +130,29 @@ public class ItineraryPreviewService {
 
         List<PublicView> catalog = locationService.activeCatalog(actor);
         final List<PublicView> activeCatalog = catalog;
-        PublicView startLocation = catalog.stream()
+        // ITIN-Q-3B: an empty start lets the backend pick it (autoStart below).
+        boolean autoStart = request.startLocationId() == null || request.startLocationId().isBlank();
+        PublicView startLocation = autoStart ? null : catalog.stream()
             .filter(l -> l.id().equals(request.startLocationId()))
             .findFirst()
             .orElseThrow(() -> DomainException.bad("Địa điểm bắt đầu không tồn tại trong danh mục hoạt động."));
         var branch = request.startBranchId() == null ? null : branchService.activeCoordinates(request.startBranchId());
         if (branch != null) {
             // C-ITIN-AREA: with a start branch the plan, its candidates and its suggestions stay in the branch's area.
-            if (!BranchArea.contains(branch, startLocation)) {
+            if (startLocation != null && !BranchArea.contains(branch, startLocation)) {
                 throw DomainException.bad("Địa điểm bắt đầu '" + startLocation.name() + "' nằm ngoài khu vực tham quan của "
                     + branch.name() + " (cách chi nhánh quá " + (int) BranchArea.KM + " km đường chim bay). Hãy chọn một điểm gần chi nhánh.");
             }
             catalog = BranchArea.within(branch, catalog);
         }
         // ITIN-Q-3A: must-visit and left-out places, checked against the whole active catalog, then the branch area.
-        var constraints = Constraints.of(request.mustVisitIds(), request.excludedIds(), startLocation.id(),
-            activeCatalog, catalog, branch == null ? null : branch.name());
+        var constraints = Constraints.of(request.mustVisitIds(), request.excludedIds(),
+            startLocation == null ? null : startLocation.id(), activeCatalog, catalog, branch == null ? null : branch.name());
         if (!constraints.excluded().isEmpty()) {
             catalog = catalog.stream().filter(v -> !constraints.excluded().contains(v.id())).toList();
+        }
+        if (autoStart) {
+            return autoStart(request, catalog, branch, constraints, startTime, endTime, deadline);
         }
 
         CriteriaInfo criteria = new CriteriaInfo(
@@ -174,7 +179,114 @@ public class ItineraryPreviewService {
             return result;
         }
         return result.withSuggestions(suggestions(criteria, catalog, startLocation, request.tripDate(), startTime,
-            endTime, request.preferredCategoryId(), deadline, legs));
+            endTime, request.preferredCategoryId(), deadline, legs, Set.of()));
+    }
+
+    /** ITIN-Q-3B: at most this many starts are tried when the customer leaves the start empty. */
+    static final int AUTO_START_TRIES = 3;
+
+    /**
+     * ITIN-Q-3B (17/12/2026): no start given. Up to {@link #AUTO_START_TRIES} starts ({@link #autoStartCandidates})
+     * are each planned by the usual procedure, sharing one leg cache, and the best VALIDATED plan by the search's own
+     * ranking is kept (ties: smaller ID list), so the result does not depend on the try order. A budget running low
+     * stops further tries once one start has been tried. Without a plan the nearest start's answer is returned with
+     * the starts tried; its suggestions never offer a start already tried.
+     */
+    private ItineraryPreviewResponse autoStart(ItineraryPreviewRequest request, List<PublicView> catalog,
+            BranchService.Coordinates branch, Constraints constraints, LocalTime startTime, LocalTime endTime,
+            AiRequestDeadline deadline) {
+        LocalDate tripDate = request.tripDate();
+        String preferred = request.preferredCategoryId();
+        var starts = autoStartCandidates(catalog, branch, constraints.must(), tripDate);
+        if (starts.isEmpty()) {
+            var none = new CriteriaInfo(CONTRACT_VERSION, PLAN_VERSION, tripDate.toString(), request.startTime(),
+                request.endTime(), null, null, preferred).withConstraints(constraints.must(), constraints.excluded());
+            return needsData(none, List.of("Không có địa điểm nào"
+                + (branch == null ? "" : " trong khu vực của " + branch.name())
+                + " vừa có thời lượng tham quan vừa mở cửa (giờ đã kiểm chứng) vào ngày " + tripDate
+                + " để hệ thống chọn làm điểm đầu. Hãy chọn điểm đầu hoặc đổi ngày."));
+        }
+        RouteContext legs = new RouteContext(branch, request.returnToBranch(), request.lunchBreak());
+        legs.must = constraints.must();
+        legs.excluded = constraints.excluded();
+        var byId = new HashMap<String, PublicView>();
+        for (PublicView v : catalog) byId.put(v.id(), v);
+        var tried = new ArrayList<String>();
+        var results = new ArrayList<ItineraryPreviewResponse>();
+        ItineraryPreviewResponse best = null;
+        int[] bestKey = null;
+        for (PublicView start : starts) {
+            if (!tried.isEmpty() && budgetLow(deadline)) break;
+            ItineraryPreviewResponse r;
+            try {
+                r = plan(criteria(tripDate, startTime, endTime, start, preferred)
+                    .withConstraints(legs.must, legs.excluded), catalog, start, tripDate, startTime, endTime,
+                    preferred, deadline, legs);
+            } catch (DomainException | AiRequestDeadline.DeadlineExceededException stop) {
+                if (best == null) throw stop;
+                break; // a verified plan is already in hand
+            }
+            if (r.status() == Status.UNAVAILABLE) {
+                if (best == null) return r.withCriteriaAndNotices(r.criteria().withAutoStart(List.of(start.id())), r.notices());
+                break;
+            }
+            tried.add(start.id());
+            results.add(r);
+            if (r.status() == Status.VALIDATED) {
+                var chain = r.orderedLocationIds().stream().map(byId::get).toList();
+                int[] key = rankKey(chain, rankingTotals(r.totals(), r.lunchBreak(), r.branchJourney()), preferred);
+                if (best == null || compareCandidates(key, r.orderedLocationIds(), bestKey, best.orderedLocationIds()) < 0) {
+                    best = r;
+                    bestKey = key;
+                }
+            }
+        }
+        if (best != null) return best.withCriteriaAndNotices(best.criteria().withAutoStart(tried), best.notices());
+        // No plan: the first start whose answer is not a data gap explains it; all data gaps keep the first one.
+        int at = 0;
+        while (at < results.size() - 1 && results.get(at).status() == Status.NEEDS_DATA) at++;
+        ItineraryPreviewResponse first = results.get(at);
+        PublicView firstStart = byId.get(tried.get(at));
+        String names = tried.stream().map(id -> byId.get(id).name()).collect(java.util.stream.Collectors.joining(", "));
+        var notices = new ArrayList<String>();
+        notices.add("Hệ thống đã thử " + tried.size() + " điểm đầu (" + names + "); không điểm nào có lịch khả thi.");
+        ItineraryPreviewResponse outOfRegion = at == 0 ? branchOutOfRegion(first, first.criteria(), firstStart, legs) : null;
+        ItineraryPreviewResponse out = outOfRegion != null ? outOfRegion : first;
+        notices.addAll(out.notices());
+        out = out.withCriteriaAndNotices(out.criteria().withAutoStart(tried), notices);
+        if (outOfRegion != null || out.status() != Status.NO_FEASIBLE_PLAN || out.planSource() == null) return out;
+        return out.withSuggestions(suggestions(first.criteria(), catalog, firstStart, tripDate, startTime, endTime,
+            preferred, deadline, legs, new HashSet<>(tried)));
+    }
+
+    /**
+     * ITIN-Q-3B: starts to try, at most {@link #AUTO_START_TRIES}: places with a visit duration that are open that
+     * day, never a must-visit place (left-out places are already gone). With a branch: nearest to the branch first
+     * (straight line). Without: most other such places within {@link BranchArea#KM} km first (the densest cluster),
+     * then nearest to the first must-visit place by ID, if any. Ties by ID.
+     */
+    List<PublicView> autoStartCandidates(List<PublicView> catalog, BranchService.Coordinates branch,
+            List<String> must, LocalDate tripDate) {
+        var usable = catalog.stream().filter(v -> v.metadata() != null && v.metadata().durationMinutes() != null
+            && v.metadata().durationMinutes() > 0 && !effectiveIntervals(v.metadata(), tripDate).isEmpty()).toList();
+        Comparator<PublicView> order;
+        if (branch != null) {
+            order = Comparator.comparingDouble((PublicView v) -> BranchArea.km(branch, v));
+        } else {
+            PublicView anchor = must.isEmpty() ? null
+                : catalog.stream().filter(v -> v.id().equals(must.get(0))).findFirst().orElse(null);
+            var near = new HashMap<String, Integer>();
+            for (PublicView v : usable) {
+                int n = 0;
+                for (PublicView w : usable)
+                    if (w != v && ItineraryCandidateSelector.metersFromStart(v, w) <= BranchArea.KM * 1000) n++;
+                near.put(v.id(), n);
+            }
+            order = Comparator.comparingInt((PublicView v) -> -near.get(v.id()))
+                .thenComparingDouble(v -> anchor == null ? 0 : ItineraryCandidateSelector.metersFromStart(anchor, v));
+        }
+        return usable.stream().filter(v -> !must.contains(v.id()))
+            .sorted(order.thenComparing(PublicView::id)).limit(AUTO_START_TRIES).toList();
     }
 
     /** One plan for fixed criteria: the procedure used for the preview and, unchanged, for every suggestion. */
@@ -263,7 +375,7 @@ public class ItineraryPreviewService {
             var x = clean(excluded, "bỏ qua");
             if (m.size() > MAX_MUST_VISIT) throw DomainException.bad("Chỉ chọn tối đa " + MAX_MUST_VISIT + " điểm phải ghé.");
             if (x.size() > MAX_EXCLUDED) throw DomainException.bad("Chỉ chọn tối đa " + MAX_EXCLUDED + " điểm bỏ qua.");
-            if (m.contains(startId) || x.contains(startId))
+            if (startId != null && (m.contains(startId) || x.contains(startId)))
                 throw DomainException.bad("Không chọn điểm đầu làm điểm phải ghé hoặc bỏ qua; điểm đầu luôn có trong hành trình.");
             for (String id : m) if (x.contains(id))
                 throw DomainException.bad("Một địa điểm không thể vừa phải ghé vừa bỏ qua.");
@@ -392,13 +504,7 @@ public class ItineraryPreviewService {
             if (result.errorResponse == null) {
                 ScheduleComputationResult complete = finishAtBranch(result, criteria, chain, endTime, deadline, state.legs);
                 if (complete.errorResponse == null) {
-                    Totals ranking = complete.totals;
-                    if (complete.lunch != null) ranking = new Totals(ranking.totalDwellMinutes(),
-                        ranking.totalWaitMinutes() + complete.lunch.idleMinutes(), ranking.totalTravelMinutes(),
-                        ranking.totalDistanceMeters(), ranking.locationCount());
-                    if (complete.branchJourney != null) ranking = new Totals(ranking.totalDwellMinutes(),
-                        ranking.totalWaitMinutes(), complete.branchJourney.totalTravelMinutes(),
-                        complete.branchJourney.totalDistanceKm() * 1000, ranking.locationCount());
+                    Totals ranking = rankingTotals(complete.totals, complete.lunch, complete.branchJourney);
                     if (missing == 0) consider(state, chain, ranking, preferredCategoryId);
                     else state.feasibleWithoutMust = true;
                 } else if (complete.errorResponse.status() == Status.UNAVAILABLE) {
@@ -463,11 +569,28 @@ public class ItineraryPreviewService {
         });
     }
 
-    /** Ranking: more preferred-category stops, then more stops, then less travel+wait, then smaller ID list. */
-    private static void consider(SearchState state, List<PublicView> chain, Totals totals, String preferredCategoryId) {
+    /** Totals used for ranking: lunch idle time counts as waiting; with a branch, travel includes the branch legs. */
+    private static Totals rankingTotals(Totals totals, LunchBreak lunch, BranchJourney journey) {
+        Totals ranking = totals;
+        if (lunch != null) ranking = new Totals(ranking.totalDwellMinutes(),
+            ranking.totalWaitMinutes() + lunch.idleMinutes(), ranking.totalTravelMinutes(),
+            ranking.totalDistanceMeters(), ranking.locationCount());
+        if (journey != null) ranking = new Totals(ranking.totalDwellMinutes(),
+            ranking.totalWaitMinutes(), journey.totalTravelMinutes(),
+            journey.totalDistanceKm() * 1000, ranking.locationCount());
+        return ranking;
+    }
+
+    /** Ranking key: more preferred-category stops, then more stops, then less travel+wait (ties: smaller ID list). */
+    private static int[] rankKey(List<PublicView> chain, Totals totals, String preferredCategoryId) {
         boolean preference = preferredCategoryId != null && !preferredCategoryId.isBlank();
         int preferred = preference ? (int) chain.stream().filter(v -> preferredCategoryId.equals(v.categoryId())).count() : 0;
-        int[] key = {-preferred, -chain.size(), totals.totalTravelMinutes() + totals.totalWaitMinutes()};
+        return new int[]{-preferred, -chain.size(), totals.totalTravelMinutes() + totals.totalWaitMinutes()};
+    }
+
+    /** Ranking: more preferred-category stops, then more stops, then less travel+wait, then smaller ID list. */
+    private static void consider(SearchState state, List<PublicView> chain, Totals totals, String preferredCategoryId) {
+        int[] key = rankKey(chain, totals, preferredCategoryId);
         if (state.best == null || compareCandidates(key, ids(chain), state.bestKey, ids(state.best)) < 0) {
             state.best = chain;
             state.bestKey = key;
@@ -527,7 +650,7 @@ public class ItineraryPreviewService {
      */
     private List<Suggestion> suggestions(CriteriaInfo base, List<PublicView> catalog, PublicView start,
             LocalDate tripDate, LocalTime startTime, LocalTime endTime, String preferredCategoryId,
-            AiRequestDeadline deadline, RouteContext legs) {
+            AiRequestDeadline deadline, RouteContext legs, Set<String> skipStarts) {
         var out = new ArrayList<Suggestion>();
         try {
             {
@@ -560,6 +683,7 @@ public class ItineraryPreviewService {
             int tries = 0, found = 0;
             for (PublicView alt : others.subList(1, others.size())) {
                 if (legs.must.contains(alt.id())) continue; // ITIN-Q-3A: a must-visit place is never the start
+                if (skipStarts.contains(alt.id())) continue; // ITIN-Q-3B: already tried as an automatic start
                 if (tries++ >= MAX_START_TRIES || found >= MAX_START_SUGGESTIONS || budgetLow(deadline)) break;
                 var r = plan(criteria(tripDate, startTime, endTime, alt, preferredCategoryId).withConstraints(legs.must, legs.excluded), catalog, alt, tripDate,
                     startTime, endTime, preferredCategoryId, deadline, legs);
@@ -1290,8 +1414,6 @@ public class ItineraryPreviewService {
             throw DomainException.bad("Giờ bắt đầu phải theo định dạng HH:mm.");
         if (request.endTime() == null || !request.endTime().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
             throw DomainException.bad("Giờ kết thúc phải theo định dạng HH:mm.");
-        if (request.startLocationId() == null || request.startLocationId().isBlank())
-            throw DomainException.bad("Điểm bắt đầu không được để trống.");
     }
 
     private ItineraryPreviewResponse needsData(CriteriaInfo criteria, List<String> notices) {

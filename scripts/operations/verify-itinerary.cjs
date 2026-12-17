@@ -46,7 +46,7 @@ async function main(){
   async function login(email,password){await page.goto(origin+'/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Mật khẩu',{exact:true}).fill(password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL(u=>u.pathname!=='/login');}
   async function clear(){await page.goto(origin+'/login');await page.evaluate(()=>{localStorage.removeItem('kdrive.jwt');localStorage.removeItem('kdrive.user');});}
   const tripDate=await page.evaluate(()=>new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10));
-  async function preview(label,start,end,lunch=false){
+  async function preview(label,start,end,lunch=false,startValue=ids[0]){
    // DEMO-M2: the planner (ITIN-REDESIGN) names the date "Ngày xuất phát" and shows the time inputs under "Tùy chỉnh".
    await page.getByLabel('Ngày xuất phát',{exact:true}).fill(tripDate);
    await page.getByRole('button',{name:'Tùy chỉnh',exact:true}).click();
@@ -54,7 +54,7 @@ async function main(){
    // The start location sits in the collapsed "Tùy chọn thêm" section; open it once (the toggle keeps it open after).
    const more=page.locator('details').filter({has:page.getByText('Tùy chọn thêm',{exact:true})});
    if(!(await more.evaluate(d=>d.open)))await more.getByText('Tùy chọn thêm',{exact:true}).click();
-   await page.getByLabel('Điểm tham quan đầu tiên',{exact:true}).selectOption(ids[0]);
+   await page.getByLabel('Điểm tham quan đầu tiên',{exact:true}).selectOption(startValue);
    // ITIN-Q-2: the optional lunch break (off by default) is set explicitly on every preview.
    await page.getByLabel(LUNCH_LABEL,{exact:true}).setChecked(lunch);
    const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
@@ -226,6 +226,37 @@ async function main(){
   await page.getByTestId('must-visit-tag').first().waitFor();
   check('Saved detail marks the must-visit place',await page.getByTestId('must-visit-tag').count(),1);
   await page.screenshot({path:path.join(out,'itinerary-must-visit-detail-1440.png'),fullPage:true});
+
+  // ITIN-Q-3B (17/12/2026): the system picks the start (at most 3 tried) and keeps the best plan; saved from that start.
+  await page.goto(origin+'/ai/itinerary');
+  await page.locator(`option[value="${ids[0]}"]`).waitFor({state:'attached'});
+  const autoRequest=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/ai/itineraries/preview'),{timeout:PREVIEW_TIMEOUT});
+  const auto=await preview('Preview 08:00-17:00 automatic start','08:00','17:00',false,'auto');
+  check('Automatic start is sent as null',(await autoRequest).postDataJSON().startLocationId,null);
+  check('Automatic preview VALIDATED',auto.status,'VALIDATED');
+  const tried=auto.criteria.autoStartTriedIds||[];
+  check('Automatic start tried 1-3 places and chose one of them',[tried.length>=1&&tried.length<=3,tried.includes(auto.criteria.startLocationId),auto.orderedLocationIds[0]],[true,true,auto.criteria.startLocationId]);
+  // Oracle: the same plan for each tried start, asked with that start given; the chosen plan has the most stops and,
+  // among those, the least travel+wait (no preferred category, no branch).
+  const perStart=[];
+  for(const id of tried){const r=await call('POST','/ai/itineraries/preview',user.body.token,{tripDate,startTime:'08:00',endTime:'17:00',startLocationId:id});perStart.push({id,status:r.status,body:r.body});}
+  check('Every tried start answers 200',perStart.map(x=>x.status),tried.map(()=>200));
+  const valid=perStart.filter(x=>x.body.status==='VALIDATED');
+  const chosenAlone=perStart.find(x=>x.id===auto.criteria.startLocationId).body;
+  check('Chosen start given by hand gives the same plan',[chosenAlone.fingerprint,chosenAlone.orderedLocationIds],[auto.fingerprint,auto.orderedLocationIds]);
+  const most=Math.max(...valid.map(x=>x.body.orderedLocationIds.length));
+  const cost=b=>b.totals.totalTravelMinutes+b.totals.totalWaitMinutes;
+  const least=Math.min(...valid.filter(x=>x.body.orderedLocationIds.length===most).map(x=>cost(x.body)));
+  check('Chosen plan is the best of the tried starts',[auto.orderedLocationIds.length,cost(auto)],[most,least]);
+  check('Plan names the chosen start',(await page.getByTestId('auto-start-note').textContent()).startsWith('Điểm đầu do hệ thống chọn: '),true);
+  await page.screenshot({path:path.join(out,'itinerary-auto-start-1440.png'),fullPage:true});
+  const countBeforeAuto=await savedCount(user.body.token);
+  await page.getByPlaceholder('Đặt tên cho hành trình...',{exact:true}).fill('G8 tự chọn điểm đầu '+tag);
+  const autoSave=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/itineraries'),{timeout:PREVIEW_TIMEOUT});
+  await page.getByRole('button',{name:'Lưu vào tài khoản',exact:true}).click();
+  const as=await autoSave;
+  check('Automatic plan saves from the chosen start',[as.status(),as.request().postDataJSON().startLocationId],[201,auto.criteria.startLocationId]);
+  check('Automatic save adds one itinerary',await savedCount(user.body.token),countBeforeAuto+1);
 
   // Negative: another customer can neither open nor list the first customer's itinerary.
   // TS1-LIVE F-L01: since EV1 an unverified account gets 403 EMAIL_NOT_VERIFIED before the ownership check, so the

@@ -251,3 +251,20 @@ export function canMarkMust(choices, startLocationId, locations, id) {
   if (choices?.[id] === MUST) return true;
   return constraintFields(choices, startLocationId, locations).mustVisitIds.length < MAX_MUST_VISIT;
 }
+
+/** ITIN-Q-3B: the start select value that lets the backend pick the start (sent as null). */
+export const AUTO_START = 'auto';
+export const AUTO_START_LABEL = 'Để hệ thống chọn (thử 3 điểm, giữ lịch tốt nhất)';
+
+/** The startLocationId to send: null when the customer lets the backend choose. */
+export function startField(startLocationId) {
+  return startLocationId === AUTO_START || !startLocationId ? null : startLocationId;
+}
+
+/** ITIN-Q-3B: one line naming the start the backend chose and the starts it tried; empty for a given start. */
+export function autoStartLine(criteria, namesById) {
+  const tried = criteria?.autoStartTriedIds;
+  if (!Array.isArray(tried) || tried.length === 0 || !criteria.startLocationId) return '';
+  const chosen = criteria.startLocationName || nameOf(criteria.startLocationId, namesById);
+  return `Điểm đầu do hệ thống chọn: ${chosen} (đã thử ${tried.length} điểm: ${tried.map((id) => nameOf(id, namesById)).join(', ')}; giữ lịch tốt nhất).`;
+}

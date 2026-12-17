@@ -11,7 +11,8 @@ public record ItineraryPreviewRequest(
     @NotNull LocalDate tripDate,
     @NotBlank String startTime,
     @NotBlank String endTime,
-    @NotBlank String startLocationId,
+    /** ITIN-Q-3B (17/12/2026): null or blank lets the backend pick the start (at most 3 tried, best plan kept). */
+    String startLocationId,
     String preferredCategoryId,
     String startBranchId,
     boolean returnToBranch,

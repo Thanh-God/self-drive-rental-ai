@@ -195,3 +195,18 @@ test('ITIN-Q-3A: must-visit and left-out fields never hold the start or places n
   assert.equal(canMarkMust({ a: 'must', c: 'must' }, 's', locations, 'a'), true, 'a chosen place keeps its choice');
   assert.equal(canMarkMust({ a: 'must', s: 'must' }, 's', locations, 'b'), true, 'the start does not count');
 });
+
+test('ITIN-Q-3B: an automatic start is sent as null and the chosen start is named with the starts tried', async () => {
+  const { AUTO_START, startField, autoStartLine } = await import('./itineraryPreview.js');
+  assert.equal(startField(AUTO_START), null);
+  assert.equal(startField(''), null);
+  assert.equal(startField('loc-2'), 'loc-2');
+  const names = { a: 'Bảo tàng A', b: 'Chùa B', c: 'Núi C' };
+  assert.equal(autoStartLine({ startLocationId: 'b', startLocationName: 'Chùa B', autoStartTriedIds: ['a', 'b', 'c'] }, names),
+    'Điểm đầu do hệ thống chọn: Chùa B (đã thử 3 điểm: Bảo tàng A, Chùa B, Núi C; giữ lịch tốt nhất).');
+  assert.equal(autoStartLine({ startLocationId: 'b', autoStartTriedIds: ['b', 'zz'] }, names),
+    'Điểm đầu do hệ thống chọn: Chùa B (đã thử 2 điểm: Chùa B, zz; giữ lịch tốt nhất).', 'unknown IDs stay as IDs');
+  assert.equal(autoStartLine({ startLocationId: 'b' }, names), '', 'a start the customer chose');
+  assert.equal(autoStartLine({ startLocationId: null, autoStartTriedIds: ['a'] }, names), '', 'no plan: notices explain it');
+  assert.equal(autoStartLine(null, names), '');
+});

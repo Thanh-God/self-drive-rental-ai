@@ -6,7 +6,7 @@ import { Page, Field } from "../../components/common/PageKit";
 import Tabs from "../../components/common/Tabs";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import { useAuth } from "../../context/AuthContext";
-import { LUNCH_OPTION_LABEL, MAX_MUST_VISIT, MUST, SKIP, branchFields, canMarkMust, constraintFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, suggestionButtons } from "../../utils/itineraryPreview";
+import { AUTO_START, AUTO_START_LABEL, LUNCH_OPTION_LABEL, MAX_MUST_VISIT, MUST, SKIP, autoStartLine, branchFields, canMarkMust, constraintFields, branchJourneyView, candidateSetLines, explanationView, lunchView, noPlanHint, planFinish, planStart, planSourceLabel, previewExplanation, previewHeading, previewOnlyMessage, startField, suggestionButtons } from "../../utils/itineraryPreview";
 
 function formatDateVn(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return "";
@@ -261,7 +261,7 @@ function PlannerPage() {
         tripDate,
         startTime,
         endTime,
-        startLocationId,
+        startLocationId: startField(startLocationId),
         preferredCategoryId: preferredCategoryId || null,
         ...branchFields(startBranchId, returnToBranch),
         lunchBreak,
@@ -488,6 +488,7 @@ function PlannerPage() {
                 value={startLocationId}
                 onChange={(e) => handleCriteriaChange(setStartLocationId, e.target.value)}
               >
+                <option value={AUTO_START}>{AUTO_START_LABEL}</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.name} ({loc.categoryName} · {loc.metadata.durationMinutes}p)
@@ -563,6 +564,9 @@ function PlannerPage() {
               {previewResult.status === "VALIDATED" ? (
                 <>
                   <div className="panel space-y-4">
+                    {autoStartLine(previewResult.criteria, namesById) && (
+                      <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900" data-testid="auto-start-note">{autoStartLine(previewResult.criteria, namesById)}</p>
+                    )}
                     <PlanTimeline plan={previewResult} />
                     <details className="space-y-4 rounded-xl border border-slate-200 p-4">
                       <summary className="cursor-pointer text-sm font-semibold">Xem chi tiết</summary>

@@ -80,6 +80,12 @@ public record ItineraryPreviewResponse(
             planSource, candidateSet, explanation, suggestions, branchJourney, lunchBreak);
     }
 
+    /** ITIN-Q-3B: the same response with other criteria and notices (automatic start). */
+    public ItineraryPreviewResponse withCriteriaAndNotices(CriteriaInfo criteria, List<String> notices) {
+        return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
+            planSource, candidateSet, explanation, suggestions, branchJourney, lunchBreak);
+    }
+
     /** G4: the explanation never changes the schedule, its order or the fingerprint. */
     public ItineraryPreviewResponse withExplanation(Explanation explanation) {
         return new ItineraryPreviewResponse(status, criteria, orderedLocationIds, items, totals, fingerprint, notices,
@@ -141,12 +147,32 @@ public record ItineraryPreviewResponse(
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         List<String> mustVisitIds,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-        List<String> excludedIds
+        List<String> excludedIds,
+        /**
+         * ITIN-Q-3B: the starts the backend tried, in the order tried, when the customer left the start empty; absent
+         * otherwise. Preview only: a saved itinerary keeps the chosen start as a normal start.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<String> autoStartTriedIds
     ) {
         public CriteriaInfo(String contractVersion, int planVersion, String tripDate, String startTime, String endTime,
                 String startLocationId, String startLocationName, String preferredCategoryId, String fingerprint) {
             this(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId, startLocationName,
-                preferredCategoryId, fingerprint, null, null);
+                preferredCategoryId, fingerprint, null, null, null);
+        }
+
+        public CriteriaInfo(String contractVersion, int planVersion, String tripDate, String startTime, String endTime,
+                String startLocationId, String startLocationName, String preferredCategoryId, String fingerprint,
+                List<String> mustVisitIds, List<String> excludedIds) {
+            this(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId, startLocationName,
+                preferredCategoryId, fingerprint, mustVisitIds, excludedIds, null);
+        }
+
+        /** ITIN-Q-3B: the same criteria marked as having an automatically chosen start. */
+        public CriteriaInfo withAutoStart(List<String> triedIds) {
+            return new CriteriaInfo(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId,
+                startLocationName, preferredCategoryId, fingerprint, mustVisitIds, excludedIds,
+                triedIds == null || triedIds.isEmpty() ? null : List.copyOf(triedIds));
         }
 
         /** The same criteria with these constraints; empty lists are kept as absent. */
@@ -154,7 +180,7 @@ public record ItineraryPreviewResponse(
             return new CriteriaInfo(contractVersion, planVersion, tripDate, startTime, endTime, startLocationId,
                 startLocationName, preferredCategoryId, fingerprint,
                 must == null || must.isEmpty() ? null : List.copyOf(must),
-                excluded == null || excluded.isEmpty() ? null : List.copyOf(excluded));
+                excluded == null || excluded.isEmpty() ? null : List.copyOf(excluded), autoStartTriedIds);
         }
 
         public CriteriaInfo(
