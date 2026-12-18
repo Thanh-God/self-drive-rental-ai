@@ -61,9 +61,16 @@ final class ChatBranchQuestions {
     private static void place(String name, String... aliases) { PLACES.put(name, List.of(aliases)); }
 
     private static final String ASKS = "(?:khong|ko|k|hong|hok|chua|ha|vay|the|nhi|a)";
-    /** "những/các/mấy chi nhánh", "chi nhánh nào / ở đâu", "danh sách chi nhánh". */
+    /** Provinces, cities or areas asked about as one group: "tỉnh", "tỉnh thành", "thành phố", "khu vực", … */
+    private static final String AREAS = "(?:nhung |cac |may )?(?:tinh(?: thanh)?|thanh pho|tp|noi|khu vuc|dia phuong|vung) nao";
+    /**
+     * "những/các/mấy chi nhánh", "chi nhánh nào / ở đâu", "danh sách chi nhánh"; CHAT-BRANCH-LIST (18/12/2026):
+     * "có chi nhánh ở những tỉnh nào", "chi nhánh nằm ở các thành phố nào", "tỉnh nào có chi nhánh".
+     */
     private static final Pattern LIST = Pattern.compile("\\b(?:nhung|cac|may|bao nhieu) chi nhanh\\b"
-        + "|\\bchi nhanh (?:nao|o dau|tai dau|o nhung dau)\\b|\\bdanh sach (?:cac )?chi nhanh\\b");
+        + "|\\bchi nhanh (?:nao|o dau|tai dau|o nhung dau)\\b|\\bdanh sach (?:cac )?chi nhanh\\b"
+        + "|\\bchi nhanh(?: (?:cua )?kdrive)?(?: (?:nam|dat|hoat dong))? (?:o|tai) " + AREAS + "\\b"
+        + "|\\b" + AREAS + " co chi nhanh\\b");
     /** "X có chi nhánh không", "có chi nhánh ở X không". */
     private static final Pattern EXISTS = Pattern.compile("\\bco chi nhanh\\b");
     /** "nhận/lấy/thuê/trả xe ở X được không". */

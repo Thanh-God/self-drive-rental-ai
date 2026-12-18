@@ -100,6 +100,30 @@ class ChatBranchQuestionsTest {
         assertTrue(branchAnswer("Hội An hay Huế có chi nhánh không").reply().startsWith("Các chi nhánh KDrive đang hoạt động:"));
     }
 
+    /**
+     * CHAT-BRANCH-LIST (18/12/2026, website): "hệ thống KDrive có chi nhánh ở những tỉnh nào" got the "no information"
+     * reply. Asking in which provinces, cities or areas the branches are is a list question too.
+     */
+    @Test
+    void askingInWhichProvincesOrCitiesListsTheActiveBranches() {
+        for (String m : List.of("hiện tại hệ thống Kdrive có chi nhánh ở những tỉnh nào",
+                "hệ thống KDrive có chi nhánh ở những tỉnh nào", "KDrive có chi nhánh ở tỉnh nào",
+                "chi nhánh KDrive nằm ở các thành phố nào", "bên bạn có chi nhánh tại những tỉnh thành nào vậy",
+                "những tỉnh nào có chi nhánh KDrive", "thành phố nào có chi nhánh của KDrive?",
+                "kdrive co chi nhanh o nhung khu vuc nao"))
+            assertTrue(branchAnswer(m).reply().startsWith("Các chi nhánh KDrive đang hoạt động:"), m);
+    }
+
+    /** The same words with a vehicle, dates or a party size are still a search, and no province makes no list. */
+    @Test
+    void provinceWordsWithASearchOrWithoutBranchesAreNotBranchQuestions() {
+        for (String m : List.of("chi nhánh ở những tỉnh nào có xe 7 chỗ", "tỉnh nào có chi nhánh còn xe trống ngày 20/01/2027",
+                "những tỉnh nào thuê xe rẻ nhất", "Đà Nẵng thuộc tỉnh nào")) {
+            var a = ask(m);
+            assertFalse(a.guards().contains(ChatService.Guard.BRANCH_QUESTION), m + " " + a.guards());
+        }
+    }
+
     @Test
     void theAnswerUsesNoAllowance() throws Exception {
         build(1);
