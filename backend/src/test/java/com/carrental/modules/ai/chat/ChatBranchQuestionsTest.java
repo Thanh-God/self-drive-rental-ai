@@ -114,6 +114,25 @@ class ChatBranchQuestionsTest {
             assertTrue(branchAnswer(m).reply().startsWith("Các chi nhánh KDrive đang hoạt động:"), m);
     }
 
+    /** CHAT-BRANCH-LIST round 2 (website): asking where KDrive itself is, without the word "chi nhánh". */
+    @Test
+    void askingWhereKDriveIsListsTheActiveBranches() {
+        for (String m : List.of("hệ thống Kdrive có ở những tỉnh nào", "những tỉnh có KDrive",
+                "KDrive có mặt ở những thành phố nào?", "các tỉnh thành nào có KDrive vậy", "kdrive hoạt động ở đâu",
+                "KDrive ở những tỉnh nào"))
+            assertTrue(branchAnswer(m).reply().startsWith("Các chi nhánh KDrive đang hoạt động:"), m);
+    }
+
+    /** Without KDrive or with a search the same province words are not a branch question. */
+    @Test
+    void provinceWordsWithoutKDriveOrWithASearchAreNotBranchQuestions() {
+        for (String m : List.of("những tỉnh nào đẹp nhất miền Trung", "KDrive có ở những tỉnh nào có xe 7 chỗ",
+                "những tỉnh có KDrive còn xe trống ngày 20/01/2027", "KDrive là gì")) {
+            var a = ask(m);
+            assertFalse(a.guards().contains(ChatService.Guard.BRANCH_QUESTION), m + " " + a.guards());
+        }
+    }
+
     /** The same words with a vehicle, dates or a party size are still a search, and no province makes no list. */
     @Test
     void provinceWordsWithASearchOrWithoutBranchesAreNotBranchQuestions() {

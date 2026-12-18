@@ -70,7 +70,11 @@ final class ChatBranchQuestions {
     private static final Pattern LIST = Pattern.compile("\\b(?:nhung|cac|may|bao nhieu) chi nhanh\\b"
         + "|\\bchi nhanh (?:nao|o dau|tai dau|o nhung dau)\\b|\\bdanh sach (?:cac )?chi nhanh\\b"
         + "|\\bchi nhanh(?: (?:cua )?kdrive)?(?: (?:nam|dat|hoat dong))? (?:o|tai) " + AREAS + "\\b"
-        + "|\\b" + AREAS + " co chi nhanh\\b");
+        + "|\\b" + AREAS + " co chi nhanh\\b"
+        // Round 2 (18/12/2026): where KDrive itself is, without "chi nhánh": "KDrive có ở những tỉnh nào",
+        // "KDrive hoạt động ở đâu", "những tỉnh có KDrive".
+        + "|\\bkdrive(?: (?:co mat|hoat dong|co))? (?:o|tai) (?:dau|nhung dau|" + AREAS + ")\\b"
+        + "|\\b(?:nhung |cac |may )?(?:tinh(?: thanh)?|thanh pho|tp|noi|khu vuc|dia phuong|vung)(?: nao)? (?:co mat|co) kdrive\\b");
     /** "X có chi nhánh không", "có chi nhánh ở X không". */
     private static final Pattern EXISTS = Pattern.compile("\\bco chi nhanh\\b");
     /** "nhận/lấy/thuê/trả xe ở X được không". */
