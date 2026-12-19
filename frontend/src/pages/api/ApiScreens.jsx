@@ -1105,6 +1105,21 @@ export function ApiNewBookingPage() {
     vehicleRequest.loading || branchesRequest.loading || routesRequest.loading;
   const loadError =
     vehicleRequest.error || branchesRequest.error || routesRequest.error;
+  const reloading = loading || licenseRequest.loading;
+  // Fetches the data again (e.g. staff just reviewed the licence) and keeps the trip on the form; the quote is checked again.
+  function reloadPage() {
+    quoteRequestGeneration.invalidate();
+    setQuote(null);
+    setQuoteInput(null);
+    setAccepted(false);
+    setReturnPolicyAccepted(false);
+    setError("");
+    setBusy(false);
+    vehicleRequest.reload();
+    branchesRequest.reload();
+    routesRequest.reload();
+    licenseRequest.reload();
+  }
   const readiness = licenseReadiness({
     loading: licenseRequest.loading,
     error: licenseRequest.error,
@@ -1118,9 +1133,14 @@ export function ApiNewBookingPage() {
       title="Chuyến đi của bạn"
       description="Chọn thời gian và nơi nhận/trả, kiểm tra báo giá rồi gửi yêu cầu thuê."
       actions={
-        <Link className="btn-secondary" to={`/vehicles${searchSuffix(params)}`}>
-          Quay lại danh sách xe
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn-secondary" onClick={reloadPage} disabled={reloading || submitting}>
+            {reloading ? "Đang tải lại..." : "Tải lại trang"}
+          </button>
+          <Link className="btn-secondary" to={`/vehicles${searchSuffix(params)}`}>
+            Quay lại danh sách xe
+          </Link>
+        </div>
       }
     >
       {pendingEmailVerification ? <Notice error>Hãy <Link className="underline" to="/verify-email">xác thực email</Link> trước khi gửi yêu cầu thuê hoặc vào luồng cọc.</Notice> : null}
