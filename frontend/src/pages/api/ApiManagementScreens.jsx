@@ -124,6 +124,44 @@ export function ApiAccountsPage() {
     }
   }
 
+  // NV8: the staff loses the branch at once; the server reads the assignment on every request.
+  async function unassignBranch(account, branchId) {
+    const branchName = branchNameMap.get(branchId) || branchId;
+    const othersActive = accounts.some(
+      (other) =>
+        other.id !== account.id &&
+        other.role === "STAFF" &&
+        other.status === "ACTIVE" &&
+        assignedBranchIdsByUser.get(other.id)?.includes(branchId),
+    );
+    const key = account.id;
+    if (inFlightRef.current.has(key)) return;
+    if (!(await confirm(
+      `Gỡ ${account.fullName} khỏi ${branchName}? Nhân viên sẽ không xử lý được đơn và xe của chi nhánh này nữa.${othersActive ? "" : " Sau khi gỡ, chi nhánh không còn nhân viên đang hoạt động nào để xác nhận, giao hoặc nhận xe."}`,
+    ))) return;
+    if (inFlightRef.current.has(key)) return;
+    inFlightRef.current.add(key);
+    setBusyIds((prev) => new Set(prev).add(key));
+    setError("");
+    setNotice("");
+    try {
+      await apiClient.delete("/admin/staff-branches", {
+        params: { userId: account.id, branchId },
+      });
+      setNotice(`Đã gỡ ${account.fullName} khỏi ${branchName}.`);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, "Không thể gỡ phân công."));
+    } finally {
+      inFlightRef.current.delete(key);
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      staffBranchesRequest.reload();
+    }
+  }
+
   async function assignBranch(event, account) {
     event.preventDefault();
     const key = `assign:${account.id}`;
@@ -259,12 +297,20 @@ export function ApiAccountsPage() {
                                 const isInactive =
                                   branch && branch.status !== "ACTIVE";
                                 return (
-                                  <Badge
-                                    key={branchId}
-                                    tone={isInactive ? "warning" : "default"}
-                                  >
-                                    {branchName}{isInactive ? " (tạm ngừng)" : ""}
-                                  </Badge>
+                                  <span key={branchId} className="inline-flex items-center gap-1">
+                                    <Badge tone={isInactive ? "warning" : "default"}>
+                                      {branchName}{isInactive ? " (tạm ngừng)" : ""}
+                                    </Badge>
+                                    <button
+                                      type="button"
+                                      className="px-1 text-sm text-red-700 underline disabled:opacity-50"
+                                      aria-label={`Gỡ ${account.fullName} khỏi ${branchName}`}
+                                      disabled={isBusy(account.id)}
+                                      onClick={() => unassignBranch(account, branchId)}
+                                    >
+                                      Gỡ
+                                    </button>
+                                  </span>
                                 );
                               });
                             })()}

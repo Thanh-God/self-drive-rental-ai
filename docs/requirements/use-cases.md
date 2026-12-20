@@ -199,14 +199,15 @@ Admin không được xem mật khẩu dạng rõ. Hệ thống chỉ lưu hash 
 ### Luồng chính
 
 1. Admin chọn nhân viên và xem danh sách chi nhánh đang được phân công.
-2. Admin thêm phân công chi nhánh cho nhân viên. Thu hồi phân công là đề xuất cần đối chiếu quyết định và hợp đồng API trước triển khai.
+2. Admin thêm phân công chi nhánh cho nhân viên, hoặc gỡ một phân công đang có sau khi xác nhận.
 3. Backend kiểm tra nhân viên tồn tại, chi nhánh hợp lệ và không vi phạm ràng buộc nghiệp vụ.
 4. Hệ thống lưu phân công; backend kiểm tra quyền vận hành theo phân công hiện hành.
 
 ### Lưu ý nghiệp vụ
 
 - Một nhân viên có thể được phân công vào nhiều chi nhánh.
-- Chính sách thu hồi phân công và xử lý đơn đang dở chưa được tự chốt trong lượt chuẩn hóa này.
+- Gỡ phân công có hiệu lực ngay: nhân viên mất quyền với đơn và xe của chi nhánh đó ở yêu cầu kế tiếp. Đơn đang dở và lịch sử thao tác giữ nguyên; nhân viên khác của chi nhánh xử lý tiếp. Giao diện cảnh báo khi đó là nhân viên đang hoạt động cuối cùng của chi nhánh.
+- Gỡ được cả khi chi nhánh đã ngừng nhận đơn hoặc tài khoản nhân viên đang bị khóa.
 - Admin không kế thừa quyền vận hành giao/nhận xe tại chi nhánh.
 
 ## 9. UC-A06 / UC-A10 — Quản lý chi nhánh và Quản lý tuyến xe

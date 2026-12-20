@@ -193,6 +193,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-025", "POST", "/admin/refunds/{id}/reconcile", "/admin/refunds/{t}/reconcile", "PROCESSING refund; VNPAY sandbox not configured", ADMIN_ONLY + "409"),
         r("API-028", "PATCH", "/admin/reviews/{id}", "/admin/reviews/{t}", "fresh visible review; hide", ADMIN_ONLY + "200"),
         r("API-030", "POST", "/admin/staff-branches", "/admin/staff-branches", "fresh unassigned staff; dn", ADMIN_ONLY + "200"),
+        r("NV8-UNASSIGN", "DELETE", "/admin/staff-branches", "/admin/staff-branches?userId={t}&branchId=dn", "fresh staff assigned to dn", ADMIN_ONLY + "200"),
         r("API-031", "POST", "/admin/vehicles", "/admin/vehicles", "new vehicle at dn", ADMIN_ONLY + "200"),
         r("API-032", "DELETE", "/admin/vehicles/{id}", "/admin/vehicles/{t}?version=0", "unused fresh vehicle", ADMIN_ONLY + "204"),
         r("NV1-CORRECT", "POST", "/admin/vehicles/{id}/spec-correction", "/admin/vehicles/{t}/spec-correction", "fresh vehicle; correct seats with reason", ADMIN_ONLY + "200"),
@@ -385,12 +386,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(119, actual.size()); assertEquals(119, declared.size());
+        assertEquals(120, actual.size()); assertEquals(120, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(53, B1.size()); assertEquals(27, B2.size()); assertEquals(33, B3.size());
+        assertEquals(53, B1.size()); assertEquals(27, B2.size()); assertEquals(34, B3.size());
         assertEquals(3, B4.size());
-        assertEquals(119, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(120, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -856,6 +857,7 @@ class EndpointAuthorizationMatrixTest {
                 body.put("hidden", true); body.put("version", 0);
             }
             case "API-030" -> { target = account(Who.SP).id; body.put("userId", target); body.put("branchId", "dn"); }
+            case "NV8-UNASSIGN" -> { target = account(Who.SP).id; jdbc.update("insert into staff_branches(user_id,branch_id) values(?,'dn')", target); }
             case "API-031", "API-033" -> {
                 var v1 = jdbc.queryForMap("select brand_id,category_id,seats,transmission from vehicles where id='v1'");
                 if (id.equals("API-033")) { target = vehicle("dn", n); body.put("version", 0); }
@@ -1015,6 +1017,7 @@ class EndpointAuthorizationMatrixTest {
             }
             case "API-028" -> { var row = jdbc.queryForMap("select hidden,moderated_by,version from reviews where id=?", target); assertEquals(Boolean.TRUE, row.get("hidden")); assertEquals(caller.id, row.get("moderated_by")); assertEquals(1L, ((Number) row.get("version")).longValue()); }
             case "API-030" -> assertEquals(1, count("select count(*) from staff_branches where user_id=? and branch_id='dn'", target));
+            case "NV8-UNASSIGN" -> { assertEquals(0, count("select count(*) from staff_branches where user_id=? and branch_id='dn'", target)); assertTrue(r.path("remainingStaff").isNumber()); }
             case "API-031", "API-033" -> {
                 String vid = id.equals("API-033") ? target : r.path("id").asText();
                 var row = jdbc.queryForMap("select name,plate,daily_price,current_branch_id,status from vehicles where id=?", vid);

@@ -106,6 +106,18 @@ import java.util.*;
   if(jdbc.queryForObject("select count(*) from staff_branches where user_id=? and branch_id=?",Long.class,userId,branch)==0)
    jdbc.update("insert into staff_branches(user_id,branch_id) values (?,?)",userId,branch);
  }
+ public record Unassigned(long remainingStaff){}
+ /**
+  * NV8: remove one assignment. Staff rights are read from staff_branches on every request, so it applies at once; bookings and
+  * past records stay. Unlike assign, a closed branch or a locked account is fine. remainingStaff counts active staff left there.
+  */
+ @Transactional public Unassigned unassign(Actor actor,String userId,String branch){
+  actor.require("ADMIN");
+  if(userId==null||userId.isBlank()||branch==null||branch.isBlank())throw DomainException.bad("Cần chọn nhân viên và chi nhánh.");
+  if(jdbc.update("delete from staff_branches where user_id=? and branch_id=?",userId,branch)==0)
+   throw new DomainException(org.springframework.http.HttpStatus.NOT_FOUND,"Nhân viên không còn được phân công tại chi nhánh này. Vui lòng tải lại.");
+  return new Unassigned(jdbc.queryForObject("select count(*) from staff_branches sb join users u on u.id=sb.user_id where sb.branch_id=? and u.role='STAFF' and u.status='ACTIVE'",Long.class,branch));
+ }
  public List<String> assignments(Actor actor){return jdbc.queryForList("select branch_id from staff_branches where user_id=?",String.class,actor.id());}
  public record StaffBranchView(String userId,String branchId){}
  public List<StaffBranchView> allStaffBranches(Actor actor){
