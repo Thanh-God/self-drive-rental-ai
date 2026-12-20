@@ -68,7 +68,7 @@ async function main() {
     check('Verification form shown', await page.getByLabel('Mã xác thực', { exact: true }).isVisible(), true);
     check('Account pending with hashed OTP', sql(`select concat(email_verification_required,':',isnull(email_verified_at),':',length(email_otp_hash),':',email_otp_attempts) from users where email=${emailSql}`), '1:1:64:0');
     // Register has no phone field; use the existing profile contract, without changing the product.
-    const profile = await req('/me/profile', 'PUT', { fullName, phone, version: registration.user.version }, registration.token);
+    const profile = await req('/me/profile', 'PUT', { fullName, phone, currentPassword: password, version: registration.user.version }, registration.token);
     check('Synthetic phone saved through profile', [profile.status, profile.body.phone === phone], [200, true]);
     // Approved contract allows login while unverified; protected operations return EMAIL_NOT_VERIFIED.
     const pendingLogin = await req('/auth/login', 'POST', { email, password });

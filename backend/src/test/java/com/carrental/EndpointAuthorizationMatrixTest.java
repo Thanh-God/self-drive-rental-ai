@@ -603,7 +603,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-093" -> Map.of("licenseNumber", "MATRIX-UPDATED", "scheme", "VN_2025", "licenseClass", "B", "expiresOn", LocalDate.now().plusYears(3).toString(), "automaticOnly", false, "version", 0);
             case "API-094" -> Map.of();
             case "API-096" -> Map.of("current", PASSWORD, "next", NEXT_PASSWORD);
-            case "API-097" -> Map.of("fullName", "Matrix updated profile", "phone", "0901234567", "version", a.version);
+            case "API-097" -> Map.of("fullName", "Matrix updated profile", "phone", "0901234567", "currentPassword", PASSWORD, "version", a.version);
             default -> throw new IllegalStateException("Missing mutation " + c);
         };
         MockHttpServletRequestBuilder request;

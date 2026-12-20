@@ -2634,6 +2634,7 @@ export function ApiProfilePage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [phoneChanged, setPhoneChanged] = useState(false);
   const profile = profileRequest.data || {};
   const license = licenseRequest.data;
   const schemeInitialized = useRef(false);
@@ -2667,25 +2668,37 @@ export function ApiProfilePage() {
     setError("");
     setMessage("");
     setBusy(true);
-    const form = new FormData(event.currentTarget);
+    const profileForm = event.currentTarget;
+    const form = new FormData(profileForm);
     try {
       const phone = String(form.get("phone") || "").trim().replace(/[\s-]/g, "");
       if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) {
         setError("Số điện thoại cần 7–15 chữ số, có thể bắt đầu bằng +.");
         return;
       }
+      // NV2: changing the phone needs the current password; a name edit alone does not.
+      const currentPassword = String(form.get("currentPassword") || "");
+      const changesPhone = phone !== (profile.phone || "");
+      if (changesPhone && !currentPassword) {
+        setError("Nhập mật khẩu hiện tại để đổi số điện thoại.");
+        return;
+      }
       const updatedProfile = await updateProfile({
         fullName: String(form.get("fullName") || ""),
         phone,
+        ...(changesPhone ? { currentPassword } : {}),
         version: profile.version,
       });
       if (getStoredToken() !== token) return;
       refreshUser(updatedProfile);
+      setPhoneChanged(false);
       setMessage("Đã cập nhật hồ sơ.");
       profileRequest.reload();
     } catch (requestError) {
       if (getStoredToken() !== token) return;
       setError(getErrorMessage(requestError, "Không thể cập nhật hồ sơ."));
+      const passwordInput = profileForm.querySelector('[name="currentPassword"]');
+      if (passwordInput) passwordInput.value = "";
     } finally {
       writeInFlight.current = false;
       setBusy(false);
@@ -2807,9 +2820,11 @@ export function ApiProfilePage() {
                       defaultValue={profile.fullName || ""}
                     />
                   </Field>
-                  <Field label="Email">
-                    <input readOnly value={profile.email || ""} />
-                  </Field>
+                  <div className="text-sm">
+                    <p className="font-medium text-slate-700">Email</p>
+                    <p className="mt-1 break-words text-base" data-testid="profile-email">{profile.email || ""}</p>
+                    <p className="mt-1 text-slate-600">Email dùng để đăng nhập, không thay đổi được.</p>
+                  </div>
                   <Field label="Số điện thoại" hint="7–15 chữ số, có thể bắt đầu bằng +; chỉ kiểm tra định dạng, chưa xác minh sở hữu.">
                     <input
                       name="phone"
@@ -2818,8 +2833,12 @@ export function ApiProfilePage() {
                       pattern="[+0-9 -]*"
                       maxLength={20}
                       defaultValue={profile.phone || ""}
+                      onChange={(event) => setPhoneChanged(event.target.value.trim().replace(/[\s-]/g, "") !== (profile.phone || ""))}
                     />
                   </Field>
+                  {phoneChanged ? (
+                    <PasswordField label="Mật khẩu hiện tại (để đổi số điện thoại)" name="currentPassword" required maxLength={72} autoComplete="current-password" />
+                  ) : null}
                   <button className="btn" disabled={busy}>
                     Lưu hồ sơ
                   </button>
@@ -2913,7 +2932,7 @@ export function ApiProfilePage() {
             },
             {
               id: "security",
-              label: "Bảo mật",
+              label: "Đổi mật khẩu",
               content: (
                 <div className="max-w-2xl">
                 <form className="panel space-y-4" onSubmit={changePassword}>

@@ -16,7 +16,7 @@ USER có thể mở [hành trình một ngày](../modules/ai-itinerary.md) từ 
 
 Đăng ký gồm họ tên, email, mật khẩu và tạo role USER. Email chuẩn hóa/kiểm trùng tại backend. Mật khẩu mới ít nhất 8 ký tự, có hoa/thường/số/ký tự đặc biệt, tối đa 72 byte UTF-8 và không thuộc danh sách phổ biến; tài khoản cũ giữ mật khẩu hiện có. Form có autocomplete, hiện/ẩn mật khẩu và giới hạn gửi request.
 
-Hồ sơ sửa họ tên, số điện thoại và GPLX; email chỉ đọc. Điện thoại 7–15 chữ số, có thể bắt đầu bằng +; đây là kiểm tra định dạng, không xác minh sở hữu số. GPLX theo hệ/hạng/hộp số, còn hạn đến hết thuê; Staff đối chiếu bản gốc trước giao.
+Hồ sơ sửa họ tên, số điện thoại và GPLX; email là tên đăng nhập nên chỉ hiển thị. Đổi số điện thoại phải nhập mật khẩu hiện tại; không đổi được họ tên khi còn đơn chờ xác nhận chưa hết hạn, đã xác nhận, đang thuê hoặc đã nhận trả chưa hoàn tất. Điện thoại 7–15 chữ số, có thể bắt đầu bằng +; đây là kiểm tra định dạng, không xác minh sở hữu số. GPLX theo hệ/hạng/hộp số, còn hạn đến hết thuê; Staff đối chiếu bản gốc trước giao.
 
 Hồ sơ API có khu vực tải hai mặt ảnh GPLX sau khi lưu thông tin bằng. Thiếu ảnh không gửi được yêu cầu thuê; báo giá vẫn kiểm tra tương thích như trước. Khách xem lại ảnh riêng tư và nhận xét yêu cầu bổ sung. Staff chi nhánh nhận kiểm tra ảnh qua chi tiết đơn trước xác nhận; kết quả này không thay đối chiếu bản gốc. Thay ảnh/thông tin đặt lại kết quả kiểm tra. Xem [quy tắc ảnh GPLX](../modules/license-photos.md).
 
@@ -38,7 +38,7 @@ Trang dài được chia tab (component `components/common/Tabs.jsx`: tablist/ta
 
 - Chi tiết đơn của khách: "Thông tin đơn thuê" và "Lộ trình chuyến đi" (chỉ khi đơn chờ xác nhận/đã xác nhận/đang thuê).
 - Chi tiết đơn của Staff/Admin: "Tổng quan", "Thanh toán", "Giao–nhận & GPLX" (khi có GPLX khách hoặc biên bản), "Sự cố". Trạng thái, cảnh báo lịch và cột thao tác (chuyển trạng thái, biên nhận trả, thông báo phân công) luôn hiển thị ngoài tab.
-- Hồ sơ: "Hồ sơ", "GPLX", "Bảo mật"; mở từ báo giá (`returnTo`) hoặc `?tab=license` vào thẳng GPLX, `?tab=security` vào Bảo mật.
+- Hồ sơ: "Hồ sơ", "GPLX", "Đổi mật khẩu"; mở từ báo giá (`returnTo`) hoặc `?tab=license` vào thẳng GPLX, `?tab=security` vào Đổi mật khẩu.
 - Lập hành trình: "Kế hoạch tham quan" và "Lộ trình chuyến đi".
 
 ## Hủy đơn và quy tắc hoàn cọc
