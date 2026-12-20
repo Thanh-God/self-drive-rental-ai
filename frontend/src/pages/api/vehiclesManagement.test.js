@@ -104,7 +104,7 @@ before(async () => {
   ({ default: apiClient } = await viteServer.ssrLoadModule("/src/api/client.js"));
 });
 
-const vehicle = { id: "new", name: "Xe mới", plate: "TEST-01", seats: 5, transmission: "AUTO", currentBranchId: "long-branch-id", homeBranchId: "long-branch-id", dailyPrice: 500000, status: "ACTIVE", version: 4 };
+const vehicle = { brandId: "brand", categoryId: "category", id: "new", name: "Xe mới", plate: "TEST-01", seats: 5, transmission: "AUTO", currentBranchId: "long-branch-id", homeBranchId: "long-branch-id", dailyPrice: 500000, status: "ACTIVE", version: 4 };
 async function loaded(customVehicles = [vehicle], customBranches = [{ id: "long-branch-id", name: "Chi nhánh thử nghiệm", status: "ACTIVE" }], props = {}) {
   resetRequests();
   const container = await mount(props);
@@ -201,6 +201,7 @@ test("P0-2: create201 transitions to edit mode, requests image and amenity witho
   await act(async () => { const selects = container.querySelectorAll("form select"); setSelectValue(selects[0], "brand"); setSelectValue(selects[1], "category"); });
   const createBtn = button(container, "Tạo xe");
   assert.ok(createBtn);
+  await act(async () => container.querySelector('input[type="checkbox"]').click());
   await act(async () => createBtn.click());
 
   const postReq = take("/admin/vehicles", "post");
@@ -280,6 +281,7 @@ test("P0-2: create400/409/500 does not fake success and does not open image/amen
   });
 
   await act(async () => { const selects = container.querySelectorAll("form select"); setSelectValue(selects[0], "brand"); setSelectValue(selects[1], "category"); });
+  await act(async () => container.querySelector('input[type="checkbox"]').click());
   await act(async () => button(container, "Tạo xe").click());
   const postReq = take("/admin/vehicles", "post");
   await act(async () => reject(postReq, 400, { message: "Biển số xe đã được đăng ký" }));
@@ -375,4 +377,89 @@ after(async () => {
     else delete globalThis[name];
   }
   dom?.window.close();
+});
+
+
+test("registration facts require attestation on create and are disabled on edit", async () => {
+  const container = await loaded();
+  const checkbox = container.querySelector('input[type="checkbox"]');
+  assert.ok(checkbox); assert.equal(checkbox.required, true);
+  assert.match(container.textContent, /Đã đối chiếu thông số với giấy đăng ký xe/);
+  await act(async () => button(container, "Chỉnh sửa").click());
+  const form = container.querySelector("form");
+  for (const label of ["Biển số", "Hãng xe", "Loại xe", "Số chỗ", "Hộp số"]) {
+    const field = [...form.querySelectorAll("label")].find(item => item.textContent.includes(label));
+    assert.ok(field.querySelector("input, select").disabled, label);
+  }
+  assert.match(container.textContent, /Theo giấy đăng ký xe/);
+  assert.ok(button(container, "Đính chính"));
+  await unmountAll();
+});
+
+
+function correctionForm(container) { return container.querySelector('form[aria-label="Đính chính thông số xe"]'); }
+async function openCorrection(container) {
+  await act(async () => button(container, "Chỉnh sửa").click());
+  await act(async () => button(container, "Đính chính").click());
+  await act(async () => resolve(take("/admin/vehicles/new/spec-corrections"), []));
+  const form = correctionForm(container);
+  await act(async () => {
+    setInputValue(form.querySelector('input[type="number"]'), "7");
+    setInputValue(form.querySelector("textarea"), "Đối chiếu bản gốc");
+  });
+  return form;
+}
+
+test("correction requires confirmation, cancellation sends no request, success refreshes specs/version/history", async () => {
+  const container = await loaded();
+  await openCorrection(container);
+  await act(async () => button(container, "Lưu đính chính").click());
+  assert.equal(requests.filter(item => item.config.method === "post").length, 0);
+  const dialog = container.querySelector('[role="dialog"]');
+  assert.match(dialog.textContent, /Đối chiếu bản gốc/);
+  await act(async () => button(dialog, "Hủy").click());
+  assert.equal(requests.filter(item => item.config.method === "post").length, 0);
+  await act(async () => button(container, "Lưu đính chính").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const request = take("/admin/vehicles/new/spec-correction", "post");
+  const payload = JSON.parse(request.config.data);
+  assert.deepEqual(payload, { plate: "TEST-01", brandId: "brand", categoryId: "category", seats: 7, transmission: "AUTO", reason: "Đối chiếu bản gốc", expectedVersion: 4 });
+  assert.equal(button(container, "Chỉnh sửa").disabled, true);
+  const updated = { ...vehicle, seats: 7, version: 5 };
+  await act(async () => resolve(request, updated));
+  await act(async () => resolve(take("/vehicles"), [updated]));
+  const historyRequests = requests.filter(item => !item.claimed && item.config.url === "/admin/vehicles/new/spec-corrections");
+  assert.ok(historyRequests.length);
+  await act(async () => { for (const r of historyRequests) { r.claimed = true; resolve(r, [{ at: "2026-12-20T03:00:00Z", actorId: "admin", actorName: "Quản trị viên", reason: payload.reason, before: { ...vehicle, brandId: "old-brand" }, after: updated }]); } });
+  assert.match(container.textContent, /Đã đính chính thông số xe/);
+  const history = container.querySelector('[aria-label="Lịch sử đính chính"]');
+  assert.match(history.textContent, /Quản trị viên/);
+  assert.match(history.textContent, /10:00:00/);
+  assert.match(history.textContent, /Số chỗ: 5 → 7/);
+  assert.match(history.textContent, /Hãng xe: old-brand → Hãng thử/);
+  await act(async () => button(container, "Thông tin xe").click());
+  const info = container.querySelector("form");
+  assert.equal(info.querySelector('input[type="number"]').value, "7");
+  await act(async () => button(container, "Lưu thay đổi").click());
+  assert.equal(JSON.parse(take("/admin/vehicles/new", "put").config.data).version, 5);
+  await unmountAll();
+});
+
+test("correction blank reason and server conflict preserve draft and never show success", async () => {
+  const container = await loaded();
+  const form = await openCorrection(container);
+  await act(async () => setInputValue(form.querySelector("textarea"), "   "));
+  await act(async () => button(container, "Lưu đính chính").click());
+  assert.equal(requests.filter(item => item.config.method === "post").length, 0);
+  assert.match(container.textContent, /Vui lòng ghi lý do/);
+  await act(async () => setInputValue(form.querySelector("textarea"), "Kiểm tra giấy tờ"));
+  await act(async () => button(container, "Lưu đính chính").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  await act(async () => reject(take("/admin/vehicles/new/spec-correction", "post"), 409, { message: "Xe còn đơn chưa kết thúc nên chưa thể đính chính thông số." }));
+  assert.match(container.textContent, /Xe còn đơn chưa kết thúc/);
+  assert.doesNotMatch(container.textContent, /Đã đính chính/);
+  assert.equal(correctionForm(container).querySelector("textarea").value, "Kiểm tra giấy tờ");
+  assert.equal(correctionForm(container).querySelector('input[type="number"]').value, "7");
+  assert.equal(button(container, "Chỉnh sửa").disabled, false);
+  await unmountAll();
 });

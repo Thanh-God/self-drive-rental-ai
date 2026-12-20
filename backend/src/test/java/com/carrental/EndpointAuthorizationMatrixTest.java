@@ -80,6 +80,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-026", "GET", "/admin/reports/operations", "/admin/reports/operations?from={from}&to={to}", "report", "401 401 403 403 403 403 403 403 200"),
         r("API-027", "GET", "/admin/reviews", "/admin/reviews", "reviews", "401 401 403 403 403 403 403 403 200"),
         r("API-029", "GET", "/admin/staff-branches", "/admin/staff-branches", "assignments", "401 401 403 403 403 403 403 403 200"),
+        r("NV1-HISTORY", "GET", "/admin/vehicles/{id}/spec-corrections", "/admin/vehicles/v1/spec-corrections", "vehicle spec history", "401 401 403 403 403 403 403 403 200"),
         r("API-034", "GET", "/admin/vehicles/{id}/amenities", "/admin/vehicles/v1/amenities", "amenities", "401 401 403 403 403 403 403 403 200"),
         r("API-036", "GET", "/admin/vehicles/{vehicleId}/images", "/admin/vehicles/v1/images", "images", "401 401 403 403 403 403 403 403 200"),
         r("API-040", "GET", "/admin/{kind:vehicle-brands|vehicle-categories|amenities}", "/admin/vehicle-brands", "brands", "401 401 403 403 403 403 403 403 200"),
@@ -194,6 +195,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-030", "POST", "/admin/staff-branches", "/admin/staff-branches", "fresh unassigned staff; dn", ADMIN_ONLY + "200"),
         r("API-031", "POST", "/admin/vehicles", "/admin/vehicles", "new vehicle at dn", ADMIN_ONLY + "200"),
         r("API-032", "DELETE", "/admin/vehicles/{id}", "/admin/vehicles/{t}?version=0", "unused fresh vehicle", ADMIN_ONLY + "204"),
+        r("NV1-CORRECT", "POST", "/admin/vehicles/{id}/spec-correction", "/admin/vehicles/{t}/spec-correction", "fresh vehicle; correct seats with reason", ADMIN_ONLY + "200"),
         r("API-033", "PUT", "/admin/vehicles/{id}", "/admin/vehicles/{t}", "fresh vehicle; rename and reprice", ADMIN_ONLY + "200"),
         r("API-035", "PUT", "/admin/vehicles/{id}/amenities", "/admin/vehicles/{t}/amenities", "fresh vehicle and amenity; current revision", ADMIN_ONLY + "200"),
         r("API-037", "POST", "/admin/vehicles/{vehicleId}/images", "/admin/vehicles/{t}/images", "fresh vehicle; https image", ADMIN_ONLY + "201"),
@@ -383,12 +385,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(117, actual.size()); assertEquals(117, declared.size());
+        assertEquals(119, actual.size()); assertEquals(119, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(52, B1.size()); assertEquals(27, B2.size()); assertEquals(32, B3.size());
+        assertEquals(53, B1.size()); assertEquals(27, B2.size()); assertEquals(33, B3.size());
         assertEquals(3, B4.size());
-        assertEquals(117, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(119, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -523,6 +525,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-026" -> { assertEquals(fixture.get("from"), b.path("fromDate").asText()); assertEquals("Asia/Ho_Chi_Minh", b.path("timeZone").asText()); }
             case "API-027", "API-105" -> { assertTrue(b.isArray()); assertTrue(has(b, "content", "Matrix review")); }
             case "API-029" -> assertTrue(has(b, "userId", actors.get(Who.SP).id));
+            case "NV1-HISTORY" -> { assertTrue(b.isArray()); assertTrue(b.isEmpty()); }
             case "API-034" -> { assertTrue(b.path("amenities").isArray()); assertFalse(b.path("revision").asText().isBlank()); }
             case "API-036" -> { assertTrue(b.path("images").isArray()); assertFalse(b.path("revision").asText().isBlank()); }
             case "API-040" -> { assertTrue(b.isArray()); assertFalse(b.isEmpty()); assertTrue(b.get(0).hasNonNull("name")); }
@@ -861,6 +864,13 @@ class EndpointAuthorizationMatrixTest {
                 body.put("seats", v1.get("seats")); body.put("transmission", v1.get("transmission")); body.put("dailyPrice", 700000);
                 body.put("status", "ACTIVE"); body.put("description", "Matrix synthetic vehicle");
             }
+            case "NV1-CORRECT" -> {
+                target = vehicle("dn", n);
+                var v = jdbc.queryForMap("select plate,brand_id,category_id,seats,transmission from vehicles where id=?", target);
+                body.put("plate", v.get("plate")); body.put("brandId", v.get("brand_id")); body.put("categoryId", v.get("category_id"));
+                body.put("seats", ((Number)v.get("seats")).intValue() == 7 ? 5 : 7); body.put("transmission", v.get("transmission"));
+                body.put("reason", "Registration checked"); body.put("expectedVersion", 0);
+            }
             case "API-032" -> target = vehicle("dn", n);
             case "API-035" -> {
                 target = vehicle("dn", n); image = UUID.randomUUID().toString();
@@ -1010,6 +1020,12 @@ class EndpointAuthorizationMatrixTest {
                 var row = jdbc.queryForMap("select name,plate,daily_price,current_branch_id,status from vehicles where id=?", vid);
                 assertEquals(body.get("name"), row.get("name")); assertEquals(body.get("plate"), row.get("plate")); assertEquals(700000L, ((Number) row.get("daily_price")).longValue());
                 assertEquals("dn", row.get("current_branch_id")); assertEquals("ACTIVE", row.get("status"));
+            }
+            case "NV1-CORRECT" -> {
+                assertEquals(body.get("seats"), jdbc.queryForObject("select seats from vehicles where id=?", Integer.class, target));
+                assertEquals(1L, jdbc.queryForObject("select version from vehicles where id=?", Long.class, target));
+                var history = json.readTree(jdbc.queryForObject("select spec_history from vehicles where id=?", String.class, target));
+                assertEquals(1, history.size()); assertEquals("Registration checked", history.get(0).path("reason").asText());
             }
             case "API-032" -> assertEquals(0, count("select count(*) from vehicles where id=?", target));
             case "API-035" -> assertEquals(List.of(image), jdbc.queryForList("select amenity_id from vehicle_amenities where vehicle_id=?", String.class, target));

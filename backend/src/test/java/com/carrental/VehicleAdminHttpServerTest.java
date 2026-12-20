@@ -111,7 +111,7 @@ class VehicleAdminHttpServerTest {
    assertEquals(409,pending.get().get(10,TimeUnit.SECONDS));assertEquals("Committed update",rows(id).get("name"));
   }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
  }
- @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
+ @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
  @Test void bookingCommittedWhileVehicleLockedBlocksWaitingDelete()throws Exception{
   var v=create();String id=(String)v.get("id");links(id);var executor=Executors.newSingleThreadExecutor();CountDownLatch started=new CountDownLatch(1);java.util.concurrent.atomic.AtomicReference<Future<Integer>> pending=new java.util.concurrent.atomic.AtomicReference<>();
   try{
@@ -120,6 +120,76 @@ class VehicleAdminHttpServerTest {
     try{assertTrue(started.await(5,TimeUnit.SECONDS));assertNativeVehicleLockWait();assertThrows(TimeoutException.class,()->pending.get().get(300,TimeUnit.MILLISECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException(e);}
    });
    assertEquals(409,pending.get().get(10,TimeUnit.SECONDS));assertEquals(1,jdbc.queryForObject("select count(*) from bookings where vehicle_id=?",Integer.class,id));assertEquals(1,jdbc.queryForObject("select count(*) from vehicle_images where vehicle_id=?",Integer.class,id));assertEquals(1,jdbc.queryForObject("select count(*) from vehicle_amenities where vehicle_id=?",Integer.class,id));
+  }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
+ }
+
+ Map<String,Object> correction(Map<String,Object> v){
+  var body=new HashMap<String,Object>();for(String key:List.of("plate","brandId","categoryId","seats","transmission"))body.put(key,v.get(key));
+  body.put("seats",7);body.put("reason","Đối chiếu giấy đăng ký");body.put("expectedVersion",v.get("version"));return body;
+ }
+ ResponseEntity<Map> correct(Map<String,Object> v,Map<String,Object> body){return call(HttpMethod.POST,"/admin/vehicles/"+v.get("id")+"/spec-correction",body,token("demo-admin"));}
+ @Test void registrationFactsLockedButPriceEditable(){
+  var v=create();String id=(String)v.get("id");var before=rows(id);
+  for(var entry:Map.of("plate","DIFFERENT","brandId","other","categoryId","other","seats",7,"transmission","MANUAL").entrySet()){
+   var edit=new HashMap<>(v);edit.put(entry.getKey(),entry.getValue());edit.put("dailyPrice",600000);
+   var result=call(HttpMethod.PUT,"/admin/vehicles/"+id,edit,token("demo-admin"));assertEquals(400,result.getStatusCode().value());assertTrue(result.getBody().get("message").toString().contains("đã khóa"));assertEquals(before,rows(id));
+  }
+  var edit=new HashMap<>(v);edit.put("dailyPrice",600000);edit.put("plate","  "+v.get("plate").toString().toLowerCase(Locale.ROOT)+"  ");
+  assertEquals(200,call(HttpMethod.PUT,"/admin/vehicles/"+id,edit,token("demo-admin")).getStatusCode().value());assertEquals(600000L,((Number)rows(id).get("daily_price")).longValue());
+  edit.put("seats",7);assertEquals(409,call(HttpMethod.PUT,"/admin/vehicles/"+id,edit,token("demo-admin")).getStatusCode().value());
+ }
+ @Test void correctionAppendsPrivateHistoryAndNormalizesPlate(){
+  var v=create();String id=(String)v.get("id");var body=correction(v);body.put("plate"," nv1-"+UUID.randomUUID().toString().substring(0,8)+" ");
+  var result=correct(v,body);assertEquals(200,result.getStatusCode().value());assertEquals(7,result.getBody().get("seats"));assertEquals(1,((Number)result.getBody().get("version")).intValue());
+  assertEquals(body.get("plate").toString().strip().toUpperCase(Locale.ROOT),result.getBody().get("plate"));
+  HttpHeaders headers=new HttpHeaders();headers.setBearerAuth(token("demo-admin"));
+  var history=http.exchange("/api/v1/admin/vehicles/"+id+"/spec-corrections",HttpMethod.GET,new HttpEntity<>(headers),List.class);
+  assertEquals(200,history.getStatusCode().value());assertEquals(1,history.getBody().size());var first=(Map)history.getBody().getFirst();
+  assertEquals("demo-admin",first.get("actorId"));assertEquals(accounts.require("demo-admin").fullName,first.get("actorName"));assertEquals(body.get("reason"),first.get("reason"));assertNotNull(first.get("at"));
+  assertEquals(5,((Map)first.get("before")).get("seats"));assertEquals(7,((Map)first.get("after")).get("seats"));assertEquals(v.get("plate"),((Map)first.get("before")).get("plate"));
+  var second=correction(result.getBody());second.put("seats",9);second.put("reason","Đính chính lần hai");assertEquals(200,correct(v,second).getStatusCode().value());
+  var all=http.exchange("/api/v1/admin/vehicles/"+id+"/spec-corrections",HttpMethod.GET,new HttpEntity<>(headers),List.class).getBody();assertEquals(2,all.size());assertEquals(first,all.get(1));assertEquals("Đính chính lần hai",((Map)all.getFirst()).get("reason"));
+  var publicView=call(HttpMethod.GET,"/vehicles/"+id,null,null).getBody();assertFalse(publicView.containsKey("specHistory"));assertFalse(publicView.containsKey("spec_history"));assertFalse(publicView.containsKey("reason"));
+  assertTrue(rows(id).get("spec_history").toString().contains("Đối chiếu"));
+ }
+ @Test void correctionValidationPermissionsAndDuplicatePlateDoNotWrite(){
+  var v=create();String id=(String)v.get("id"),path="/admin/vehicles/"+id+"/spec-correction";var before=rows(id);
+  for(String actor:List.of("demo-staff-dn","demo-user")){
+   assertEquals(403,call(HttpMethod.POST,path,correction(v),token(actor)).getStatusCode().value());
+   assertEquals(403,call(HttpMethod.GET,path+"s",null,token(actor)).getStatusCode().value());
+  }
+  for(String key:List.of("plate","brandId","categoryId","seats","transmission","reason","expectedVersion")){
+   var body=correction(v);body.remove(key);assertEquals(400,correct(v,body).getStatusCode().value(),key);
+  }
+  for(var entry:List.of(Map.entry("reason","  "),Map.entry("reason","x".repeat(501)),Map.entry("seats",2.5),Map.entry("expectedVersion",0.5),Map.entry("expectedVersion",-1),Map.entry("seats",1),Map.entry("seats",10),Map.entry("plate"," "),Map.entry("plate","x".repeat(21)),Map.entry("brandId","missing"),Map.entry("categoryId","missing"),Map.entry("transmission","OTHER"))){
+   var body=correction(v);body.put(entry.getKey(),entry.getValue());assertEquals(400,correct(v,body).getStatusCode().value(),entry.toString());
+  }
+  var same=correction(v);same.put("seats",5);same.put("plate"," "+v.get("plate").toString().toLowerCase(Locale.ROOT)+" ");assertEquals(400,correct(v,same).getStatusCode().value());
+  var stale=correction(v);stale.put("expectedVersion",99);assertEquals(409,correct(v,stale).getStatusCode().value());
+  var other=create();var duplicate=correction(v);duplicate.put("plate",other.get("plate"));var conflict=correct(v,duplicate);assertEquals(409,conflict.getStatusCode().value());assertTrue(conflict.getBody().get("message").toString().contains("Biển số"));
+  assertEquals(409,call(HttpMethod.POST,"/admin/vehicles",other,token("demo-admin")).getStatusCode().value());assertEquals(before,rows(id));
+ }
+ @Test void correctionBookingStatusesAndExpiryBoundary(){
+  var now=java.time.Instant.parse("2026-12-20T03:00:00Z");org.mockito.Mockito.doReturn(now).when(clock).instant();
+  try{
+   for(String status:List.of("CONFIRMED","IN_PROGRESS","RETURNED","PENDING","CANCELLED","REJECTED","COMPLETED","EXPIRED")){
+    var v=create();String id=(String)v.get("id");booking(id,status);jdbc.update("update bookings set expires_at=? where vehicle_id=?",java.time.LocalDateTime.ofInstant(now.plusSeconds(60),java.time.ZoneOffset.UTC),id);var before=rows(id);
+    boolean blocked=Set.of("CONFIRMED","IN_PROGRESS","RETURNED","PENDING").contains(status);var response=correct(v,correction(v));assertEquals(blocked?409:200,response.getStatusCode().value(),status);
+    if(blocked){assertEquals("Xe còn đơn chưa kết thúc nên chưa thể đính chính thông số.",response.getBody().get("message"));assertEquals(before,rows(id));}
+   }
+   for(long seconds:List.of(-1L,0L)){var v=create();booking((String)v.get("id"),"PENDING");jdbc.update("update bookings set expires_at=? where vehicle_id=?",java.time.LocalDateTime.ofInstant(now.plusSeconds(seconds),java.time.ZoneOffset.UTC),v.get("id"));assertEquals(200,correct(v,correction(v)).getStatusCode().value());}
+  }finally{org.mockito.Mockito.reset(clock);}
+ }
+
+ @Test void bookingCommittedUnderVehicleLockIsSeenByWaitingCorrection()throws Exception{
+  var v=create();String id=(String)v.get("id");var before=rows(id);var executor=Executors.newSingleThreadExecutor();CountDownLatch started=new CountDownLatch(1);
+  java.util.concurrent.atomic.AtomicReference<Future<ResponseEntity<Map>>> pending=new java.util.concurrent.atomic.AtomicReference<>();
+  try{
+   tx.executeWithoutResult(ignored->{vehicles.lock(id);booking(id,"CONFIRMED");
+    pending.set(executor.submit(()->{started.countDown();return correct(v,correction(v));}));
+    try{assertTrue(started.await(5,TimeUnit.SECONDS));assertNativeVehicleLockWait();assertThrows(TimeoutException.class,()->pending.get().get(300,TimeUnit.MILLISECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException(e);}
+   });
+   var result=pending.get().get(10,TimeUnit.SECONDS);assertEquals(409,result.getStatusCode().value());assertEquals("Xe còn đơn chưa kết thúc nên chưa thể đính chính thông số.",result.getBody().get("message"));assertEquals(before,rows(id));
   }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
  }
 }

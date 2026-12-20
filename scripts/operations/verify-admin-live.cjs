@@ -27,6 +27,7 @@ async function main(){
   await p.goto(base+'/admin/vehicles');await p.getByLabel('Tên xe',{exact:true}).fill('ADM UI Vehicle');await p.getByLabel('Biển số',{exact:true}).fill('ADM-UI-001');await p.getByLabel('Giá/ngày (VND)',{exact:true}).fill('600000');
   // TS1-D: brand and category are required since the catalog work; the seed has Toyota/Sedan.
   await p.getByLabel('Hãng xe',{exact:true}).selectOption('toyota');await p.getByLabel('Loại xe',{exact:true}).selectOption('sedan');
+  await p.getByLabel('Đã đối chiếu thông số với giấy đăng ký xe',{exact:true}).check();
   const createdResponse=await responseClick('Tạo xe','/admin/vehicles','POST');check('UI creates actual vehicle',createdResponse.status(),200);const created=await createdResponse.json();
   await p.getByRole('tab',{name:'Hình ảnh',exact:true}).waitFor();await p.getByLabel('URL ảnh xe',{exact:true}).fill('https://example.org/admin-fixture.jpg');await p.getByLabel('Tác giả / nguồn / giấy phép',{exact:true}).fill('Synthetic fixture reference; not production media');
   check('UI image save',(await responseClick('Thêm ảnh xe','/images','POST')).status(),201);

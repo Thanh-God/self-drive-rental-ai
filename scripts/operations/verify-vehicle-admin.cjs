@@ -16,7 +16,7 @@ async function main(){
   await page.getByLabel('Tên xe',{exact:true}).fill(name);await page.getByLabel('Biển số',{exact:true}).fill(plate);await page.getByLabel('Giá/ngày (VND)',{exact:true}).fill('700000');
   // P4-M4.4: brand and category became required with the catalog (C9/C10); pick the first real option of each.
   await page.getByLabel('Hãng xe',{exact:true}).selectOption({index:1});await page.getByLabel('Loại xe',{exact:true}).selectOption({index:1});
-  const created=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/admin/vehicles'));await page.getByRole('button',{name:'Tạo xe',exact:true}).click();const createdResponse=await created;check('Create success',createdResponse.status(),200);const vehicle=await createdResponse.json();await page.locator('article').first().getByRole('heading',{name,exact:true}).waitFor();check('Created timestamp supplied',Boolean(vehicle.createdAt));
+  const created=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/admin/vehicles'));await page.getByLabel('Đã đối chiếu thông số với giấy đăng ký xe',{exact:true}).check();await page.getByRole('button',{name:'Tạo xe',exact:true}).click();const createdResponse=await created;check('Create success',createdResponse.status(),200);const vehicle=await createdResponse.json();await page.locator('article').first().getByRole('heading',{name,exact:true}).waitFor();check('Created timestamp supplied',Boolean(vehicle.createdAt));
   await page.reload();await page.locator('article').first().getByRole('heading',{name,exact:true}).waitFor();check('New first survives reload',true);
   for(const width of [1280,1440]){
    await page.setViewportSize({width,height:1000});

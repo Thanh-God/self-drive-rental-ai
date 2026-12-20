@@ -19,7 +19,7 @@ def configure(plan, call, record, asset_root=None):
     assignments = call("GET", "/admin/staff-branches")
     edits = []
     # Preflight every amendment before mutation; do not move vehicles or touch price/status.
-    for kind, rows, allowed in [("vehicles", vehicles, {"name", "plate", "description"}), ("branches", branches, {"name", "address"})]:
+    for kind, rows, allowed in [("vehicles", vehicles, {"name", "description"}), ("branches", branches, {"name", "address"})]:
         for edit in plan.get(kind, []):
             expected, changes = edit["expected"], edit["changes"]
             if not changes or not set(changes) <= allowed or "version" not in expected or "id" not in expected:

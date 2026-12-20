@@ -46,6 +46,12 @@ public class BookingService {
         repo = r; vehicles = v; branches = b; licenses = l; accounts = a; jdbc = j; clock = c; this.returnPolicies = returnPolicies;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean blocksVehicleSpecCorrection(String vehicleId) {
+        Instant now = clock.instant();
+        return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> UnfinishedBookings.unfinished(booking, now));
+    }
+
     public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted) {
         public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate) {
             this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, null, null);

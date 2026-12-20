@@ -171,3 +171,7 @@ V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê cò
 ## V18 — Thông báo vi phạm
 
 [V18](../../backend/src/main/resources/db/migration/V18__violation_notices.sql) thêm vào `incident_cases`: `notice_number`, `issuing_authority`, `violation_act`, `fine_amount` (BIGINT), `fine_due_date` (DATE), `fine_payment_status`, `fine_payment_evidence`, `email_sent_at` (TIMESTAMP(6)). Hồ sơ cũ giữ tất cả cột mới null. CHECK yêu cầu thông báo chỉ thuộc VIOLATION, đủ trường, tiền dương, trạng thái UNPAID/CUSTOMER_PAID/COMPANY_PAID; đã nộp phải có căn cứ. Không thêm bảng hoặc FK: vẫn 30 bảng gồm Flyway history, 51 FK. [Luồng nghiệp vụ và API](../modules/violation-notices.md). Hibernate tiếp tục validate; V1–V17 không đổi.
+
+## V21 — Lịch sử đính chính thông số xe
+
+`V21__vehicle_spec_history.sql` thêm `vehicles.spec_history TEXT NULL`, giữ nguyên số bảng và khóa ngoại. Xe cũ có giá trị NULL, API lịch sử trả mảng rỗng. Sau đính chính, cột chứa mảng JSON nối thêm theo thứ tự thực hiện: `at` (UTC), `actorId`, `actorName`, `reason`, `before` và `after` (biển số, hãng, loại, số chỗ, hộp số). Thao tác ghi thông số và lịch sử cùng transaction dưới khóa xe. Không trả cột này trong view xe công khai. Chi tiết quyền/điều kiện tại [Quản lý xe](../modules/vehicle-management.md).

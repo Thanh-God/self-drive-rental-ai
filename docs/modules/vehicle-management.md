@@ -7,3 +7,20 @@ Admin có thể xóa xe chưa có đơn thuê qua `DELETE /api/v1/admin/vehicles
 Khóa ngoại giữ mọi đơn thuê, kể cả đơn hủy hoặc hoàn tất. Xe đã có đơn hoặc dữ liệu tham chiếu bị từ chối409; các liên kết ảnh/tiện nghi được rollback. Để dừng nhận đơn mới, Admin chuyển xe sang `INACTIVE` (Ngừng khai thác). Thao tác này không xóa lịch sử đơn/chứng từ. Frontend yêu cầu xác nhận tên và biển số trước xóa, chỉ báo thành công sau phản hồi máy chủ; Staff không có nút hoặc quyền xóa.
 
 Nhóm trạng thái/Chỉnh sửa/Xóa xe nằm ở hàng dưới của card. Tên chi nhánh được lấy từ catalog chi nhánh, thiếu tên thì hiển thị mã hiện có.
+
+## Thông số theo giấy đăng ký và đính chính
+
+Khi tạo xe, Admin phải tick “Đã đối chiếu thông số với giấy đăng ký xe”. Năm thông số `plate`, `brandId`, `categoryId`, `seats`, `transmission` bị khóa trong biểu mẫu sửa và `PUT /api/v1/admin/vehicles/{id}`. PUT kiểm tra version trước; nếu một thông số khác giá trị đã lưu thì trả 400, không lưu bất kỳ thay đổi nào. Biển số được so sau khi bỏ khoảng trắng hai đầu và viết hoa. Tên, giá/ngày, trạng thái và mô tả vẫn sửa qua PUT.
+
+Tab **Đính chính** dành cho Admin gọi `POST /api/v1/admin/vehicles/{id}/spec-correction` với đủ `plate`, `brandId`, `categoryId`, `seats` (số nguyên 2–9), `transmission` (`AUTO`/`MANUAL`), `reason` (không rỗng, tối đa 500 ký tự) và `expectedVersion` (số nguyên không âm). Hãng/loại phải tồn tại. Phản hồi thành công 200 là view xe với thông số và version mới; frontend cập nhật biểu mẫu và tải lại danh sách/lịch sử.
+
+- 400: thiếu/sai thông số hoặc lý do, không có thay đổi thực tế. PUT đổi thông số trả “Biển số, hãng, loại, số chỗ và hộp số đã khóa. Dùng Đính chính thông số và ghi lý do.”
+- 401/403: chưa đăng nhập/sai quyền; Staff và User không được đính chính hoặc đọc lịch sử.
+- 404: không có xe.
+- 409: version cũ, trùng biển số (cả tạo xe và đính chính), hoặc xe còn đơn `CONFIRMED`, `IN_PROGRESS`, `RETURNED`, hay `PENDING` có `expires_at` lớn hơn giờ backend. Lỗi đơn đang mở: “Xe còn đơn chưa kết thúc nên chưa thể đính chính thông số.” `CANCELLED`, `REJECTED`, `COMPLETED`, `EXPIRED` và PENDING hết hạn (kể cả đúng thời điểm hết hạn) không chặn.
+
+Module `operation` điều phối trong một transaction: khóa xe trước, gọi API có kiểu của `BookingService` để đọc/khóa lịch đơn, sau đó `VehicleService` áp dụng. Không có phụ thuộc vehicle → booking. Luồng đặt xe cũng khóa xe trước booking.
+
+V21 thêm `vehicles.spec_history` (TEXT nullable), không thêm bảng. Mỗi lần đính chính nối thêm bản ghi `{at, actorId, actorName, reason, before:{plate,brandId,categoryId,seats,transmission}, after:{...}}`; không thay bản ghi cũ. `GET /api/v1/admin/vehicles/{id}/spec-corrections` trả mảng mới nhất trước. Lịch sử chỉ dành cho Admin, không nằm trong view xe công khai; giao diện hiển thị giờ `Asia/Ho_Chi_Minh`, người sửa, lý do và từng trường đổi với tên hãng/loại từ catalog (mã gốc nếu catalog không còn tên).
+
+`catalog_import.py` chỉ tạo xe hoặc bỏ qua xe đã khớp; không tự sửa thông số. `configure_catalog.py` chỉ sửa tên/mô tả xe, từ chối thay thông số đăng ký trong bước preflight; hãy dùng luồng đính chính có lý do.

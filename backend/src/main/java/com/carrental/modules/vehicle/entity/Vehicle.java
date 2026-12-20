@@ -20,5 +20,6 @@ public class Vehicle {
     public long dailyPrice;
     public String status;
     public String description;
+    @Column(columnDefinition = "TEXT") public String specHistory;
     @Column(updatable = false) public Instant createdAt;
 }

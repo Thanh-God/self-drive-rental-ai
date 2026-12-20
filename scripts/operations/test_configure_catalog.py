@@ -30,7 +30,7 @@ class API:
 
 
 def plan(api):
-    return {"approved": True, "vehicles": [{"expected": {k:v for k,v in api.vehicles[0].items() if k != "images"}, "changes": {"plate": "NEW", "description": "New"}}],
+    return {"approved": True, "vehicles": [{"expected": {k:v for k,v in api.vehicles[0].items() if k != "images"}, "changes": {"name": "Updated car", "description": "New"}}],
             "branches": [{"expected": copy.deepcopy(api.branches[0]), "changes": {"name": "New"}}]}
 
 
@@ -39,7 +39,8 @@ class ConfigurationTests(unittest.TestCase):
         api = API()
         data = plan(api)
         configure(data, api, lambda _: None)
-        self.assertEqual(api.vehicles[0]["plate"], "NEW")
+        self.assertEqual(api.vehicles[0]["name"], "Updated car")
+        self.assertEqual(api.vehicles[0]["plate"], "OLD")
         self.assertEqual(api.vehicles[0]["currentBranchId"], "b")
         self.assertEqual(api.branches[0]["name"], "New")
         api.calls.clear()
@@ -55,7 +56,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertTrue(all(method == "GET" for method,_,_ in api.calls))
 
     def test_no_authority_for_price_status_or_location_changes(self):
-        for field in ["dailyPrice", "status", "currentBranchId", "homeBranchId"]:
+        for field in ["dailyPrice", "status", "currentBranchId", "homeBranchId", "plate", "brandId", "categoryId", "seats", "transmission"]:
             api = API()
             data = plan(api)
             data["vehicles"][0]["changes"][field] = "changed"
@@ -66,7 +67,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_missing_or_changed_asset_refuses_before_edits(self):
         api = API()
         data = plan(api)
-        data["images"] = [{"plate": "NEW", "model": "Car", "url": "/media/vehicles/nonexistent.jpg", "attribution": "Author", "sha256": "wrong"}]
+        data["images"] = [{"plate": "OLD", "model": "Updated car", "url": "/media/vehicles/nonexistent.jpg", "attribution": "Author", "sha256": "wrong"}]
         with self.assertRaisesRegex(ValueError, "asset missing or hash"):
             configure(data, api, lambda _: None)
         self.assertTrue(all(method == "GET" for method,_,_ in api.calls))

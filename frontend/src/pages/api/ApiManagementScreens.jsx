@@ -1,5 +1,6 @@
 import useConfirmAction from "../../hooks/useConfirmAction";
 import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../utils/uiLabels";
+import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
 import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import apiClient from "../../api/client";
@@ -565,6 +566,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
   const branchesRequest = useApiData("/branches");
   const assignmentsRequest = useApiData("/me/branches", fleet);
   const [form, setForm] = useState(initialVehicleForm);
+  const [registrationChecked, setRegistrationChecked] = useState(false);
   const [vehicleQuery, setVehicleQuery] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -656,6 +658,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
   }
 
   function resetVehicleForm() {
+    setRegistrationChecked(false);
     setForm({
       ...initialVehicleForm,
       brandId: "",
@@ -691,6 +694,8 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
 
   async function saveVehicle(event) {
     event.preventDefault();
+    if (busy) return;
+    if (!form.id && !registrationChecked) { setError("Vui lòng đối chiếu thông số với giấy đăng ký xe."); return; }
     setError("");
     setNotice("");
     setBusy(true);
@@ -958,7 +963,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
           {!fleet ? (
             <div className="space-y-4">
               {form.id ? (
-                <div className="flex border-b border-slate-200 gap-2 pb-2" role="tablist" aria-label="Nhóm biên tập xe">
+                <div className="flex flex-wrap border-b border-slate-200 gap-2 pb-2" role="tablist" aria-label="Nhóm biên tập xe">
                   <button
                     type="button"
                     role="tab"
@@ -998,6 +1003,9 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   >
                     Tiện nghi
                   </button>
+                  <button type="button" role="tab" aria-selected={activeTab === "correction"}
+                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "correction" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    onClick={() => setActiveTab("correction")}>Đính chính</button>
                 </div>
               ) : null}
 
@@ -1020,10 +1028,12 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       }
                     />
                   </Field>
+                  {form.id ? <p className="text-sm text-slate-500">Theo giấy đăng ký xe; muốn sửa hãy dùng Đính chính thông số</p> : null}
                   <Field label="Biển số">
                     <input
                       required
                       maxLength={20}
+                      disabled={Boolean(form.id)}
                       value={form.plate}
                       onChange={(event) =>
                         setForm({ ...form, plate: event.target.value })
@@ -1033,6 +1043,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Hãng xe">
                       <select required
+                        disabled={Boolean(form.id)}
                         value={form.brandId}
                         onChange={(event) =>
                           setForm({ ...form, brandId: event.target.value })
@@ -1048,6 +1059,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     </Field>
                     <Field label="Loại xe">
                       <select required
+                        disabled={Boolean(form.id)}
                         value={form.categoryId}
                         onChange={(event) =>
                           setForm({ ...form, categoryId: event.target.value })
@@ -1087,6 +1099,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                         min="2"
                         max="9"
                         required
+                        disabled={Boolean(form.id)}
                         value={form.seats}
                         onChange={(event) =>
                           setForm({ ...form, seats: event.target.value })
@@ -1095,6 +1108,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     </Field>
                     <Field label="Hộp số">
                       <select
+                        disabled={Boolean(form.id)}
                         value={form.transmission}
                         onChange={(event) =>
                           setForm({ ...form, transmission: event.target.value })
@@ -1138,6 +1152,10 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       }
                     />
                   </Field>
+                  {!form.id ? <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" required checked={registrationChecked} onChange={event => setRegistrationChecked(event.target.checked)} />
+                    Đã đối chiếu thông số với giấy đăng ký xe
+                  </label> : null}
                   <div className="flex flex-wrap gap-2">
                     <button className="btn" disabled={busy}>
                       {busy ? "Đang lưu..." : form.id ? "Lưu thay đổi" : "Tạo xe"}
@@ -1154,6 +1172,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                         <button
                           type="button"
                           className="btn-secondary"
+                          disabled={busy}
                           onClick={resetVehicleForm}
                         >
                           Hủy
@@ -1163,6 +1182,17 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   </div>
                 </form>
               </div>
+              {form.id && activeTab === "correction" ? <div className="space-y-4">
+                <VehicleSpecCorrectionEditor key={form.id} vehicle={form} brands={brands} categories={categories}
+                  active={activeTab === "correction"} busy={busy} setBusy={setBusy}
+                  onSaved={updated => {
+                    setForm(current => current.id !== updated.id ? current : {
+                      ...current, plate: updated.plate, brandId: updated.brandId, categoryId: updated.categoryId,
+                      seats: String(updated.seats), transmission: updated.transmission, version: updated.version,
+                    });
+                    setError(""); setNotice("Đã đính chính thông số xe."); vehiclesRequest.reload();
+                  }} />
+              </div> : null}
               {form.id ? (
                 <div className={activeTab === "images" ? "space-y-4" : "hidden"}>
                   <VehicleImageEditor key={`images-${form.id}`} vehicleId={form.id} />
