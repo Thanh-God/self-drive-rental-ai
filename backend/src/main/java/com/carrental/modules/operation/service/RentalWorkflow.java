@@ -15,6 +15,7 @@ import java.util.UUID;
  private final BookingService bookings;private final ContractService contracts;private final InvoiceService invoices;private final LicenseService licenses;private final JdbcTemplate jdbc;private final ObjectMapper json;private final java.time.Clock clock;
  @org.springframework.beans.factory.annotation.Autowired private com.carrental.modules.payment.service.PaymentService payments;
  @org.springframework.beans.factory.annotation.Autowired private PlatformTransactionManager transactionManager;
+ @org.springframework.beans.factory.annotation.Autowired private ConditionPhotoService conditionPhotos;
  public RentalWorkflow(BookingService b,ContractService c,InvoiceService i,LicenseService l,JdbcTemplate j,ObjectMapper m,java.time.Clock clk){bookings=b;contracts=c;invoices=i;licenses=l;jdbc=j;json=m;clock=clk;}
  public Object apply(Actor a,String id,BookingService.Action action){
   var transaction=new TransactionTemplate(transactionManager);
@@ -32,8 +33,9 @@ import java.util.UUID;
   if("IN_PROGRESS".equals(b.status)||"RETURNED".equals(b.status)){
    boolean handover="IN_PROGRESS".equals(b.status);String snapshot=null;
    try{if(handover)snapshot=json.writeValueAsString(licenses.forBooking(b.userId));}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
+   String photos=conditionPhotos.forTransition(b); // NV3: refuses (and rolls back) a handover/return without the required photos
    var occurredAt = !handover && b.returnAssessment != null ? bookings.view(b).returnAssessment().actualReturnedAt() : clock.instant();
-   jdbc.update("insert into vehicle_handover_records(id,booking_id,kind,actor_id,branch_id,occurred_at,condition_note,license_snapshot,maintenance,fuel_level,odometer_km) values(?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),b.id,handover?"HANDOVER":"RETURN",a.id(),handover?b.pickupBranchId:b.returnBranchId,java.sql.Timestamp.from(occurredAt),action.condition(),snapshot,action.maintenance(),action.fuelLevel(),action.odometerKm());
+   jdbc.update("insert into vehicle_handover_records(id,booking_id,kind,actor_id,branch_id,occurred_at,condition_note,license_snapshot,maintenance,fuel_level,odometer_km,condition_photos) values(?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),b.id,handover?"HANDOVER":"RETURN",a.id(),handover?b.pickupBranchId:b.returnBranchId,java.sql.Timestamp.from(occurredAt),action.condition(),snapshot,action.maintenance(),action.fuelLevel(),action.odometerKm(),photos);
   }
   return bookings.view(b);
  }

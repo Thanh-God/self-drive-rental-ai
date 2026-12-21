@@ -59,4 +59,6 @@ public class Booking {
     public String rentalBalanceKey;
     public Boolean rentalBalanceDemo;
     @Column(columnDefinition = "TEXT") public String rentalBalanceLog;
+    /** NV3: condition photo set taken for this booking's handover or return, with the customer's response (JSON). */
+    @Column(columnDefinition = "TEXT") public String conditionSet;
 }

@@ -21,5 +21,7 @@ public class Vehicle {
     public String status;
     public String description;
     @Column(columnDefinition = "TEXT") public String specHistory;
+    /** NV3: current condition photo set (JSON); written by the operation module through VehicleService. */
+    @Column(columnDefinition = "TEXT") public String conditionPhotos;
     @Column(updatable = false) public Instant createdAt;
 }

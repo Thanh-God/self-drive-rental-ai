@@ -175,3 +175,7 @@ V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê cò
 ## V21 — Lịch sử đính chính thông số xe
 
 `V21__vehicle_spec_history.sql` thêm `vehicles.spec_history TEXT NULL`, giữ nguyên số bảng và khóa ngoại. Xe cũ có giá trị NULL, API lịch sử trả mảng rỗng. Sau đính chính, cột chứa mảng JSON nối thêm theo thứ tự thực hiện: `at` (UTC), `actorId`, `actorName`, `reason`, `before` và `after` (biển số, hãng, loại, số chỗ, hộp số). Thao tác ghi thông số và lịch sử cùng transaction dưới khóa xe. Không trả cột này trong view xe công khai. Chi tiết quyền/điều kiện tại [Quản lý xe](../modules/vehicle-management.md).
+
+## V22 — Ảnh hiện trạng xe
+
+`V22__condition_photos.sql` thêm `vehicles.condition_photos`, `bookings.condition_set` và `vehicle_handover_records.condition_photos` (TEXT NULL, JSON), giữ 30/30 bảng và số khóa ngoại. Dữ liệu cũ NULL nghĩa là chưa có ảnh. Bộ ảnh lưu khóa tệp riêng tư theo 6 góc, thời điểm máy chủ nhận, chi nhánh, người chụp, ghi chú, số lần chụp và phản hồi của khách. Chi tiết tại [Ảnh hiện trạng xe](../modules/condition-photos.md).

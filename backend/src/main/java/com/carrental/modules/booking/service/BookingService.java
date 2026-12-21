@@ -52,6 +52,16 @@ public class BookingService {
         return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> UnfinishedBookings.unfinished(booking, now));
     }
 
+    /** NV3: the vehicle is out with a customer (handed over, not yet received back). Caller holds the vehicle lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean vehicleOnTrip(String vehicleId) {
+        return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> "IN_PROGRESS".equals(booking.status));
+    }
+
+    /** NV3: store the booking's condition photo set; the caller locked the booking with lockDepositBooking. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void storeConditionSet(Booking b, String json) { b.conditionSet = json; repo.flush(); }
+
     public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted) {
         public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate) {
             this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, null, null);

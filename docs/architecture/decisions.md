@@ -137,3 +137,6 @@ Khách đồng ý hợp đồng (người dùng chốt 12/11/2026, L8): hợp đ
 
 ### Xử lý khoản vượt hạn và phạt khác
 Staff đúng chi nhánh trả ghi thu thủ công từng phần; Admin miễn/giảm hoặc đảo toàn bộ ghi nhận sai trước hoàn tất, có lý do/audit. Nhật ký thuộc booking, tách cọc; không tự khấu trừ/hoàn cọc. Số dư trả muộn và phạt khác đã duyệt bằng 0, không còn khoản chờ Admin duyệt, mới cho Staff hoàn tất, hóa đơn lưu khoản ròng và snapshot giải thích. Ghi nhận DEMO mặc định; chưa rollout chính sách trả muộn cho môi trường sử dụng. Đã có cảnh báo Staff/Admin và kiểm tra bảo vệ đơn kế tiếp cùng chi nhánh; chưa tự hủy, đổi xe, dời lịch hoặc bồi thường cho đơn bị ảnh hưởng. Chi tiết [return-policy](../modules/return-policy.md).
+
+## Ảnh hiện trạng xe
+Người dùng chốt 21/12/2026 (theo góp ý hội đồng): Staff chụp 6 ảnh hiện trạng; khách chủ đơn phản hồi đúng lần chụp mới nhất trước khi nhận xe — chưa phản hồi thì không giao, có ghi chú khác biệt vẫn giao và ghi chú lưu vào biên bản. Ảnh hiện trạng ở trang xe chỉ hiện cho người đã đăng nhập. Chi tiết: [Ảnh hiện trạng xe](../modules/condition-photos.md).

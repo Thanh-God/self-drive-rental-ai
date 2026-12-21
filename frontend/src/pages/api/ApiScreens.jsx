@@ -13,6 +13,7 @@ import PaymentSchedule from "../../components/booking/PaymentSchedule";
 import { invoiceSummary } from "../../utils/invoiceSummary";
 import ContractDocument, { isNumberedContract } from "../../components/booking/ContractDocument";
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
+import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import Tabs from "../../components/common/Tabs";
 import { contractAcceptance, handoverBlockedByContract } from "../../utils/contractAcceptance";
@@ -889,6 +890,7 @@ export function ApiVehicleDetailPage() {
               ) : null}
               <div className="vehicle-card-actions mt-4"><FavoriteToggle vehicleId={vehicle.id} name={vehicle.name} /><CompareToggle vehicleId={vehicle.id} name={vehicle.name} /></div>
             </aside>
+            <VehicleConditionPanel vehicleId={vehicle.id} branchName={branchName} />
             <section className="panel lg:col-span-2">
               <h2 className="mb-4 text-lg font-semibold">
                 Đánh giá của khách hàng
@@ -2113,6 +2115,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                 </Notice>
               </div>
             ) : null}
+            <BookingConditionPanel key={`condition-${booking.id}`} booking={booking} role={currentUser?.role} onChanged={request.reload} />
             {area === "user" ? (
               <Tabs
                 label="Phần của đơn thuê"

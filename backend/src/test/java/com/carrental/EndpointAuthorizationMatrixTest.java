@@ -220,12 +220,22 @@ class EndpointAuthorizationMatrixTest {
         r("API-110", "POST", "/incidents/{id}/claim-payment", "/incidents/{id}/claim-payment", "CLAIMED compensation; full customer payment", "401 401 403 403 403 200 200 404 200"),
         r("API-111", "POST", "/incidents/{id}/resend-claim", "/incidents/{id}/resend-claim", "claim with no successful email", "401 401 403 403 403 200 200 404 200")
     );
-    // B1 + B2 + B3 + B4 + B5 together declare every runtime mapping.
-    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5).flatMap(List::stream).toList();
+    // NV3 (21/12/2026): condition photos. Each case builds its own car/booking (own parameterized test below).
+    static final List<Row> B6 = List.of(
+        r("NV3-01", "POST", "/vehicles/{id}/condition", "/vehicles/{id}/condition", "fresh idle car at dn; six synthetic photos", "401 401 403 403 403 200 403 403 403"),
+        r("NV3-02", "GET", "/vehicles/{id}/condition", "/vehicles/{id}/condition", "fresh car with a published set", "401 401 200 200 200 200 200 200 200"),
+        r("NV3-03", "GET", "/vehicles/{id}/condition/{slot}", "/vehicles/{id}/condition/FRONT", "fresh car with a published set", "401 401 200 200 200 200 200 200 200"),
+        r("NV3-04", "POST", "/bookings/{id}/condition-photos", "/bookings/{id}/condition-photos", "CONFIRMED dn->hn, fresh car at dn; six photos", "401 401 403 403 403 200 403 403 403"),
+        r("NV3-05", "POST", "/bookings/{id}/condition-response", "/bookings/{id}/condition-response", "CONFIRMED dn->hn with set revision 1; agree", "401 401 200 200 404 403 403 403 403"),
+        r("NV3-06", "GET", "/bookings/{id}/condition", "/bookings/{id}/condition", "CONFIRMED dn->hn with set revision 1", "401 401 200 200 404 200 200 404 200"),
+        r("NV3-07", "GET", "/bookings/{id}/condition/{source}/{slot}", "/bookings/{id}/condition/pending/FRONT", "CONFIRMED dn->hn with set revision 1", "401 401 200 200 404 200 200 404 200")
+    );
+    // B1 + B2 + B3 + B4 + B5 + B6 together declare every runtime mapping.
+    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6).flatMap(List::stream).toList();
     static final List<Row> WRITES = Stream.concat(B2.stream(), B3.stream()).toList();
 
     static Stream<Case> cases() {
-        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
+        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
     }
 
     @Autowired MockMvc mvc;
@@ -266,6 +276,7 @@ class EndpointAuthorizationMatrixTest {
             r.add("spring.datasource.password", () -> System.getenv("KDRIVE_TEST_DB_PASSWORD"));
         }
         r.add("app.license-photo-directory", () -> PHOTOS.toString());
+        r.add("app.condition-photo-directory", () -> PHOTOS.resolve("condition").toString());
     }
     final EnumMap<Who, Account> actors = new EnumMap<>(Who.class);
     final Map<String, String> fixture = new HashMap<>();
@@ -380,18 +391,19 @@ class EndpointAuthorizationMatrixTest {
             for (var method : info.getMethodsCondition().getMethods()) for (var path : info.getPatternValues()) {
                 String key = method + " " + path;
                 Set<String> consumes = info.getConsumesCondition().getConsumableMediaTypes().stream().map(Object::toString).collect(java.util.stream.Collectors.toSet());
-                assertEquals(key.equals("PUT /api/v1/me/license/photos") ? Set.of("multipart/form-data") : Set.of(), consumes, key);
+                assertEquals(Set.of("PUT /api/v1/me/license/photos", "POST /api/v1/vehicles/{id}/condition", "POST /api/v1/bookings/{id}/condition-photos").contains(key)
+                    ? Set.of("multipart/form-data") : Set.of(), consumes, key);
                 actual.add(key);
             }
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(120, actual.size()); assertEquals(120, declared.size());
+        assertEquals(127, actual.size()); assertEquals(127, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(53, B1.size()); assertEquals(27, B2.size()); assertEquals(34, B3.size());
-        assertEquals(3, B4.size());
-        assertEquals(120, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(3, B4.size()); assertEquals(7, B6.size());
+        assertEquals(127, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -447,6 +459,69 @@ class EndpointAuthorizationMatrixTest {
             assertNotNull(jdbc.queryForObject("select email_sent_at from incident_cases where id=?",Object.class,id));
             assertEquals("UNPAID",jdbc.queryForObject("select fine_payment_status from incident_cases where id=?",String.class,id));
         }
+    }
+
+    @Autowired com.carrental.modules.operation.service.ConditionPhotoService conditionPhotos;
+    java.util.function.Function<String, org.springframework.web.multipart.MultipartFile> conditionFiles() {
+        var files = new HashMap<String, org.springframework.web.multipart.MultipartFile>();
+        for (String part : List.of("front", "back", "left", "right", "interior", "dashboard")) files.put(part, conditionPhoto(part));
+        return files::get;
+    }
+    org.springframework.mock.web.MockMultipartFile conditionPhoto(String part) {
+        try {
+            var image = new java.awt.image.BufferedImage(16, 12, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var g = image.createGraphics(); g.setColor(new java.awt.Color(part.hashCode() & 0xFFFFFF)); g.fillRect(0, 0, 16, 12); g.dispose();
+            var out = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(image, "png", out);
+            return new org.springframework.mock.web.MockMultipartFile(part, part + ".png", "image/png", out.toByteArray());
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+    static Stream<Case> conditionCases() { return B6.stream().flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who))); }
+    @ParameterizedTest(name = "{0}") @MethodSource("conditionCases")
+    void conditionPhotoAuthorizationMatrix(Case c) throws Exception {
+        int n = b2Serial.incrementAndGet();
+        String vehicleId = vehicle("dn", 600000 + n), target = vehicleId;
+        Account owner = account(c.who == Who.U0 ? Who.U0 : Who.U1);
+        Account caller = Set.of(Who.U0, Who.U1).contains(c.who) ? owner : actors.get(c.who);
+        var staff = new Actor(actors.get(Who.SP).id, "STAFF", "Matrix staff");
+        if (Set.of("NV3-02", "NV3-03").contains(c.row.id)) conditionPhotos.photographVehicle(staff, vehicleId, conditionFiles(), "Matrix set");
+        if (c.row.pattern.startsWith("/bookings/")) {
+            Booking b = booking(owner, "CONFIRMED", "dn", "hn");
+            jdbc.update("update bookings set vehicle_id=? where id=?", vehicleId, b.id);
+            target = b.id;
+            if (!c.row.id.equals("NV3-04")) conditionPhotos.photographBooking(staff, b.id, conditionFiles(), "Matrix set");
+        }
+        var request = c.row.method.equals("GET") ? get("/api/v1" + c.row.url.replace("{id}", target))
+            : c.row.id.equals("NV3-05") ? post("/api/v1" + c.row.url.replace("{id}", target)).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 1, "agreed", true)))
+            : conditionUpload("/api/v1" + c.row.url.replace("{id}", target));
+        authenticate(request, c.who, caller);
+        String vehicleBefore = jdbc.queryForObject("select coalesce(condition_photos,'') from vehicles where id=?", String.class, vehicleId);
+        String bookingBefore = jdbc.queryForObject("select coalesce(max(condition_set),'') from bookings where id=?", String.class, target);
+        var response = mvc.perform(request).andReturn().getResponse();
+        assertEquals(c.row.status(c.who), response.getStatus(), c + " -> " + response.getContentAsString());
+        String vehicleAfter = jdbc.queryForObject("select coalesce(condition_photos,'') from vehicles where id=?", String.class, vehicleId);
+        String bookingAfter = jdbc.queryForObject("select coalesce(max(condition_set),'') from bookings where id=?", String.class, target);
+        if (response.getStatus() >= 400) {
+            assertEquals(vehicleBefore, vehicleAfter, "a refused request leaves the car's photos"); assertEquals(bookingBefore, bookingAfter, "and the booking's set");
+            denied(c, response);
+            return;
+        }
+        switch (c.row.id) {
+            case "NV3-01" -> assertEquals(actors.get(Who.SP).fullName, json.readTree(vehicleAfter).path("actorName").asText());
+            case "NV3-02" -> assertEquals("Matrix set", json.readTree(response.getContentAsByteArray()).at("/current/note").asText());
+            case "NV3-03", "NV3-07" -> { assertEquals("image/jpeg", response.getContentType()); assertEquals("no-store, private", response.getHeader("Cache-Control"));
+                assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.getContentAsByteArray()))); }
+            case "NV3-04" -> assertEquals(1, json.readTree(bookingAfter).path("revision").asInt());
+            case "NV3-05" -> assertTrue(json.readTree(bookingAfter).at("/response/agreed").asBoolean());
+            case "NV3-06" -> { var body = json.readTree(response.getContentAsByteArray()); assertEquals(1, body.at("/pending/revision").asInt());
+                assertEquals(Set.of(Who.U0, Who.U1).contains(c.who), body.at("/pending/takenBy").isNull(), "only staff/admin see who took the set"); }
+            default -> fail(c.row.id);
+        }
+    }
+    MockHttpServletRequestBuilder conditionUpload(String url) {
+        var request = multipart(url);
+        for (String part : List.of("front", "back", "left", "right", "interior", "dashboard")) request.file(conditionPhoto(part));
+        return request;
     }
 
     static Stream<Case> claimCases() { return B5.stream().flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row,who))); }

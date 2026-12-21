@@ -88,9 +88,9 @@
 1. Staff mở danh sách đơn mới/cần xử lý.
 2. Staff xem thời gian thuê, xe, khách, điểm nhận và tổng tiền đã được backend tính.
 3. Staff xác nhận đơn hoặc từ chối kèm lý do.
-4. Đúng khoảng thuê, Staff chi nhánh nhận thực hiện UC-S06 xác minh GPLX, ghi nhận thời gian/tình trạng xe rồi bàn giao.
+4. Khi xe đã ở chi nhánh nhận, Staff chụp 6 ảnh hiện trạng cho đơn; khách xem và xác nhận đúng hiện trạng hoặc ghi điểm khác biệt trên trang đơn. Đúng khoảng thuê, Staff chi nhánh nhận thực hiện UC-S06 xác minh GPLX, ghi nhận thời gian/tình trạng xe rồi bàn giao; thiếu ảnh hoặc khách chưa phản hồi lần chụp mới nhất thì không bàn giao được.
 5. Backend chuyển đơn sang trạng thái đang thuê khi điều kiện được đáp ứng.
-6. Staff chi nhánh trả ghi nhận thời gian/tình trạng xe, cập nhật vị trí thực tế; hiện chỉ trả tại chi nhánh đã đặt.
+6. Staff chi nhánh trả chụp 6 ảnh hiện trạng, ghi nhận thời gian/tình trạng xe, cập nhật vị trí thực tế; hiện chỉ trả tại chi nhánh đã đặt. Bộ ảnh trả thành hiện trạng mới của xe khi nhận trả thành công.
 7. Staff hoàn tất đơn hoặc báo xe cần bảo trì/xử lý thêm.
 8. Khách xem được trạng thái mới và đủ điều kiện đánh giá sau khi đơn hoàn tất.
 

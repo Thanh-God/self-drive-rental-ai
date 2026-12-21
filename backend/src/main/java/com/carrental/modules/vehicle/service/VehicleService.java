@@ -43,6 +43,11 @@ import org.springframework.dao.DataIntegrityViolationException;
  }
  public Vehicle get(String id) { return repo.findById(id).orElseThrow(DomainException::missing); }
  public Vehicle lock(String id) { return repo.lock(id).orElseThrow(DomainException::missing); }
+ /** NV3: current condition photo set (JSON or null); 404 for an unknown vehicle. */
+ public String conditionPhotos(String id) { return repo.findById(id).orElseThrow(DomainException::missing).conditionPhotos; }
+ /** NV3: replace the current condition photo set; the caller holds the vehicle lock in its transaction. */
+ @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public void publishConditionPhotos(String id, String json) { lock(id).conditionPhotos = json; }
  public VehicleCatalogService.PublicCatalog catalog() { return catalogService.publicCatalog(); }
  @Transactional public View create(Actor a, View input) {
      a.require("ADMIN"); branches.active(input.homeBranchId());

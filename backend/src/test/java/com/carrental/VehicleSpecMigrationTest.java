@@ -20,7 +20,7 @@ class VehicleSpecMigrationTest {
         var before = jdbc.queryForMap("select * from vehicles where id='nv1'");
         var history = jdbc.queryForList("select version,checksum,success from flyway_schema_history order by installed_rank");
         var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema='public' order by table_name", String.class);
-        var upgrade = Flyway.configure().dataSource(source).cleanDisabled(true).baselineOnMigrate(false).load();
+        var upgrade = Flyway.configure().dataSource(source).target("21").cleanDisabled(true).baselineOnMigrate(false).load();
         assertEquals(1, upgrade.migrate().migrationsExecuted); upgrade.validate();
         var after = new HashMap<>(jdbc.queryForMap("select * from vehicles where id='nv1'"));
         assertTrue(after.containsKey("spec_history")); assertNull(after.remove("spec_history")); assertEquals(before, after);

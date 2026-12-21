@@ -1,6 +1,7 @@
 import useConfirmAction from "../../hooks/useConfirmAction";
 import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../utils/uiLabels";
 import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
+import { FleetConditionUpload } from "../../components/booking/ConditionPhotos";
 import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import apiClient from "../../api/client";
@@ -943,6 +944,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                           >
                             Bảo trì
                           </button>
+                          <FleetConditionUpload vehicle={vehicle} />
                         </>
                       )}
                     </>

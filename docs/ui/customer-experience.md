@@ -55,6 +55,8 @@ Hợp đồng cần khách đồng ý (lập từ 12/11/2026, L8) có khung cu�
 
 Form bàn giao (Staff chi nhánh nhận) và nhận trả (Staff chi nhánh trả, kể cả form nhận trả theo chính sách) có ô **Mức nhiên liệu / pin (thang 8 vạch)** và **Số km trên đồng hồ**. Khi giao: bắt buộc. Khi nhận trả: hiện số liệu lúc giao, bắt buộc nếu biên bản giao có số liệu và số km không được nhỏ hơn lúc giao; đơn giao trước khi có tính năng thì không bắt buộc nhưng nếu nhập phải đủ cả hai. Chi tiết đơn (mọi vai trò được đọc đơn) hiện số liệu trong mục Biên bản giao nhận và dòng "Đã chạy … km · nhiên liệu a/8 → b/8 vạch". Chỉ để đối chiếu, chưa tính phí. API: `POST /bookings/{id}/actions` nhận thêm `fuelLevel` (số nguyên 0–8) và `odometerKm` (số nguyên ≥ 0); `GET /bookings/{id}` trả `fuel_level`, `odometer_km` trong `records`.
 
+Ảnh hiện trạng (21/12/2026): trang chi tiết xe hiện bộ ảnh hiện trạng gần nhất cho người đã đăng nhập; trang chi tiết đơn có mục "Ảnh hiện trạng xe" để khách xác nhận trước khi nhận xe và xem ảnh lúc giao/nhận trả. Xem [Ảnh hiện trạng xe](../modules/condition-photos.md).
+
 ## Hàng đợi đơn thuê trên website
 
 Danh sách đơn sắp theo thời điểm tạo mới nhất trước; API trả `createdAt` theo UTC, giao diện hiển thị giờ Việt Nam. Bộ lọc trạng thái dùng nhãn tiếng Việt và giữ nguyên mã gửi/nhận qua API.

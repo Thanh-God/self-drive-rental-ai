@@ -615,12 +615,14 @@
         "Đi nhận xe cần mang gì?",
         "Có cần mang bằng lái bản gốc không?",
         "Cho xem ảnh bằng lái trên điện thoại thay bản gốc được không?",
-        "Ra chi nhánh nhận xe thì cần mang theo giấy tờ gì?"
+        "Ra chi nhánh nhận xe thì cần mang theo giấy tờ gì?",
+        "Xem tình trạng xe trước khi nhận ở đâu?"
       ],
-      "answer": "Bạn mang giấy phép lái xe bản gốc (đúng GPLX đã khai báo trên hệ thống) để nhân viên đối chiếu khi giao xe; nhân viên và bạn cùng kiểm tra tình trạng xe và ký biên bản giao xe.",
+      "answer": "Bạn mang giấy phép lái xe bản gốc (đúng GPLX đã khai báo trên hệ thống) để nhân viên đối chiếu khi giao xe. Trước khi giao, chi nhánh chụp 6 ảnh hiện trạng xe; bạn xem ảnh trên trang đơn thuê và bấm xác nhận đúng hiện trạng hoặc ghi điểm khác biệt, chưa xác nhận thì chưa giao được xe.",
       "sources": [
         "chính sách chủ dự án chốt 11/11/2026",
-        "hệ thống đã có đối chiếu GPLX bản gốc và biên bản giao/nhận"
+        "hệ thống đã có đối chiếu GPLX bản gốc và biên bản giao/nhận",
+        "docs/modules/condition-photos.md"
       ]
     },
     {
