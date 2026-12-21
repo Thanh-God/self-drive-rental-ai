@@ -82,6 +82,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-029", "GET", "/admin/staff-branches", "/admin/staff-branches", "assignments", "401 401 403 403 403 403 403 403 200"),
         r("NV1-HISTORY", "GET", "/admin/vehicles/{id}/spec-corrections", "/admin/vehicles/v1/spec-corrections", "vehicle spec history", "401 401 403 403 403 403 403 403 200"),
         r("NV6-HISTORY", "GET", "/admin/vehicles/{id}/transfers", "/admin/vehicles/v1/transfers", "vehicle transfer history", "401 401 403 403 403 403 403 403 200"),
+        r("NV7-OVERVIEW", "GET", "/admin/vehicles/documents", "/admin/vehicles/documents", "inspection/insurance expiry overview", "401 401 403 403 403 403 403 403 200"),
         r("API-034", "GET", "/admin/vehicles/{id}/amenities", "/admin/vehicles/v1/amenities", "amenities", "401 401 403 403 403 403 403 403 200"),
         r("API-036", "GET", "/admin/vehicles/{vehicleId}/images", "/admin/vehicles/v1/images", "images", "401 401 403 403 403 403 403 403 200"),
         r("API-040", "GET", "/admin/{kind:vehicle-brands|vehicle-categories|amenities}", "/admin/vehicle-brands", "brands", "401 401 403 403 403 403 403 403 200"),
@@ -198,6 +199,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-031", "POST", "/admin/vehicles", "/admin/vehicles", "new vehicle at dn", ADMIN_ONLY + "200"),
         r("API-032", "DELETE", "/admin/vehicles/{id}", "/admin/vehicles/{t}?version=0", "unused fresh vehicle", ADMIN_ONLY + "204"),
         r("NV1-CORRECT", "POST", "/admin/vehicles/{id}/spec-correction", "/admin/vehicles/{t}/spec-correction", "fresh vehicle; correct seats with reason", ADMIN_ONLY + "200"),
+        r("NV7-DOCUMENTS", "PUT", "/admin/vehicles/{id}/documents", "/admin/vehicles/{t}/documents", "fresh vehicle; enter both expiry dates", ADMIN_ONLY + "200"),
         r("NV6-TRANSFER", "POST", "/admin/vehicles/{id}/transfer", "/admin/vehicles/{t}/transfer", "fresh idle vehicle at dn; move to hn with reason", ADMIN_ONLY + "200"),
         r("API-033", "PUT", "/admin/vehicles/{id}", "/admin/vehicles/{t}", "fresh vehicle; rename and reprice", ADMIN_ONLY + "200"),
         r("API-035", "PUT", "/admin/vehicles/{id}/amenities", "/admin/vehicles/{t}/amenities", "fresh vehicle and amenity; current revision", ADMIN_ONLY + "200"),
@@ -400,12 +402,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(129, actual.size()); assertEquals(129, declared.size());
+        assertEquals(131, actual.size()); assertEquals(131, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(54, B1.size()); assertEquals(27, B2.size()); assertEquals(35, B3.size());
+        assertEquals(55, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(7, B6.size());
-        assertEquals(129, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(131, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -604,6 +606,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-027", "API-105" -> { assertTrue(b.isArray()); assertTrue(has(b, "content", "Matrix review")); }
             case "API-029" -> assertTrue(has(b, "userId", actors.get(Who.SP).id));
             case "NV1-HISTORY", "NV6-HISTORY" -> { assertTrue(b.isArray()); assertTrue(b.isEmpty()); }
+            case "NV7-OVERVIEW" -> { assertTrue(b.isArray()); assertTrue(b.size() > 0); assertTrue(b.get(0).has("state")); }
             case "API-034" -> { assertTrue(b.path("amenities").isArray()); assertFalse(b.path("revision").asText().isBlank()); }
             case "API-036" -> { assertTrue(b.path("images").isArray()); assertFalse(b.path("revision").asText().isBlank()); }
             case "API-040" -> { assertTrue(b.isArray()); assertFalse(b.isEmpty()); assertTrue(b.get(0).hasNonNull("name")); }
@@ -951,6 +954,7 @@ class EndpointAuthorizationMatrixTest {
                 body.put("reason", "Registration checked"); body.put("expectedVersion", 0);
             }
             case "API-032" -> target = vehicle("dn", n);
+            case "NV7-DOCUMENTS" -> { target = vehicle("dn", n); body.put("inspectionExpiresOn", "2030-06-30"); body.put("insuranceExpiresOn", "2030-07-31"); body.put("expectedVersion", 0); }
             case "NV6-TRANSFER" -> { target = vehicle("dn", n); body.put("toBranchId", "hn"); body.put("reason", "Matrix rebalance"); body.put("expectedVersion", 0); }
             case "API-035" -> {
                 target = vehicle("dn", n); image = UUID.randomUUID().toString();
@@ -1109,6 +1113,11 @@ class EndpointAuthorizationMatrixTest {
                 assertEquals(1, history.size()); assertEquals("Registration checked", history.get(0).path("reason").asText());
             }
             case "API-032" -> assertEquals(0, count("select count(*) from vehicles where id=?", target));
+            case "NV7-DOCUMENTS" -> {
+                assertEquals(0, r.path("affected").size()); assertEquals(1L, r.path("vehicle").path("version").asLong());
+                var row = jdbc.queryForMap("select inspection_expires_on,insurance_expires_on from vehicles where id=?", target);
+                assertEquals("2030-06-30", row.get("inspection_expires_on").toString()); assertEquals("2030-07-31", row.get("insurance_expires_on").toString());
+            }
             case "NV6-TRANSFER" -> {
                 assertEquals("hn", r.path("currentBranchId").asText());
                 var row = jdbc.queryForMap("select current_branch_id,home_branch_id,transfer_history from vehicles where id=?", target);

@@ -35,3 +35,12 @@ Người dùng chốt 21/12/2026: chỉ Admin ghi nhận điều chuyển, dùng
 - 409: version cũ; chi nhánh đích không hoạt động; xe còn đơn giữ lịch — `IN_PROGRESS` (kể cả quá hạn), `CONFIRMED`, `PENDING` còn hiệu lực, hoặc đơn theo ngày đã trả sớm nhưng chưa qua ngày trả đã đặt ("Xe còn đơn đang giữ lịch … nên chưa thể điều chuyển.").
 
 Module `operation` điều phối trong một transaction theo thứ tự khóa của luồng đặt xe: xe → chi nhánh đích → lịch đơn của xe. V23 thêm `vehicles.transfer_history` (TEXT nullable); mỗi lần nối `{at, actorId, actorName, reason, fromBranchId, toBranchId}`. `GET /api/v1/admin/vehicles/{id}/transfers` trả mới nhất trước, chỉ cho Admin, không nằm trong view xe công khai.
+
+## Hạn đăng kiểm và bảo hiểm
+
+Người dùng chốt 21/12/2026 (NV7): xe chưa nhập đủ **hạn đăng kiểm** và **hạn bảo hiểm bắt buộc** thì không cho thuê. V24 thêm `vehicles.inspection_expires_on` và `vehicles.insurance_expires_on` (DATE nullable, ngày lịch Việt Nam). Hạn tính đến hết ngày ghi trên giấy: đơn trả đúng ngày hết hạn vẫn hợp lệ, trả sau ngày đó bị từ chối.
+
+- Kiểm tra ở báo giá, tạo đơn, duyệt đóng cọc, xác nhận cọc (QR/VNPAY), Staff xác nhận đơn và bàn giao xe (409, thông báo nêu hạn nào và ngày nào). Tìm xe và danh mục giá cho ChatAI ẩn xe không đủ hạn. Nhận trả xe và hoàn tất đơn đang thuê **không** bị chặn.
+- Admin nhập hai ngày ở tab **Giấy tờ** của biểu mẫu sửa xe (`PUT /api/v1/admin/vehicles/{id}/documents` với `inspectionExpiresOn`, `insuranceExpiresOn`, `expectedVersion`). Thiếu ngày hoặc năm ngoài 2000–2100 → 400; version cũ → 409; Staff/User → 403. Kết quả trả kèm danh sách đơn `PENDING` còn hiệu lực/`CONFIRMED` có ngày trả sau hạn mới để Staff liên hệ khách; hệ thống không tự hủy đơn.
+- `GET /api/v1/admin/vehicles/documents` (chỉ Admin) cho tổng quan: `MISSING`, `EXPIRED` (hạn sớm hơn đã qua), `EXPIRING` (còn ≤ 30 ngày) hoặc `OK`. Đầu trang quản lý xe liệt kê các xe không ở trạng thái `OK`.
+- GET xe công khai không trả các ngày này. Seed mẫu gán hạn 31/12/2030 cho xe mẫu; xe đã có trong CSDL trước V24 có hạn NULL và **phải được Admin nhập** trước khi cho thuê lại. Cờ `app.vehicle-documents-required` (mặc định `true`) chỉ để bộ test chung tắt quy tắc; các bộ test NV7 tự bật.

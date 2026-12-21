@@ -539,3 +539,84 @@ test("NV6: Staff fleet view has no transfer tab", async () => {
   assert.equal(transferForm(container), null);
   await unmountAll();
 });
+
+// NV7 (21/12/2026): Admin enters inspection/insurance expiry; the page lists cars missing, expired or expiring within 30 days.
+const documentRows = [
+  { id: "new", name: "Xe mới", plate: "TEST-01", state: "MISSING", inspectionExpiresOn: null, insuranceExpiresOn: null, daysLeft: null },
+  { id: "old", name: "Xe cũ", plate: "TEST-02", state: "EXPIRING", inspectionExpiresOn: "2027-01-05", insuranceExpiresOn: "2027-06-30", daysLeft: 15 },
+  { id: "fine", name: "Xe tốt", plate: "TEST-03", state: "OK", inspectionExpiresOn: "2028-01-01", insuranceExpiresOn: "2028-01-01", daysLeft: 400 },
+];
+function documentsForm(container) { return container.querySelector('form[aria-label="Hạn giấy tờ xe"]'); }
+
+test("NV7: overview lists only cars needing attention and opens the documents tab of the picked car", async () => {
+  const container = await loaded();
+  await act(async () => resolve(take("/admin/vehicles/documents"), documentRows));
+  const overview = container.querySelector('[aria-label="Hạn đăng kiểm và bảo hiểm"]');
+  assert.match(overview.textContent, /Xe mớiTEST-01Chưa nhập hạn/);
+  assert.match(overview.textContent, /Sắp hết hạn \(≤ 30 ngày\)/);
+  assert.match(overview.textContent, /Đăng kiểm 05\/01\/2027/);
+  assert.doesNotMatch(overview.textContent, /Xe tốt/);
+  await act(async () => [...overview.querySelectorAll("button")].find((item) => item.textContent === "Cập nhật hạn").click());
+  const form = documentsForm(container);
+  assert.ok(form, "documents tab opened");
+  assert.match(form.textContent, /Trạng thái: Chưa nhập hạn/);
+  assert.equal(form.querySelectorAll('input[type="date"]').length, 2);
+  await unmountAll();
+});
+
+test("NV7: saving confirms, sends both dates with the version, and shows bookings the new dates no longer cover", async () => {
+  const container = await loaded();
+  await act(async () => resolve(take("/admin/vehicles/documents"), documentRows));
+  await act(async () => button(container, "Chỉnh sửa").click());
+  await act(async () => button(container, "Giấy tờ").click());
+  let form = documentsForm(container);
+  await act(async () => form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+  assert.match(container.textContent, /Vui lòng nhập đủ hạn đăng kiểm và hạn bảo hiểm/);
+  const [inspection, insurance] = form.querySelectorAll('input[type="date"]');
+  await act(async () => { setInputValue(inspection, "2026-12-30"); setInputValue(insurance, "2027-12-31"); });
+  await act(async () => button(container, "Lưu hạn giấy tờ").click());
+  const dialog = container.querySelector('[role="dialog"]');
+  assert.match(dialog.textContent, /đăng kiểm đến 30\/12\/2026, bảo hiểm đến 31\/12\/2027/);
+  await act(async () => button(dialog, "Hủy").click());
+  assert.equal(requests.filter((item) => item.config.method === "put").length, 0);
+  await act(async () => button(container, "Lưu hạn giấy tờ").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const request = take("/admin/vehicles/new/documents", "put");
+  assert.deepEqual(JSON.parse(request.config.data), { inspectionExpiresOn: "2026-12-30", insuranceExpiresOn: "2027-12-31", expectedVersion: 4 });
+  await act(async () => resolve(request, { vehicle: { ...vehicle, version: 5 }, affected: [
+    { bookingId: "b-1", status: "CONFIRMED", startAt: "2027-01-01T17:00:00Z", endAt: "2027-01-03T16:59:59Z" }] }));
+  assert.match(container.textContent, /Đã lưu hạn đăng kiểm và bảo hiểm/);
+  const saved = { ...documentRows[0], state: "EXPIRING", inspectionExpiresOn: "2026-12-30", insuranceExpiresOn: "2027-12-31", daysLeft: 9 };
+  await act(async () => { resolve(take("/admin/vehicles/documents"), [saved, ...documentRows.slice(1)]); resolve(take("/vehicles"), [{ ...vehicle, version: 5 }]); });
+  form = documentsForm(container);
+  assert.ok(form, "still on the documents tab after the list reloads");
+  assert.match(form.textContent, /Trạng thái: Sắp hết hạn/);
+  const affected = container.querySelector('[aria-label="Đơn bị ảnh hưởng bởi hạn giấy tờ"]');
+  assert.match(affected.textContent, /Có 1 đơn trả xe sau hạn mới/);
+  assert.match(affected.textContent, /Đơn b-1 · Đã xác nhận/);
+  assert.equal(form.querySelectorAll('input[type="date"]')[0].value, "2026-12-30", "saved dates shown");
+  await unmountAll();
+});
+
+test("NV7: a refused save keeps the dates and the server message; Staff fleet has no documents tab or overview", async () => {
+  let container = await loaded();
+  await act(async () => resolve(take("/admin/vehicles/documents"), documentRows));
+  await act(async () => button(container, "Chỉnh sửa").click());
+  await act(async () => button(container, "Giấy tờ").click());
+  const form = documentsForm(container);
+  const [inspection, insurance] = form.querySelectorAll('input[type="date"]');
+  await act(async () => { setInputValue(inspection, "2027-01-01"); setInputValue(insurance, "2027-02-01"); });
+  await act(async () => button(container, "Lưu hạn giấy tờ").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  await act(async () => reject(take("/admin/vehicles/new/documents", "put"), 409, { message: "Xe đã thay đổi." }));
+  assert.match(container.textContent, /Xe đã thay đổi/);
+  assert.doesNotMatch(container.textContent, /Đã lưu hạn/);
+  assert.equal(documentsForm(container).querySelectorAll('input[type="date"]')[0].value, "2027-01-01");
+  await unmountAll();
+  container = await loaded([vehicle], undefined, { fleet: true });
+  assert.equal(button(container, "Giấy tờ"), undefined);
+  assert.equal(container.querySelector('[aria-label="Hạn đăng kiểm và bảo hiểm"]'), null);
+  assert.equal(requests.some((item) => item.config.url === "/admin/vehicles/documents"), false);
+  await unmountAll();
+});
+

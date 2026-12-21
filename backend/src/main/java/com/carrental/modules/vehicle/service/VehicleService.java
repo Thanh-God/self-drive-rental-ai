@@ -144,6 +144,58 @@ import org.springframework.dao.DataIntegrityViolationException;
      catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException(failure); }
      v.currentBranchId = input.toBranchId(); return view(repo.saveAndFlush(v));
  }
+ // NV7 (user decision 21/12/2026): a car without both expiry dates, or with one ending before the return day, is not rented.
+ private static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+ private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+ @org.springframework.beans.factory.annotation.Value("${app.vehicle-documents-required:true}") private boolean documentsRequired;
+ /** Null when the car's papers cover the whole rental (to the Vietnam calendar day of {@code end}); otherwise the refusal. */
+ public String documentIssue(java.time.LocalDate inspection, java.time.LocalDate insurance, Instant end) {
+     if (!documentsRequired) return null;
+     if (inspection == null || insurance == null) return "Xe chưa được cập nhật hạn đăng kiểm và bảo hiểm nên chưa thể cho thuê.";
+     var lastDay = end.atZone(VIETNAM).toLocalDate();
+     if (inspection.isBefore(lastDay)) return "Hạn đăng kiểm của xe (" + DAY.format(inspection) + ") kết thúc trước ngày trả xe nên chưa thể cho thuê.";
+     if (insurance.isBefore(lastDay)) return "Hạn bảo hiểm của xe (" + DAY.format(insurance) + ") kết thúc trước ngày trả xe nên chưa thể cho thuê.";
+     return null;
+ }
+ /** NV7: callers pass the car they locked, so a concurrent date change is seen before the booking is written. */
+ public void requireDocuments(Vehicle v, Instant end) {
+     String issue = documentIssue(v.inspectionExpiresOn, v.insuranceExpiresOn, end);
+     if (issue != null) throw DomainException.conflict(issue);
+ }
+ /** NV7: ids among {@code ids} whose papers do not cover a rental ending at {@code end} (search hides them). */
+ public Set<String> lackingDocuments(Collection<String> ids, Instant end) {
+     if (!documentsRequired || ids.isEmpty()) return Set.of();
+     var lacking = new HashSet<String>();
+     for (Vehicle v : repo.findAllById(ids)) if (documentIssue(v.inspectionExpiresOn, v.insuranceExpiresOn, end) != null) lacking.add(v.id);
+     return lacking;
+ }
+ public record DocumentsInput(java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, Long expectedVersion) {}
+ public record DocumentStatus(String id, String name, String plate, String currentBranchId, String status,
+                              java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, String state, Long daysLeft) {}
+ /** NV7: Admin's overview — MISSING, EXPIRED (before today), EXPIRING (within 30 days) or OK, by the earlier date. */
+ @Transactional(readOnly = true) public List<DocumentStatus> documents(Actor actor) {
+     actor.require("ADMIN");
+     var today = clock.instant().atZone(VIETNAM).toLocalDate();
+     return repo.findAll(Sort.by("name", "id")).stream().map(v -> {
+         if (v.inspectionExpiresOn == null || v.insuranceExpiresOn == null)
+             return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, "MISSING", null);
+         var first = v.inspectionExpiresOn.isBefore(v.insuranceExpiresOn) ? v.inspectionExpiresOn : v.insuranceExpiresOn;
+         long left = java.time.temporal.ChronoUnit.DAYS.between(today, first);
+         String state = left < 0 ? "EXPIRED" : left <= 30 ? "EXPIRING" : "OK";
+         return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, state, left);
+     }).toList();
+ }
+ /** NV7: the operation module locked the car; both dates are required and replace the previous ones. */
+ @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public View applyDocuments(Actor actor, String id, DocumentsInput input) {
+     actor.require("ADMIN"); Vehicle v = lock(id);
+     if (input.expectedVersion() == null || input.expectedVersion() < 0) throw DomainException.bad("Cần phiên bản xe hợp lệ.");
+     if (v.version != input.expectedVersion()) throw DomainException.conflict("Xe đã thay đổi.");
+     for (var day : new java.time.LocalDate[]{input.inspectionExpiresOn(), input.insuranceExpiresOn()})
+         if (day == null || day.getYear() < 2000 || day.getYear() > 2100) throw DomainException.bad("Cần nhập đủ hạn đăng kiểm và hạn bảo hiểm hợp lệ.");
+     v.inspectionExpiresOn = input.inspectionExpiresOn(); v.insuranceExpiresOn = input.insuranceExpiresOn();
+     return view(repo.saveAndFlush(v));
+ }
  @Transactional(readOnly = true) public List<SpecCorrection> corrections(Actor actor, String id) {
      actor.require("ADMIN"); var history = history(get(id)); Collections.reverse(history); return List.copyOf(history);
  }

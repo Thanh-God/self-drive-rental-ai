@@ -59,6 +59,18 @@ public class BookingService {
         return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> SchedulePolicy.occupies(slot(booking), now));
     }
 
+    public record DocumentsGap(String bookingId, String status, Instant startAt, Instant endAt) {}
+    /** NV7: confirmed or live-held bookings of the car whose return day falls after the given papers expire (caller locked the car). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<DocumentsGap> bookingsBeyondDocuments(String vehicleId, LocalDate inspection, LocalDate insurance) {
+        Instant now = clock.instant();
+        return repo.lockScheduleByVehicleId(vehicleId).stream()
+            .filter(b -> "CONFIRMED".equals(b.status) || ("PENDING".equals(b.status) && b.expiresAt.isAfter(now)))
+            .filter(b -> vehicles.documentIssue(inspection, insurance, b.endAt) != null)
+            .sorted(Comparator.comparing((Booking b) -> b.startAt))
+            .map(b -> new DocumentsGap(b.id, b.status, b.startAt, b.endAt)).toList();
+    }
+
     /** NV3: the vehicle is out with a customer (handed over, not yet received back). Caller holds the vehicle lock. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean vehicleOnTrip(String vehicleId) {
@@ -296,6 +308,7 @@ public class BookingService {
         Instant end = calendar ? period.end() : i.endAt();
         int rentalDays = calendar ? period.days() : RentalTerms.days(start, end, now);
         if (!"ACTIVE".equals(v.status)) throw DomainException.conflict("Xe không hoạt động.");
+        vehicles.requireDocuments(v, end);
         licenses.eligible(a.id(), v.transmission, v.seats, end);
         Booking b = new Booking();
         b.userId = a.id();
@@ -470,6 +483,7 @@ public class BookingService {
                     schedule(vehicle, null, b.id);
                 } else {
                     if (!"ACTIVE".equals(vehicle.status)) throw DomainException.conflict("Xe không hoạt động.");
+                    vehicles.requireDocuments(vehicle, b.endAt);
                     licenses.eligible(b.userId, vehicle.transmission, vehicle.seats, b.endAt);
                     licenses.requirePhotos(b.userId, true);
                     schedule(vehicle, null, null);
@@ -485,6 +499,7 @@ public class BookingService {
                     throw DomainException.conflict("Chỉ xác nhận giao xe trong ngày nhận đã đặt.");
                 if (!"ACTIVE".equals(vehicle.status) || !vehicle.currentBranchId.equals(b.pickupBranchId))
                     throw DomainException.conflict("Xe không sẵn sàng tại chi nhánh nhận.");
+                vehicles.requireDocuments(vehicle, b.endAt);
                 if (repo.lockScheduleByVehicleId(vehicle.id).stream().anyMatch(x -> !x.id.equals(b.id) && "IN_PROGRESS".equals(x.status)))
                     throw DomainException.conflict("Xe còn đang được thuê.");
                 if (b.depositRequired) {
@@ -779,6 +794,7 @@ public class BookingService {
 
         var v = vehicles.lock(b.vehicleId);
         if (!"ACTIVE".equals(v.status)) throw DomainException.conflict("Xe không còn sẵn sàng.");
+        vehicles.requireDocuments(v, b.endAt);
         licenses.eligible(b.userId, v.transmission, v.seats, b.endAt);
         licenses.requirePhotos(b.userId, true);
         schedule(v, null, null);
@@ -838,6 +854,7 @@ public class BookingService {
             throw DomainException.conflict("Đơn chưa được duyệt đóng cọc hoặc đã hết hạn.");
         var v = vehicles.lock(b.vehicleId);
         if (!"ACTIVE".equals(v.status)) throw DomainException.conflict("Xe không còn sẵn sàng.");
+        vehicles.requireDocuments(v, b.endAt);
         licenses.eligible(b.userId, v.transmission, v.seats, b.endAt);
         licenses.requirePhotos(b.userId, true);
         if (!Objects.equals(b.depositLicenseVersion, licenses.forBooking(b.userId).version()))

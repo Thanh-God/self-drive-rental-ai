@@ -183,3 +183,7 @@ V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê cò
 ## V23 — Lịch sử điều chuyển xe
 
 `V23__vehicle_transfer_history.sql` thêm `vehicles.transfer_history TEXT NULL` (JSON), giữ 30/30 bảng. Xe cũ NULL nghĩa là chưa điều chuyển qua hệ thống. Chi tiết tại [Quản lý xe](../modules/vehicle-management.md#điều-chuyển-xe-giữa-chi-nhánh).
+
+## V24 — Hạn đăng kiểm và bảo hiểm xe
+
+`V24__vehicle_document_expiry.sql` thêm `vehicles.inspection_expires_on DATE NULL` và `vehicles.insurance_expires_on DATE NULL`, giữ 30/30 bảng. NULL nghĩa là chưa nhập, xe không được cho thuê. Chi tiết tại [Quản lý xe](../modules/vehicle-management.md#hạn-đăng-kiểm-và-bảo-hiểm).

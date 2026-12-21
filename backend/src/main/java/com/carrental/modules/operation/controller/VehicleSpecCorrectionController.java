@@ -13,15 +13,27 @@ public class VehicleSpecCorrectionController {
     private final VehicleSpecCorrectionService corrections;
     private final VehicleService vehicles;
     private final com.carrental.modules.operation.service.VehicleTransferService transfers;
+    private final com.carrental.modules.operation.service.VehicleDocumentsService documents;
     public VehicleSpecCorrectionController(VehicleSpecCorrectionService corrections, VehicleService vehicles,
-                                           com.carrental.modules.operation.service.VehicleTransferService transfers) {
-        this.corrections = corrections; this.vehicles = vehicles; this.transfers = transfers;
+                                           com.carrental.modules.operation.service.VehicleTransferService transfers,
+                                           com.carrental.modules.operation.service.VehicleDocumentsService documents) {
+        this.corrections = corrections; this.vehicles = vehicles; this.transfers = transfers; this.documents = documents;
     }
     /** NV6: Admin records a move of the car to another branch. */
     @PostMapping("/{id}/transfer")
     public VehicleService.View transfer(@AuthenticationPrincipal Actor actor, @PathVariable String id,
                                         @RequestBody VehicleService.TransferInput input) {
         return transfers.transfer(actor, id, input);
+    }
+    /** NV7: Admin enters both expiry dates; the answer lists open bookings the new dates no longer cover. */
+    @PutMapping("/{id}/documents")
+    public com.carrental.modules.operation.service.VehicleDocumentsService.Result documents(@AuthenticationPrincipal Actor actor, @PathVariable String id,
+                                        @RequestBody VehicleService.DocumentsInput input) {
+        return documents.update(actor, id, input);
+    }
+    @GetMapping("/documents")
+    public List<VehicleService.DocumentStatus> documentOverview(@AuthenticationPrincipal Actor actor) {
+        return vehicles.documents(actor);
     }
     @GetMapping("/{id}/transfers")
     public List<VehicleService.Transfer> transferHistory(@AuthenticationPrincipal Actor actor, @PathVariable String id) {

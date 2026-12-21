@@ -2,6 +2,7 @@ import useConfirmAction from "../../hooks/useConfirmAction";
 import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../utils/uiLabels";
 import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
 import VehicleTransferEditor from "../../components/vehicle/VehicleTransferEditor";
+import VehicleDocumentsEditor, { VehicleDocumentsOverview } from "../../components/vehicle/VehicleDocumentsEditor";
 import { FleetConditionUpload } from "../../components/booking/ConditionPhotos";
 import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
@@ -613,6 +614,8 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
   const catalogRequest = useApiData("/vehicles/catalog");
   const branchesRequest = useApiData("/branches");
   const assignmentsRequest = useApiData("/me/branches", fleet);
+  const documentsRequest = useApiData("/admin/vehicles/documents", !fleet);
+  const [documentsAffected, setDocumentsAffected] = useState(null);
   const [form, setForm] = useState(initialVehicleForm);
   const [registrationChecked, setRegistrationChecked] = useState(false);
   const [vehicleQuery, setVehicleQuery] = useState("");
@@ -841,6 +844,10 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
       {confirmation}
       {notice ? <Notice toast={!fleet}>{notice}</Notice> : null}
       {error ? <Notice error toast={!fleet}>{error}</Notice> : null}
+      {!fleet ? <VehicleDocumentsOverview request={documentsRequest} onPick={id => {
+        const vehicle = vehicles.find(item => item.id === id);
+        if (vehicle) { editVehicle(vehicle); setActiveTab("documents"); }
+      }} /> : null}
       {loading ? (
         <LoadingSkeleton rows={3} />
       ) : loadError ? (
@@ -1058,6 +1065,9 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   <button type="button" role="tab" aria-selected={activeTab === "transfer"}
                     className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "transfer" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                     onClick={() => setActiveTab("transfer")}>Điều chuyển</button>
+                  <button type="button" role="tab" aria-selected={activeTab === "documents"}
+                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "documents" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    onClick={() => setActiveTab("documents")}>Giấy tờ</button>
                 </div>
               ) : null}
 
@@ -1251,6 +1261,16 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   onSaved={updated => {
                     setForm(current => current.id !== updated.id ? current : { ...current, currentBranchId: updated.currentBranchId, version: updated.version });
                     setError(""); setNotice("Đã ghi nhận điều chuyển xe."); vehiclesRequest.reload();
+                  }} />
+              </div> : null}
+              {form.id && activeTab === "documents" ? <div className="space-y-4">
+                <VehicleDocumentsEditor key={`documents-${form.id}`} vehicle={form}
+                  documents={(documentsRequest.data || []).find(row => row.id === form.id)}
+                  affected={documentsAffected?.vehicleId === form.id ? documentsAffected.items : null} busy={busy} setBusy={setBusy}
+                  onSaved={(updated, items) => {
+                    setDocumentsAffected({ vehicleId: updated.id, items });
+                    setForm(current => current.id !== updated.id ? current : { ...current, version: updated.version });
+                    setError(""); setNotice("Đã lưu hạn đăng kiểm và bảo hiểm."); documentsRequest.reload(); vehiclesRequest.reload();
                   }} />
               </div> : null}
               {form.id ? (

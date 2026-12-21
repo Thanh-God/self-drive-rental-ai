@@ -56,6 +56,8 @@ app:
   # NV3: private condition photos of cars; handover and return need them (user decision 21/12/2026).
   condition-photo-directory: ${CONDITION_PHOTO_DIRECTORY:../.runtime/private-condition-photos}
   condition-photos-required: ${CONDITION_PHOTOS_REQUIRED:true}
+  # NV7: cars without valid inspection/insurance dates are not rented (user decision 21/12/2026).
+  vehicle-documents-required: ${VEHICLE_DOCUMENTS_REQUIRED:true}
   jwt-secret: ${JWT_SECRET:}
   token-minutes: ${TOKEN_MINUTES:30}
   cors-origin: ${FRONTEND_ORIGIN:http://127.0.0.1:5173}

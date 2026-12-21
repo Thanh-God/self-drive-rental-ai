@@ -143,3 +143,6 @@ Người dùng chốt 21/12/2026 (theo góp ý hội đồng): Staff chụp 6 �
 
 ## Điều chuyển xe giữa chi nhánh
 Người dùng chốt 21/12/2026 (NV6): chỉ Admin ghi nhận xe đã tới chi nhánh khác, có lý do và lịch sử; chỉ khi xe không còn đơn giữ lịch. Không có trạng thái vận chuyển, không tự điều chuyển. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#điều-chuyển-xe-giữa-chi-nhánh).
+
+## Hạn đăng kiểm và bảo hiểm xe
+Người dùng chốt 21/12/2026 (NV7): xe thiếu hạn đăng kiểm hoặc bảo hiểm bắt buộc, hoặc có hạn kết thúc trước ngày trả xe, bị chặn báo giá, đặt, xác nhận và bàn giao; trả xe và hoàn tất không bị chặn. Đổi hạn không tự hủy đơn mà liệt kê đơn bị ảnh hưởng. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#hạn-đăng-kiểm-và-bảo-hiểm).
