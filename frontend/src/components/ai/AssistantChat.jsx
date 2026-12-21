@@ -42,7 +42,7 @@ export function cardReasons(card, criteria) {
 /** C-ITIN-CHAT2: a sightseeing answer opens "Lập hành trình" with the branch, day, hours and first stop it read. */
 export function ChatItineraryLink({ itinerary }) {
   return <div className="assistant-options assistant-route-places">
-    <Link to={planTabLink(itinerary)}>Mở Lập hành trình để chỉnh hoặc lưu <span aria-hidden="true">↗</span></Link>
+    <Link to={planTabLink(itinerary)}>Mở Gợi ý lộ trình để chỉnh và xem trước <span aria-hidden="true">↗</span></Link>
   </div>;
 }
 

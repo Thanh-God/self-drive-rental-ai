@@ -19,12 +19,12 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-14-v12", kb.version());
-        assertEquals("2026-12-14", kb.approvedOn().toString());
-        assertEquals(41, kb.entries().size());
+        assertEquals("2026-12-21-v13", kb.version());
+        assertEquals("2026-12-21", kb.approvedOn().toString());
+        assertEquals(43, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));
-        assertEquals(Map.of("A", 4L, "B", 7L, "C", 4L, "D", 8L, "E", 2L, "F", 4L, "G", 3L, "H", 9L), perGroup);
+        assertEquals(Map.of("A", 4L, "B", 7L, "C", 5L, "D", 9L, "E", 2L, "F", 4L, "G", 3L, "H", 9L), perGroup);
         assertEquals("10008888", kb.hotline());
         assertTrue(kb.hotlineSample());
         assertTrue(kb.fallbackReply().contains("10008888 (số mẫu"));
@@ -78,8 +78,19 @@ class KnowledgeBaseTest {
             assertTrue(combined.length() <= 1000, id + ": " + combined.length());
         }
         String places = kb.find("K-D07").orElseThrow().answer();
-        for (String required : List.of("mục \"Lập hành trình\" trên thanh menu", "Lộ trình chuyến đi", "chi nhánh nhận", "chi nhánh trả", "danh mục gần tuyến"))
+        // NV4 (v13): the planner left the main menu; the answer points to the booking's trip route tab and its button.
+        for (String required : List.of("đơn thuê", "Lộ trình chuyến đi", "Gợi ý lộ trình cho chuyến thuê", "chi nhánh nhận", "chi nhánh trả", "danh mục gần tuyến"))
             assertTrue(places.contains(required), required);
+        assertFalse(places.contains("thanh menu") || places.contains("Lập hành trình"), places);
+        // Đợt 3–4 business rules (v13): the chat must not answer from the old rules.
+        String swap = kb.find("K-D09").orElseThrow().answer();
+        for (String required : List.of("bảo trì", "cùng hộp số", "số chỗ không ít hơn", "giữ nguyên", "tối đa 24 giờ", "phát hành lại", "\"Đồng ý\"", "hoàn toàn bộ cọc đã ghi nhận", "nhân viên liên hệ bạn"))
+            assertTrue(swap.contains(required), required);
+        assertFalse(swap.contains("trả thêm") || swap.contains("tự động đổi"), swap);
+        String papers = kb.find("K-H05").orElseThrow().answer();
+        assertTrue(papers.contains("đăng kiểm") && papers.contains("bảo hiểm bắt buộc") && papers.contains("đến hết ngày trả đã đặt"), papers);
+        String profile = kb.find("K-C05").orElseThrow().answer();
+        assertTrue(profile.contains("không đổi được") && profile.contains("mật khẩu hiện tại"), profile);
         for (String forbidden : List.of("nổi bật", "nổi tiếng", "Đà Nẵng", "Huế")) assertFalse(places.contains(forbidden));
         // C-ITIN-CHAT (v12): the chat does list places along a route for a signed-in renter (P7b), so K-D07 no longer
         // says it cannot; it points to that question form without naming any place.

@@ -58,7 +58,7 @@ test('the button opens the plan tab with what was read, and the page keeps only 
   assert.equal(href, '/ai/itinerary?tab=plan&date=2026-12-17&start=08%3A00&end=17%3A00&startBranchId=dn&startLocationId=loc-1');
   assert.equal(planTabLink(empty), '/ai/itinerary?tab=plan');
   const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(ChatItineraryLink, { itinerary: link() })));
-  assert.match(html, /Mở Lập hành trình để chỉnh hoặc lưu/);
+  assert.match(html, /Mở Gợi ý lộ trình để chỉnh và xem trước/);
   assert.match(html, /href="\/ai\/itinerary\?tab=plan&amp;date=2026-12-17/);
   const read = (q) => planTabQuery(new URLSearchParams(q), '2026-12-14', '2027-03-14');
   assert.deepEqual(read(href.split('?')[1]),

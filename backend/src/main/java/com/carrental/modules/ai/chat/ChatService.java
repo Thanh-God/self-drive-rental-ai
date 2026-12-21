@@ -1221,7 +1221,7 @@ public class ChatService {
                                    List<RentalBranchCatalog.Item> read, ChatTimings.Clock clock, AiRequestDeadline deadline) {
         var active = activeBranches(read, clock);
         if (itineraryPlanner == null)
-            return new Advice("Chức năng gợi ý lịch tham quan trong chat chưa được bật trên hệ thống này. Bạn mở mục \"Lập hành trình\" trên thanh menu để lập lịch.",
+            return new Advice("Chức năng gợi ý lịch tham quan trong chat chưa được bật trên hệ thống này. Bạn có thể mở trang \"Gợi ý lộ trình cho chuyến thuê\" bằng nút dưới câu trả lời để lập lịch.",
                 new ItineraryLink(null, null, null, null, null));
         var today = search.today();
         String dated = CriteriaResolver.withRelativeDates(message, today, null);

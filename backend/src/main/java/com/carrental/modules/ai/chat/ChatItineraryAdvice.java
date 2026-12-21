@@ -351,7 +351,8 @@ final class ChatItineraryAdvice {
             + (q.dateSource() == Source.DEFAULT ? " (bạn chưa nêu ngày nên mình lấy ngày mai)" : q.dateSource() == Source.SESSION ? " (ngày nhận xe trong tìm kiếm)" : "")
             + ", xuất phát và quay về " + q.branchName() + (q.branchSource() == Source.SESSION ? " (chi nhánh nhận trong tìm kiếm)" : "")
             + ", khung " + hhmm(q.start()) + "–" + hhmm(q.end());
-        String edit = "Muốn chỉnh hoặc lưu, bạn mở mục \"Lập hành trình\" và nhập lại tiêu chí.";
+        // NV4: the planner is no longer a menu item; it opens from the booking or from the button under this answer.
+        String edit = "Muốn chỉnh, bạn mở trang \"Gợi ý lộ trình cho chuyến thuê\" (nút dưới câu trả lời này) và nhập lại tiêu chí.";
         return switch (outcome.kind()) {
             case VALIDATED -> plan(prefix, head, outcome.plan(), edit + suffix);
             case NO_CANDIDATE -> "Mình chưa lập được " + head + ": danh mục KDrive chưa có địa điểm nào đủ giờ mở cửa và thời lượng tham quan được kiểm chứng cho ngày đó. " + edit;

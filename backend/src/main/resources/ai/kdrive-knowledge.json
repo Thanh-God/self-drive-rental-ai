@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-14-v12",
-  "approvedOn": "2026-12-14",
+  "version": "2026-12-21-v13",
+  "approvedOn": "2026-12-21",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -22,6 +22,11 @@
       "version": "2026-12-14-v12",
       "entries": ["K-D07"],
       "reason": "C-ITIN-CHAT 14/12/2026: bỏ câu \"trợ lý chat chưa tự liệt kê\" vì chat đã liệt kê điểm gần tuyến cho người đã đăng nhập (P7b); phần hướng dẫn mục Lập hành trình giữ nguyên."
+    },
+    {
+      "version": "2026-12-21-v13",
+      "entries": ["K-C05", "K-D07", "K-D09", "K-H05"],
+      "reason": "Đợt 4 sau bảo vệ 21/12/2026: K-D07 theo NV4 (trang gợi ý lộ trình mở từ đơn thuê, không còn trên menu chính); K-H05 thêm quy tắc NV7 (chỉ cho thuê xe có đăng kiểm và bảo hiểm bắt buộc còn hiệu lực đến hết chuyến); thêm K-D09 (NV5c đổi xe khi xe của đơn phải bảo trì, giá giữ nguyên, khách đồng ý) và K-C05 (NV2 hồ sơ: email không đổi, đổi số điện thoại cần mật khẩu hiện tại)."
     }
   ],
   "hotline": {
@@ -307,6 +312,22 @@
       ]
     },
     {
+      "id": "K-C05",
+      "group": "C",
+      "kind": "ANSWER",
+      "status": "APPROVED",
+      "experimental": false,
+      "questions": [
+        "Đổi email đăng nhập được không?",
+        "Muốn đổi số điện thoại trong hồ sơ thì làm sao?",
+        "Sao tôi không sửa được họ tên trong hồ sơ?"
+      ],
+      "answer": "Email là tên đăng nhập nên không đổi được. Bạn sửa họ tên và số điện thoại trong trang Hồ sơ; đổi số điện thoại phải nhập mật khẩu hiện tại. Khi còn đơn chờ xác nhận chưa hết hạn, đã xác nhận, đang thuê hoặc đã trả xe nhưng chưa hoàn tất thì chưa đổi được họ tên.",
+      "sources": [
+        "docs/ui/customer-experience.md (Hồ sơ, NV2)"
+      ]
+    },
+    {
       "id": "K-D01",
       "group": "D",
       "kind": "ANSWER",
@@ -422,7 +443,7 @@
         "Dọc tuyến đường có chỗ ghé chơi nào?",
         "Xem địa điểm tham quan trên tuyến đi ở đâu?"
       ],
-      "answer": "Bạn mở mục \"Lập hành trình\" trên thanh menu, chọn tab \"Lộ trình chuyến đi\", rồi chọn chi nhánh nhận và chi nhánh trả để xem các điểm trong danh mục gần tuyến. Khi đã đăng nhập, bạn cũng có thể hỏi trợ lý chat theo dạng \"từ chi nhánh nhận đến chi nhánh trả có chỗ nào tham quan\" để xem danh sách này.",
+      "answer": "Bạn mở đơn thuê (chờ xác nhận, đã xác nhận hoặc đang thuê), tab \"Lộ trình chuyến đi\" để xem tuyến giữa chi nhánh nhận và chi nhánh trả cùng các điểm trong danh mục gần tuyến. Khi chuyến chưa qua ngày trả, tab có nút \"Gợi ý lộ trình cho chuyến thuê\" để lập lịch tham quan một ngày (trong 90 ngày tới). Khi đã đăng nhập, bạn cũng có thể hỏi trợ lý chat \"từ chi nhánh nhận đến chi nhánh trả có chỗ nào tham quan\"; kết quả còn tùy dữ liệu tuyến đường lúc hỏi.",
       "sources": [
         "docs/modules/ai-chat.md"
       ]
@@ -441,6 +462,24 @@
       "answer": "KDrive chưa có dữ liệu trạm xăng, cây xăng hoặc trạm sạc trên đường, nên chưa thể liệt kê, đếm hay ước lượng số trạm. Bạn hãy xem ứng dụng bản đồ để tìm nơi đổ xăng hoặc sạc phù hợp trên tuyến. Thông tin này khác với quy định mức nhiên liệu khi giao và nhận xe.",
       "sources": [
         "docs/modules/ai-chat.md"
+      ]
+    },
+    {
+      "id": "K-D09",
+      "group": "D",
+      "kind": "ANSWER",
+      "status": "APPROVED",
+      "experimental": false,
+      "questions": [
+        "Xe tôi đã đặt phải đi bảo trì thì sao?",
+        "Xe trong đơn bị hỏng trước ngày nhận thì có xe thay thế không?",
+        "KDrive đề xuất xe thay thế thì giá thuê có thay đổi không?",
+        "Tôi không đồng ý nhận xe thay thế thì đơn xử lý thế nào?"
+      ],
+      "answer": "Nếu xe của đơn đã xác nhận đang bảo trì trước khi giao, nhân viên chi nhánh nhận có thể đề xuất xe thay thế cùng hộp số, số chỗ không ít hơn, hợp GPLX và giấy tờ còn hạn. Giá thuê, tổng tiền và cọc giữ nguyên. Bạn đồng ý hoặc từ chối trên trang đơn trước hạn của đề xuất (tối đa 24 giờ). Đồng ý thì hợp đồng được phát hành lại, bạn bấm \"Đồng ý\" bản mới trước khi nhận xe. Nếu không đổi được xe, nhân viên liên hệ bạn và hủy đơn do phía KDrive, hoàn toàn bộ cọc đã ghi nhận.",
+      "sources": [
+        "docs/modules/vehicle-management.md (Đổi xe khi khách đồng ý, NV5c)",
+        "booking-deposit.md (Hủy và hoàn)"
       ]
     },
     {
@@ -691,7 +730,7 @@
         "Xe có bảo hiểm không?",
         "Gặp tai nạn thì bảo hiểm có chi trả không?"
       ],
-      "answer": "Xe được chi nhánh hỗ trợ bảo hiểm; chi tiết quyền lợi và mức chi trả vui lòng hỏi chi nhánh hoặc hotline mẫu 10008888. Khi có sự cố, nhân viên thẩm định và tách phần bảo hiểm/bên khác chi trả; hệ thống không tự trừ tiền của bạn.",
+      "answer": "KDrive chỉ cho thuê xe có đăng kiểm và bảo hiểm bắt buộc còn hiệu lực đến hết ngày trả đã đặt. Xe được chi nhánh hỗ trợ bảo hiểm; chi tiết quyền lợi và mức chi trả vui lòng hỏi chi nhánh hoặc hotline mẫu 10008888. Khi có sự cố, nhân viên thẩm định và tách phần bảo hiểm/bên khác chi trả; hệ thống không tự trừ tiền của bạn.",
       "sources": [
         "chính sách chủ dự án chốt 11/11/2026 (ghi rõ chi nhánh hỗ trợ bảo hiểm, không cần chi tiết cho khóa luận)",
         "use-cases §12"

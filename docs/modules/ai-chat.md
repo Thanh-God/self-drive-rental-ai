@@ -19,7 +19,7 @@ POST `/api/v1/ai/chat` chỉ dành cho USER đã đăng nhập (chưa đăng nh�
 
 ```json
 { "intent": "ANSWER", "reply": "…", "citations": [ { "id": "K-B04", "title": "Đơn chờ xác nhận được giữ bao lâu?" } ],
-  "knowledgeVersion": "2026-12-14-v12", "criteria": null, "missing": [], "cards": [], "options": [], "followUps": [],
+  "knowledgeVersion": "2026-12-21-v13", "criteria": null, "missing": [], "cards": [], "options": [], "followUps": [],
   "quota": { "limit": 10, "used": 1, "remaining": 9, "resetAt": "2026-11-11T17:00:00Z", "hotline": { "number": "10008888", "sample": true } } }
 ```
 
@@ -171,4 +171,4 @@ Trace chẩn đoán (chỉ dùng khi đánh giá):
 - Câu bị từ chối nhập (400), hết lượt, provider bận/lỗi, quá thời gian không được tính.
 - Chỉ lưu số đếm và ID mục kiến thức; **không lưu câu hỏi, câu trả lời, tài khoản hay thời điểm từng câu**. Giữ trong bộ nhớ 7 ngày lịch gần nhất theo giờ Việt Nam (hôm nay và 6 ngày trước, kể cả ngày không có câu hỏi; ngày cũ hơn bị loại cả khi chỉ đọc), không ghi DB; khởi động lại backend thì đếm lại từ 0 (`since` là thời điểm bắt đầu đếm). Chưa có màn hình Admin cho số liệu này.
 
-Câu hỏi được nhận diện là hỏi điểm tham quan/chỗ ghé dọc đường hoặc giữa hai nơi mà không vào được nhánh P7b ở trên (khách không phải USER, không đọc được hai chi nhánh ACTIVE khác nhau, hoặc dịch vụ tuyến tắt hay từ chối) được trả trực tiếp bằng K-D07: mở mục "Lập hành trình" trên thanh menu, tab "Lộ trình chuyến đi", chọn chi nhánh nhận và trả để xem điểm trong danh mục gần tuyến. Câu hỏi về trạm xăng/cây xăng/đổ xăng hoặc trạm sạc trên tuyến được trả bằng K-D08: chưa có dữ liệu, xem ứng dụng bản đồ; không đếm hay ước lượng số trạm. Hai luật chạy sau kiểm quyền, email, input và nhận diện chèn lệnh, trước tìm xe/model, không gọi model hoặc trừ lượt; giữ tiêu chí tìm xe đã được kiểm tra của phiên. Chúng không thay luật nhận/trả K-D02 hay mức nhiên liệu bàn giao K-H02.
+Câu hỏi được nhận diện là hỏi điểm tham quan/chỗ ghé dọc đường hoặc giữa hai nơi mà không vào được nhánh P7b ở trên (khách không phải USER, không đọc được hai chi nhánh ACTIVE khác nhau, hoặc dịch vụ tuyến tắt hay từ chối) được trả trực tiếp bằng K-D07: mở đơn thuê (chờ xác nhận, đã xác nhận hoặc đang thuê), tab "Lộ trình chuyến đi" để xem điểm trong danh mục gần tuyến; trong tab có nút "Gợi ý lộ trình cho chuyến thuê" (NV4, trang này không còn trên menu chính). Câu hỏi về trạm xăng/cây xăng/đổ xăng hoặc trạm sạc trên tuyến được trả bằng K-D08: chưa có dữ liệu, xem ứng dụng bản đồ; không đếm hay ước lượng số trạm. Hai luật chạy sau kiểm quyền, email, input và nhận diện chèn lệnh, trước tìm xe/model, không gọi model hoặc trừ lượt; giữ tiêu chí tìm xe đã được kiểm tra của phiên. Chúng không thay luật nhận/trả K-D02 hay mức nhiên liệu bàn giao K-H02.

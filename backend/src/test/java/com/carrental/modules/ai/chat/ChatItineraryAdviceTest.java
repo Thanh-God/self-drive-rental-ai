@@ -196,7 +196,8 @@ class ChatItineraryAdviceTest {
         assertTrue(reply.contains("- Về chi nhánh khoảng 14:05. Tổng lái ~65 phút, ~24,7 km (gồm chặng đi và về chi nhánh)."), reply);
         assertFalse(reply.contains("32 phút"), "stop-to-stop totals are not shown as the trip total");
         assertTrue(reply.contains("ước tính của OSRM"));
-        assertTrue(reply.contains("mở mục \"Lập hành trình\" và nhập lại tiêu chí"));
+        assertTrue(reply.contains("mở trang \"Gợi ý lộ trình cho chuyến thuê\"") && reply.contains("nhập lại tiêu chí"), reply);
+        assertFalse(reply.contains("Lập hành trình"), "NV4: no menu item of that name any more");
         assertTrue(reply.length() <= 1000, "kept in the chat history: " + reply.length());
     }
 
@@ -214,7 +215,7 @@ class ChatItineraryAdviceTest {
         assertTrue(reply.contains("(chờ mở cửa 10 phút)"));
         assertTrue(reply.contains("~30 km"));
         assertTrue(reply.contains("4. ") && reply.contains("Về chi nhánh khoảng 15:20"), "every stop and the return stay listed");
-        assertTrue(reply.contains("ước tính của OSRM") && reply.contains("Lập hành trình"), reply);
+        assertTrue(reply.contains("ước tính của OSRM") && reply.contains("Gợi ý lộ trình cho chuyến thuê"), reply);
         assertTrue(reply.length() <= 1000, String.valueOf(reply.length()));
     }
 
@@ -487,7 +488,7 @@ class ChatItineraryAdviceTest {
     @Test void withoutAPlannerTheChatSaysTheFeatureIsOffAndPointsToThePage() {
         service.itineraryPlanner(null);
         var a = ask("Gợi ý lịch trình ở Đà Nẵng");
-        assertTrue(a.reply().contains("chưa được bật") && a.reply().contains("Lập hành trình"), a.reply());
+        assertTrue(a.reply().contains("chưa được bật") && a.reply().contains("Gợi ý lộ trình cho chuyến thuê") && !a.reply().contains("thanh menu"), a.reply());
         assertFalse(a.reply().contains("đăng nhập"));
         assertEquals(0, calls.get());
     }

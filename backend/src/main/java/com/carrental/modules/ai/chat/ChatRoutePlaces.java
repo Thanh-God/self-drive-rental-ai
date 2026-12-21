@@ -48,7 +48,7 @@ final class ChatRoutePlaces {
             return "Bản đồ định tuyến không tìm được đường lái xe cho tuyến " + trip + ", nên mình chưa liệt kê được điểm dọc tuyến.";
         if (!"VERIFIED".equals(v.status()))
             return "Dịch vụ định tuyến chưa phản hồi lúc này, nên mình chưa liệt kê được điểm dọc tuyến " + trip
-                + ". Bạn thử lại sau hoặc mở mục \"Lập hành trình\", tab \"Lộ trình chuyến đi\".";
+                + ". Bạn thử lại sau; nếu có đơn chờ xác nhận, đã xác nhận hoặc đang thuê, bạn mở tab \"Lộ trình chuyến đi\" của đơn.";
         if (v.places().isEmpty())
             return "Danh mục KDrive chưa có điểm tham quan nào trong " + number(v.corridorKm()) + " km quanh tuyến " + trip + "." + open;
         var text = new StringBuilder("Các điểm trong danh mục KDrive gần tuyến ").append(trip).append(", theo thứ tự dọc tuyến:");
