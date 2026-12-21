@@ -140,3 +140,6 @@ Staff đúng chi nhánh trả ghi thu thủ công từng phần; Admin miễn/gi
 
 ## Ảnh hiện trạng xe
 Người dùng chốt 21/12/2026 (theo góp ý hội đồng): Staff chụp 6 ảnh hiện trạng; khách chủ đơn phản hồi đúng lần chụp mới nhất trước khi nhận xe — chưa phản hồi thì không giao, có ghi chú khác biệt vẫn giao và ghi chú lưu vào biên bản. Ảnh hiện trạng ở trang xe chỉ hiện cho người đã đăng nhập. Chi tiết: [Ảnh hiện trạng xe](../modules/condition-photos.md).
+
+## Điều chuyển xe giữa chi nhánh
+Người dùng chốt 21/12/2026 (NV6): chỉ Admin ghi nhận xe đã tới chi nhánh khác, có lý do và lịch sử; chỉ khi xe không còn đơn giữ lịch. Không có trạng thái vận chuyển, không tự điều chuyển. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#điều-chuyển-xe-giữa-chi-nhánh).

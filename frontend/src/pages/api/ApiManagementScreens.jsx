@@ -1,6 +1,7 @@
 import useConfirmAction from "../../hooks/useConfirmAction";
 import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../utils/uiLabels";
 import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
+import VehicleTransferEditor from "../../components/vehicle/VehicleTransferEditor";
 import { FleetConditionUpload } from "../../components/booking/ConditionPhotos";
 import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
@@ -1054,6 +1055,9 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   <button type="button" role="tab" aria-selected={activeTab === "correction"}
                     className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "correction" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                     onClick={() => setActiveTab("correction")}>Đính chính</button>
+                  <button type="button" role="tab" aria-selected={activeTab === "transfer"}
+                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "transfer" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    onClick={() => setActiveTab("transfer")}>Điều chuyển</button>
                 </div>
               ) : null}
 
@@ -1239,6 +1243,14 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       seats: String(updated.seats), transmission: updated.transmission, version: updated.version,
                     });
                     setError(""); setNotice("Đã đính chính thông số xe."); vehiclesRequest.reload();
+                  }} />
+              </div> : null}
+              {form.id && activeTab === "transfer" ? <div className="space-y-4">
+                <VehicleTransferEditor key={form.id} vehicle={form} branches={branchesRequest.data || []}
+                  active={activeTab === "transfer"} busy={busy} setBusy={setBusy}
+                  onSaved={updated => {
+                    setForm(current => current.id !== updated.id ? current : { ...current, currentBranchId: updated.currentBranchId, version: updated.version });
+                    setError(""); setNotice("Đã ghi nhận điều chuyển xe."); vehiclesRequest.reload();
                   }} />
               </div> : null}
               {form.id ? (

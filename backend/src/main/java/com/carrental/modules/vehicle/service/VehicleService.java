@@ -120,6 +120,30 @@ import org.springframework.dao.DataIntegrityViolationException;
      try { return json.readValue(v.specHistory, new com.fasterxml.jackson.core.type.TypeReference<ArrayList<SpecCorrection>>() {}); }
      catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException("Lịch sử thông số xe không đọc được.", failure); }
  }
+ /** NV6: one recorded move of a car to another branch. */
+ public record Transfer(Instant at, String actorId, String actorName, String reason, String fromBranchId, String toBranchId) {}
+ public record TransferInput(String toBranchId, String reason, Long expectedVersion) {}
+ private List<Transfer> transfers(Vehicle v) {
+     if (v.transferHistory == null) return new ArrayList<>();
+     try { return json.readValue(v.transferHistory, new com.fasterxml.jackson.core.type.TypeReference<ArrayList<Transfer>>() {}); }
+     catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException("Lịch sử điều chuyển xe không đọc được.", failure); }
+ }
+ @Transactional(readOnly = true) public List<Transfer> transfers(Actor actor, String id) {
+     actor.require("ADMIN"); var history = transfers(get(id)); Collections.reverse(history); return List.copyOf(history);
+ }
+ /** NV6: the operation module checked the schedule and locked the target branch; the car arrived there. */
+ @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public View applyTransfer(Actor actor, String id, TransferInput input) {
+     actor.require("ADMIN"); Vehicle v = lock(id);
+     if (input.expectedVersion() == null || input.expectedVersion() < 0) throw DomainException.bad("Cần phiên bản xe hợp lệ.");
+     if (v.version != input.expectedVersion()) throw DomainException.conflict("Xe đã thay đổi.");
+     if (input.reason() == null || input.reason().isBlank() || input.reason().length() > 500) throw DomainException.bad("Lý do điều chuyển phải có từ 1 đến 500 ký tự.");
+     if (input.toBranchId().equals(v.currentBranchId)) throw DomainException.bad("Xe đang ở chi nhánh này.");
+     var history = transfers(v); history.add(new Transfer(clock.instant(), actor.id(), actor.fullName(), input.reason().strip(), v.currentBranchId, input.toBranchId()));
+     try { v.transferHistory = json.writeValueAsString(history); }
+     catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException(failure); }
+     v.currentBranchId = input.toBranchId(); return view(repo.saveAndFlush(v));
+ }
  @Transactional(readOnly = true) public List<SpecCorrection> corrections(Actor actor, String id) {
      actor.require("ADMIN"); var history = history(get(id)); Collections.reverse(history); return List.copyOf(history);
  }

@@ -111,7 +111,7 @@ class VehicleAdminHttpServerTest {
    assertEquals(409,pending.get().get(10,TimeUnit.SECONDS));assertEquals("Committed update",rows(id).get("name"));
   }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
  }
- @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
+ @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
  @Test void bookingCommittedWhileVehicleLockedBlocksWaitingDelete()throws Exception{
   var v=create();String id=(String)v.get("id");links(id);var executor=Executors.newSingleThreadExecutor();CountDownLatch started=new CountDownLatch(1);java.util.concurrent.atomic.AtomicReference<Future<Integer>> pending=new java.util.concurrent.atomic.AtomicReference<>();
   try{
@@ -190,6 +190,74 @@ class VehicleAdminHttpServerTest {
     try{assertTrue(started.await(5,TimeUnit.SECONDS));assertNativeVehicleLockWait();assertThrows(TimeoutException.class,()->pending.get().get(300,TimeUnit.MILLISECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException(e);}
    });
    var result=pending.get().get(10,TimeUnit.SECONDS);assertEquals(409,result.getStatusCode().value());assertEquals("Xe còn đơn chưa kết thúc nên chưa thể đính chính thông số.",result.getBody().get("message"));assertEquals(before,rows(id));
+  }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
+ }
+
+ // NV6 (user decision 21/12/2026): only Admin records a move between branches, only while no booking holds the car's schedule.
+ Map<String,Object> transfer(Map<String,Object> v,String to){
+  var body=new HashMap<String,Object>();body.put("toBranchId",to);body.put("reason","Cân đối xe giữa chi nhánh");body.put("expectedVersion",v.get("version"));return body;
+ }
+ ResponseEntity<Map> move(Map<String,Object> v,Map<String,Object> body,String actor){return call(HttpMethod.POST,"/admin/vehicles/"+v.get("id")+"/transfer",body,token(actor));}
+ ResponseEntity<List> transfers(String id,String actor){HttpHeaders headers=new HttpHeaders();headers.setBearerAuth(token(actor));return http.exchange("/api/v1/admin/vehicles/"+id+"/transfers",HttpMethod.GET,new HttpEntity<>(headers),List.class);}
+ @Test void transferMovesTheCarKeepsHomeAndStatusAndAppendsPrivateHistory(){
+  var v=create();String id=(String)v.get("id");jdbc.update("update vehicles set status='MAINTENANCE' where id=?",id);v=call(HttpMethod.GET,"/vehicles/"+id,null,null).getBody();
+  var result=move(v,transfer(v,"hn"),"demo-admin");assertEquals(200,result.getStatusCode().value());
+  assertEquals("hn",result.getBody().get("currentBranchId"));assertEquals("dn",result.getBody().get("homeBranchId"));assertEquals("MAINTENANCE",result.getBody().get("status"));
+  assertEquals(((Number)v.get("version")).longValue()+1,((Number)result.getBody().get("version")).longValue());
+  var row=rows(id);assertEquals("hn",row.get("current_branch_id"));assertEquals("dn",row.get("home_branch_id"));
+  var history=transfers(id,"demo-admin");assertEquals(200,history.getStatusCode().value());assertEquals(1,history.getBody().size());var first=(Map)history.getBody().getFirst();
+  assertEquals("dn",first.get("fromBranchId"));assertEquals("hn",first.get("toBranchId"));assertEquals("demo-admin",first.get("actorId"));assertEquals(accounts.require("demo-admin").fullName,first.get("actorName"));assertEquals("Cân đối xe giữa chi nhánh",first.get("reason"));assertNotNull(first.get("at"));
+  var back=transfer(result.getBody(),"dn");back.put("reason","  Trả về chi nhánh nhà  ");assertEquals(200,move(v,back,"demo-admin").getStatusCode().value());
+  var all=transfers(id,"demo-admin").getBody();assertEquals(2,all.size());assertEquals(first,all.get(1));assertEquals("Trả về chi nhánh nhà",((Map)all.getFirst()).get("reason"));assertEquals("hn",((Map)all.getFirst()).get("fromBranchId"));
+  assertEquals("dn",rows(id).get("current_branch_id"));
+  var publicView=call(HttpMethod.GET,"/vehicles/"+id,null,null).getBody();assertFalse(publicView.containsKey("transferHistory"));assertFalse(publicView.containsKey("transfer_history"));
+ }
+ @Test void transferValidationPermissionsAndClosedBranchDoNotWrite(){
+  var v=create();String id=(String)v.get("id"),path="/admin/vehicles/"+id+"/transfer";var before=rows(id);
+  for(String actor:List.of("demo-staff-dn","demo-staff-hn","demo-user")){
+   assertEquals(403,call(HttpMethod.POST,path,transfer(v,"hn"),token(actor)).getStatusCode().value(),actor);
+   assertEquals(403,call(HttpMethod.GET,path+"s",null,token(actor)).getStatusCode().value(),actor);
+  }
+  assertEquals(401,call(HttpMethod.POST,path,transfer(v,"hn"),null).getStatusCode().value());
+  for(String key:List.of("toBranchId","reason","expectedVersion")){var body=transfer(v,"hn");body.remove(key);assertEquals(400,move(v,body,"demo-admin").getStatusCode().value(),key);}
+  for(var entry:List.of(Map.entry("reason","  "),Map.entry("reason","x".repeat(501)),Map.entry("expectedVersion",-1),Map.entry("toBranchId"," "))){
+   var body=transfer(v,"hn");body.put(entry.getKey(),entry.getValue());assertEquals(400,move(v,body,"demo-admin").getStatusCode().value(),entry.toString());
+  }
+  var same=move(v,transfer(v,"dn"),"demo-admin");assertEquals(400,same.getStatusCode().value());assertEquals("Xe đang ở chi nhánh này.",same.getBody().get("message"));
+  var stale=transfer(v,"hn");stale.put("expectedVersion",99);assertEquals(409,move(v,stale,"demo-admin").getStatusCode().value());
+  assertEquals(404,move(v,transfer(v,"missing-branch"),"demo-admin").getStatusCode().value());
+  String closed="nv6-"+UUID.randomUUID().toString().substring(0,8);jdbc.update("insert into branches(id,name,address,status,version) values(?,?,?,'INACTIVE',0)",closed,"NV6 "+closed,"Synthetic");
+  var refused=move(v,transfer(v,closed),"demo-admin");assertEquals(409,refused.getStatusCode().value());assertEquals("Chi nhánh không hoạt động.",refused.getBody().get("message"));
+  assertEquals(404,call(HttpMethod.POST,"/admin/vehicles/missing-car/transfer",transfer(v,"hn"),token("demo-admin")).getStatusCode().value());
+  assertEquals(before,rows(id));assertEquals(0,transfers(id,"demo-admin").getBody().size());
+ }
+ @Test void transferRefusedWhileABookingHoldsTheSchedule(){
+  var now=java.time.Instant.parse("2026-12-20T03:00:00Z");org.mockito.Mockito.doReturn(now).when(clock).instant();
+  String message="Xe còn đơn đang giữ lịch (đang thuê, đã xác nhận, đang giữ chỗ hoặc còn ngày giữ sau trả sớm) nên chưa thể điều chuyển.";
+  try{
+   for(String status:List.of("CONFIRMED","IN_PROGRESS","PENDING","RETURNED","CANCELLED","REJECTED","COMPLETED","EXPIRED")){
+    var v=create();String id=(String)v.get("id");booking(id,status);jdbc.update("update bookings set expires_at=? where vehicle_id=?",java.time.LocalDateTime.ofInstant(now.plusSeconds(60),java.time.ZoneOffset.UTC),id);var before=rows(id);
+    boolean blocked=Set.of("CONFIRMED","IN_PROGRESS","PENDING").contains(status);var response=move(v,transfer(v,"hn"),"demo-admin");assertEquals(blocked?409:200,response.getStatusCode().value(),status);
+    if(blocked){assertEquals(message,response.getBody().get("message"));assertEquals(before,rows(id));}
+   }
+   for(long seconds:List.of(-1L,0L)){var v=create();booking((String)v.get("id"),"PENDING");jdbc.update("update bookings set expires_at=? where vehicle_id=?",java.time.LocalDateTime.ofInstant(now.plusSeconds(seconds),java.time.ZoneOffset.UTC),v.get("id"));assertEquals(200,move(v,transfer(v,"hn"),"demo-admin").getStatusCode().value(),"expired hold "+seconds);}
+   // A day-based booking returned early keeps its days until the planned end; the car stays put until then.
+   for(var end:List.of(now.plusSeconds(3600),now.minusSeconds(1))){
+    var v=create();String id=(String)v.get("id");booking(id,"RETURNED");
+    jdbc.update("update bookings set policy_version=?,start_at=?,end_at=? where vehicle_id=?",com.carrental.modules.booking.service.RentalTerms.CALENDAR_POLICY,java.time.LocalDateTime.ofInstant(now.minusSeconds(86400),java.time.ZoneOffset.UTC),java.time.LocalDateTime.ofInstant(end,java.time.ZoneOffset.UTC),id);
+    assertEquals(end.isAfter(now)?409:200,move(v,transfer(v,"hn"),"demo-admin").getStatusCode().value(),"returned early, end "+end);
+   }
+  }finally{org.mockito.Mockito.reset(clock);}
+ }
+ @Test void bookingCommittedUnderVehicleLockIsSeenByWaitingTransfer()throws Exception{
+  var v=create();String id=(String)v.get("id");var before=rows(id);var executor=Executors.newSingleThreadExecutor();CountDownLatch started=new CountDownLatch(1);
+  java.util.concurrent.atomic.AtomicReference<Future<ResponseEntity<Map>>> pending=new java.util.concurrent.atomic.AtomicReference<>();
+  try{
+   tx.executeWithoutResult(ignored->{vehicles.lock(id);booking(id,"CONFIRMED");
+    pending.set(executor.submit(()->{started.countDown();return move(v,transfer(v,"hn"),"demo-admin");}));
+    try{assertTrue(started.await(5,TimeUnit.SECONDS));assertNativeVehicleLockWait();assertThrows(TimeoutException.class,()->pending.get().get(300,TimeUnit.MILLISECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException(e);}
+   });
+   var result=pending.get().get(10,TimeUnit.SECONDS);assertEquals(409,result.getStatusCode().value());assertEquals(before,rows(id));
   }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
  }
 }

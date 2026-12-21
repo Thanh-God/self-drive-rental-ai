@@ -179,3 +179,7 @@ V14 thêm cột nullable trên `bookings` cho ghi nhận phần tiền thuê cò
 ## V22 — Ảnh hiện trạng xe
 
 `V22__condition_photos.sql` thêm `vehicles.condition_photos`, `bookings.condition_set` và `vehicle_handover_records.condition_photos` (TEXT NULL, JSON), giữ 30/30 bảng và số khóa ngoại. Dữ liệu cũ NULL nghĩa là chưa có ảnh. Bộ ảnh lưu khóa tệp riêng tư theo 6 góc, thời điểm máy chủ nhận, chi nhánh, người chụp, ghi chú, số lần chụp và phản hồi của khách. Chi tiết tại [Ảnh hiện trạng xe](../modules/condition-photos.md).
+
+## V23 — Lịch sử điều chuyển xe
+
+`V23__vehicle_transfer_history.sql` thêm `vehicles.transfer_history TEXT NULL` (JSON), giữ 30/30 bảng. Xe cũ NULL nghĩa là chưa điều chuyển qua hệ thống. Chi tiết tại [Quản lý xe](../modules/vehicle-management.md#điều-chuyển-xe-giữa-chi-nhánh).

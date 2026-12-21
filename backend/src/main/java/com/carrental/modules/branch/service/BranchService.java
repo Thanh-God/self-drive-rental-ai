@@ -17,6 +17,13 @@ import java.util.*;
  public List<RouteView> routes(){return routes.findAll().stream().map(r->new RouteView(r.id,r.pickupBranchId,r.returnBranchId,r.fee,r.enabled,r.version)).toList();}
  /** One branch by id, whatever its status (contracts copy the address of a branch that may be closed later). */
  public BranchView view(String id){var b=branches.findById(id).orElseThrow(DomainException::missing);return new BranchView(b.id,b.name,b.address,b.status,b.version);}
+ /** NV6: lock an active branch inside the caller's transaction (a concurrent closure waits or wins first). */
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public void lockActive(String id){
+  if(id==null||id.isBlank())throw DomainException.bad("Cần chọn chi nhánh đích.");
+  var b=branches.lock(id).orElseThrow(DomainException::missing);
+  if(!"ACTIVE".equals(b.status))throw DomainException.conflict("Chi nhánh không hoạt động.");
+ }
  public Branch active(String id){var b=branches.findById(id).orElseThrow(DomainException::missing);if(!"ACTIVE".equals(b.status))throw DomainException.conflict("Chi nhánh không hoạt động.");return b;}
  public long fee(String pickup,String destination){
   active(pickup);active(destination);

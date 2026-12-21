@@ -52,6 +52,13 @@ public class BookingService {
         return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> UnfinishedBookings.unfinished(booking, now));
     }
 
+    /** NV6: any booking still holding the car's schedule (on trip, confirmed, live hold, or a day kept after an early return). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean blocksVehicleTransfer(String vehicleId) {
+        Instant now = clock.instant();
+        return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> SchedulePolicy.occupies(slot(booking), now));
+    }
+
     /** NV3: the vehicle is out with a customer (handed over, not yet received back). Caller holds the vehicle lock. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean vehicleOnTrip(String vehicleId) {

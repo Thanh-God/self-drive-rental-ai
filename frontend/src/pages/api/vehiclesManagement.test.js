@@ -463,3 +463,79 @@ test("correction blank reason and server conflict preserve draft and never show 
   assert.equal(button(container, "Chỉnh sửa").disabled, false);
   await unmountAll();
 });
+
+// NV6 (21/12/2026): Admin records a move to another active branch with a reason; history shows from → to.
+const transferBranches = [
+  { id: "long-branch-id", name: "Chi nhánh thử nghiệm", status: "ACTIVE" },
+  { id: "hn", name: "Hà Nội thử", status: "ACTIVE" },
+  { id: "closed", name: "Chi nhánh đóng", status: "INACTIVE" },
+];
+function transferForm(container) { return container.querySelector('form[aria-label="Điều chuyển xe"]'); }
+async function openTransfer(container) {
+  await act(async () => button(container, "Chỉnh sửa").click());
+  await act(async () => button(container, "Điều chuyển").click());
+  await act(async () => resolve(take("/admin/vehicles/new/transfers"), []));
+  return transferForm(container);
+}
+
+test("NV6: transfer offers only other active branches, confirms, sends version and reason, refreshes branch and history", async () => {
+  const container = await loaded([vehicle], transferBranches);
+  const form = await openTransfer(container);
+  assert.match(form.textContent, /Chi nhánh hiện tại: Chi nhánh thử nghiệm/);
+  assert.deepEqual([...form.querySelectorAll("select option")].map((option) => option.value), ["", "hn"]);
+  assert.match(container.querySelector('[aria-label="Lịch sử điều chuyển"]').textContent, /Chưa có điều chuyển/);
+  await act(async () => { setSelectValue(form.querySelector("select"), "hn"); setInputValue(form.querySelector("textarea"), "  Cân đối xe  "); });
+  await act(async () => button(container, "Lưu điều chuyển").click());
+  const dialog = container.querySelector('[role="dialog"]');
+  assert.match(dialog.textContent, /từ Chi nhánh thử nghiệm tới Hà Nội thử/);
+  await act(async () => button(dialog, "Hủy").click());
+  assert.equal(requests.filter((item) => item.config.method === "post").length, 0);
+  await act(async () => button(container, "Lưu điều chuyển").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const request = take("/admin/vehicles/new/transfer", "post");
+  assert.deepEqual(JSON.parse(request.config.data), { toBranchId: "hn", reason: "Cân đối xe", expectedVersion: 4 });
+  assert.equal(button(container, "Đang xử lý...").disabled, true, "no second transfer while one is running");
+  assert.equal(button(container, "Chỉnh sửa").disabled, true);
+  const updated = { ...vehicle, currentBranchId: "hn", version: 5 };
+  await act(async () => resolve(request, updated));
+  await act(async () => resolve(take("/vehicles"), [updated]));
+  const historyRequests = requests.filter((item) => !item.claimed && item.config.url === "/admin/vehicles/new/transfers");
+  assert.ok(historyRequests.length);
+  await act(async () => { for (const r of historyRequests) { r.claimed = true; resolve(r, [{ at: "2026-12-21T03:00:00Z", actorId: "admin", actorName: "Quản trị viên", reason: "Cân đối xe", fromBranchId: "long-branch-id", toBranchId: "hn" }]); } });
+  assert.match(container.textContent, /Đã ghi nhận điều chuyển xe/);
+  const history = container.querySelector('[aria-label="Lịch sử điều chuyển"]');
+  assert.match(history.textContent, /Quản trị viên/);
+  assert.match(history.textContent, /Chi nhánh thử nghiệm → Hà Nội thử/);
+  assert.match(transferForm(container).textContent, /Chi nhánh hiện tại: Hà Nội thử/);
+  assert.deepEqual([...transferForm(container).querySelectorAll("select option")].map((option) => option.value), ["", "long-branch-id"]);
+  await unmountAll();
+});
+
+test("NV6: missing target or reason sends nothing; a refused transfer keeps the draft and shows the server message", async () => {
+  const container = await loaded([vehicle], transferBranches);
+  const form = await openTransfer(container);
+  await act(async () => form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+  assert.match(container.textContent, /Vui lòng chọn chi nhánh đích/);
+  await act(async () => { setSelectValue(form.querySelector("select"), "hn"); setInputValue(form.querySelector("textarea"), "   "); });
+  await act(async () => form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+  assert.match(container.textContent, /Vui lòng ghi lý do điều chuyển/);
+  assert.equal(requests.filter((item) => item.config.method === "post").length, 0);
+  await act(async () => setInputValue(form.querySelector("textarea"), "Cân đối xe"));
+  await act(async () => button(container, "Lưu điều chuyển").click());
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const message = "Xe còn đơn đang giữ lịch (đang thuê, đã xác nhận, đang giữ chỗ hoặc còn ngày giữ sau trả sớm) nên chưa thể điều chuyển.";
+  await act(async () => reject(take("/admin/vehicles/new/transfer", "post"), 409, { message }));
+  assert.match(container.textContent, /Xe còn đơn đang giữ lịch/);
+  assert.doesNotMatch(container.textContent, /Đã ghi nhận điều chuyển/);
+  assert.equal(transferForm(container).querySelector("textarea").value, "Cân đối xe");
+  assert.equal(transferForm(container).querySelector("select").value, "hn");
+  assert.equal(button(container, "Lưu điều chuyển").disabled, false);
+  await unmountAll();
+});
+
+test("NV6: Staff fleet view has no transfer tab", async () => {
+  const container = await loaded([vehicle], transferBranches, { fleet: true });
+  assert.equal(button(container, "Điều chuyển"), undefined);
+  assert.equal(transferForm(container), null);
+  await unmountAll();
+});

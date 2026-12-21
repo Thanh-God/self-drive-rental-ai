@@ -24,3 +24,14 @@ Module `operation` điều phối trong một transaction: khóa xe trước, g�
 V21 thêm `vehicles.spec_history` (TEXT nullable), không thêm bảng. Mỗi lần đính chính nối thêm bản ghi `{at, actorId, actorName, reason, before:{plate,brandId,categoryId,seats,transmission}, after:{...}}`; không thay bản ghi cũ. `GET /api/v1/admin/vehicles/{id}/spec-corrections` trả mảng mới nhất trước. Lịch sử chỉ dành cho Admin, không nằm trong view xe công khai; giao diện hiển thị giờ `Asia/Ho_Chi_Minh`, người sửa, lý do và từng trường đổi với tên hãng/loại từ catalog (mã gốc nếu catalog không còn tên).
 
 `catalog_import.py` chỉ tạo xe hoặc bỏ qua xe đã khớp; không tự sửa thông số. `configure_catalog.py` chỉ sửa tên/mô tả xe, từ chối thay thông số đăng ký trong bước preflight; hãy dùng luồng đính chính có lý do.
+
+## Điều chuyển xe giữa chi nhánh
+
+Người dùng chốt 21/12/2026: chỉ Admin ghi nhận điều chuyển, dùng khi xe đã thực sự tới chi nhánh mới (không có trạng thái "đang vận chuyển"). Tab **Điều chuyển** trong biểu mẫu sửa xe gọi `POST /api/v1/admin/vehicles/{id}/transfer` với `toBranchId` (chi nhánh đang hoạt động, khác chi nhánh hiện tại), `reason` (1–500 ký tự) và `expectedVersion`. Thành công 200 trả view xe có `currentBranchId` mới và version tăng; `homeBranchId` và trạng thái xe (kể cả `MAINTENANCE`/`INACTIVE`) giữ nguyên.
+
+- 400: thiếu/sai dữ liệu, lý do rỗng/quá dài, chi nhánh đích trùng chi nhánh hiện tại ("Xe đang ở chi nhánh này.").
+- 401/403: chưa đăng nhập; Staff và User không được điều chuyển hoặc đọc lịch sử.
+- 404: không có xe hoặc chi nhánh đích.
+- 409: version cũ; chi nhánh đích không hoạt động; xe còn đơn giữ lịch — `IN_PROGRESS` (kể cả quá hạn), `CONFIRMED`, `PENDING` còn hiệu lực, hoặc đơn theo ngày đã trả sớm nhưng chưa qua ngày trả đã đặt ("Xe còn đơn đang giữ lịch … nên chưa thể điều chuyển.").
+
+Module `operation` điều phối trong một transaction theo thứ tự khóa của luồng đặt xe: xe → chi nhánh đích → lịch đơn của xe. V23 thêm `vehicles.transfer_history` (TEXT nullable); mỗi lần nối `{at, actorId, actorName, reason, fromBranchId, toBranchId}`. `GET /api/v1/admin/vehicles/{id}/transfers` trả mới nhất trước, chỉ cho Admin, không nằm trong view xe công khai.
