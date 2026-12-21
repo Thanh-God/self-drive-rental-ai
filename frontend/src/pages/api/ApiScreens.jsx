@@ -16,6 +16,7 @@ import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
+import TripPlanEntry from "../../components/booking/TripPlanEntry";
 import Tabs from "../../components/common/Tabs";
 import { contractAcceptance, handoverBlockedByContract } from "../../utils/contractAcceptance";
 import HandoverReadingsFields from "../../components/booking/HandoverReadingsFields";
@@ -2252,7 +2253,12 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     id: "route",
                     label: "Lộ trình chuyến đi",
                     hidden: !(currentUser?.role === "USER" && TRIP_ROUTE_STATUSES.includes(booking.status)),
-                    content: <TripRoutePanel key={`trip-${booking.id}`} bookingId={booking.id} />,
+                    content: (
+                      <div className="space-y-4">
+                        <TripPlanEntry booking={booking} />
+                        <TripRoutePanel key={`trip-${booking.id}`} bookingId={booking.id} />
+                      </div>
+                    ),
                   },
                 ]}
               />

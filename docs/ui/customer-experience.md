@@ -36,10 +36,10 @@ Form có label/focus rõ, thao tác bàn phím và thông báo dễ hiểu. Ch�
 
 Trang dài được chia tab (component `components/common/Tabs.jsx`: tablist/tab/tabpanel có aria, phím mũi tên/Home/End; tab ẩn vẫn giữ nội dung đã nhập; tab đang mở được giữ khi trang tải lại sau thao tác, về mặc định khi mở lại trang; chỉ còn một phần thì không hiện thanh tab):
 
-- Chi tiết đơn của khách: "Thông tin đơn thuê" và "Lộ trình chuyến đi" (chỉ khi đơn chờ xác nhận/đã xác nhận/đang thuê).
+- Chi tiết đơn của khách: "Thông tin đơn thuê" và "Lộ trình chuyến đi" (chỉ khi đơn chờ xác nhận/đã xác nhận/đang thuê). Tab "Lộ trình chuyến đi" có nút **Gợi ý lộ trình cho chuyến thuê** mở trang tham quan một ngày, điền sẵn ngày và chi nhánh nhận (NV4); trang này không còn trên menu chính.
 - Chi tiết đơn của Staff/Admin: "Tổng quan", "Thanh toán", "Giao–nhận & GPLX" (khi có GPLX khách hoặc biên bản), "Sự cố". Trạng thái, cảnh báo lịch và cột thao tác (chuyển trạng thái, biên nhận trả, thông báo phân công) luôn hiển thị ngoài tab.
 - Hồ sơ: "Hồ sơ", "GPLX", "Đổi mật khẩu"; mở từ báo giá (`returnTo`) hoặc `?tab=license` vào thẳng GPLX, `?tab=security` vào Đổi mật khẩu.
-- Lập hành trình: "Kế hoạch tham quan" và "Lộ trình chuyến đi".
+- Gợi ý lộ trình cho chuyến thuê (`/ai/itinerary`): "Kế hoạch tham quan" và "Lộ trình chuyến đi".
 
 ## Hủy đơn và quy tắc hoàn cọc
 

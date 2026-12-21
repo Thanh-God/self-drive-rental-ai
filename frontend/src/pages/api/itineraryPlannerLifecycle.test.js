@@ -447,7 +447,7 @@ for (const role of [null, "STAFF", "ADMIN", "USER"]) {
       createElement(MemoryRouter, { initialEntries: ["/ai/itinerary"] }, createElement(AppRoutes)))));
     if (!role) assert.ok(container.querySelector('input[type="email"]'), "guest redirected to login");
     else if (role !== "USER") assert.ok(container.textContent.includes("Không có quyền truy cập"));
-    else assert.ok(container.textContent.includes("Lập kế hoạch hành trình 1 ngày"));
+    else assert.ok(container.textContent.includes("Gợi ý lộ trình cho chuyến thuê"));
     assert.equal(requests.filter(r => r.config.url === "/ai/locations").length, role === "USER" ? 1 : 0);
     await unmountAll();
   });
@@ -1042,7 +1042,8 @@ for (const user of [
       assert.equal(container.querySelector('[role="tablist"]'), null);
       assert.equal(container.querySelector('[role="tabpanel"]'), null);
       assert.equal(container.querySelector('section[aria-label="Gợi ý lộ trình"]'), null);
-      assert.ok(!container.textContent.includes("Gợi ý lộ trình"));
+      // NV4: the page itself is now titled "Gợi ý lộ trình cho chuyến thuê"; the trip route panel's own heading must stay absent.
+      assert.ok(![...container.querySelectorAll("h2")].some(h => h.textContent.trim() === "Gợi ý lộ trình"));
       const form = container.querySelector("form");
       assert.ok(form);
       assert.equal(form.closest("[hidden]"), null);

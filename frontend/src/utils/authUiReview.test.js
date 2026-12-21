@@ -189,16 +189,15 @@ test("late password success does not log out a newly established session",async(
  assert.equal(JSON.parse(localStorage.getItem("kdrive.user")).id,"new-user");
 });
 
-test("NAV-ITIN the top bar offers 'Lập hành trình'; 'Hồ sơ & GPLX' is only in the avatar menu", async () => {
+test("NAV-ITIN (NV4) the top bar no longer offers the planner; 'Hồ sơ & GPLX' is only in the avatar menu", async () => {
   // Negative (mounted first, before a token is stored): a guest sees no itinerary planner link (the page is for signed-in customers).
   const guestNav = await mount("/", Navbar, false);
   assert.equal(Boolean(guestNav.querySelector('a[href="/ai/itinerary"]')), false);
   assert.equal(Boolean(guestNav.querySelector('a[href="/user/profile"]')), false);
   const userNav = await mount("/", Navbar, true);
   const desktop = userNav.querySelector("nav");
-  const itinerary = desktop.querySelector('a[href="/ai/itinerary"]');
-  assert.ok(itinerary, "Expected the itinerary planner in the user top bar");
-  assert.equal(itinerary.textContent.trim(), "Lập hành trình");
+  // NV4 (21/12/2026): the planner opens from a booking ("Gợi ý lộ trình cho chuyến thuê"), not from the top bar.
+  assert.equal(Boolean(userNav.querySelector('a[href="/ai/itinerary"]')), false, "the planner is not a menu item");
   assert.ok(desktop.querySelector('a[href="/user/bookings"]'));
   assert.equal(Boolean(desktop.querySelector('a[href="/user/profile"]')), false, "the profile is personal: not in the top bar");
   assert.equal(Boolean(userNav.querySelector('a[href="/user/profile"]')), false, "the avatar menu is closed");
