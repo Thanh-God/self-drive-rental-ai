@@ -62,12 +62,21 @@ import java.util.*;
    var p=parties.find(b.userId(),b.vehicleId(),b.pickupBranchId(),b.returnBranchId());
    snapshot.put("vehicle",b.vehicleName());snapshot.put("vehiclePlate",p.vehiclePlate());snapshot.put("vehicleSeats",p.vehicleSeats());snapshot.put("vehicleTransmission",p.vehicleTransmission());
    snapshot.put("issuedAt",issuedAt);
-   // A contract issued without the acceptance article gets the same terms rebuilt with it: the reissue always needs the customer's "Đồng ý".
-   if(!ContractTerms.acceptanceRequired((String)old.get("terms_version")))snapshot.put("articles",snapshot(source(b),issuedAt,true).get("articles"));
+   // A contract issued without the acceptance step keeps every agreed article; only "Hiệu lực" is swapped for the wording that
+   // needs the customer's "Đồng ý" (the reissue always does). Nothing else is rebuilt from today's settings (hotline, policies).
+   if(!ContractTerms.acceptanceRequired((String)old.get("terms_version")))snapshot.put("articles",withAcceptance(snapshot.get("articles"),issuedAt,b));
    snapshot.put("revision",revision+1);snapshot.put("revisionReason",reason);
    jdbc.update("update contracts set issued_at=?,snapshot=?,terms_version=?,accepted_at=null,revision=?,revision_history=? where id=?",
     java.sql.Timestamp.from(issuedAt),json.writeValueAsString(snapshot),ContractTerms.VERSION,revision+1,historyJson,old.get("id"));
   }catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
+ }
+ @SuppressWarnings("unchecked")
+ private List<Object> withAcceptance(Object stored,Instant issuedAt,BookingService.View b){
+  var articles=new ArrayList<Object>(stored instanceof List<?> l?l:List.of());
+  var rebuilt=(List<?>)snapshot(source(b),issuedAt,true).get("articles");
+  var effect=new LinkedHashMap<String,Object>(json.convertValue(rebuilt.stream().filter(a->"Hiệu lực".equals(json.convertValue(a,Map.class).get("title"))).findFirst().orElseThrow(),Map.class));
+  for(int i=0;i<articles.size();i++)if(articles.get(i) instanceof Map<?,?> m&&"Hiệu lực".equals(m.get("title"))){effect.put("number",m.get("number"));articles.set(i,effect);return articles;}
+  effect.put("number",articles.size()+1);articles.add(effect);return articles;
  }
  private static Instant toInstant(Object value){return value instanceof java.sql.Timestamp t?t.toInstant():value instanceof java.time.OffsetDateTime o?o.toInstant():value instanceof java.time.LocalDateTime l?l.atZone(ZoneOffset.UTC).toInstant():(Instant)value;}
 

@@ -162,8 +162,15 @@ class VehicleSwapHttpTest {
         // Facts recorded at confirmation must survive a car-only revision even if profile/branch data change meanwhile.
         jdbc.update("update branches set address='Địa chỉ đổi sau khi xác nhận' where id='dn'");
         var before = jdbc.queryForMap("select daily_price,rental_total,total,deposit_amount,one_way_fee from bookings where id=?", id);
+        // Agreed article wording (here a hotline) must not be rebuilt from today's settings by a car-only revision.
+        var stored = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(jdbc.queryForObject("select snapshot from contracts where booking_id=?", String.class, id));
+        var dispute = (com.fasterxml.jackson.databind.node.ArrayNode) java.util.stream.StreamSupport.stream(stored.path("articles").spliterator(), false)
+            .filter(article -> article.path("title").asText().equals("Giải quyết tranh chấp")).findFirst().orElseThrow().path("clauses");
+        dispute.set(0, dispute.get(0).asText().replaceAll("hotline \\S+", "hotline 1900-0000"));
+        jdbc.update("update contracts set snapshot=? where booking_id=?", json.writeValueAsString(stored), id);
         var first = contractRow(id);
         assertEquals(1, ((Number) first.get("revision")).intValue());
+        assertEquals("contract-2026-11-12", first.get("terms_version"), "this contract predates the acceptance step");
         assertEquals(409, propose(id, "v3", "demo-staff-dn"), "a car in service is not swapped");
         assertTrue(body.path("message").asText().contains("đang bảo trì"), String.valueOf(body));
         maintenance();
@@ -214,7 +221,15 @@ class VehicleSwapHttpTest {
         var unchanged = new java.util.TreeSet<String>(); old.fieldNames().forEachRemaining(unchanged::add);
         unchanged.removeAll(Set.of("vehicle", "vehiclePlate", "vehicleSeats", "vehicleTransmission", "issuedAt", "articles"));
         for (String field : unchanged) assertEquals(old.get(field), snapshot.get(field), "kept from the first revision: " + field);
-        assertTrue(snapshot.path("articles").toString().contains("Hiệu lực"), "the reissue carries the acceptance article");
+        var oldArticles = old.path("articles"); var newArticles = snapshot.path("articles");
+        assertEquals(oldArticles.size(), newArticles.size());
+        for (int i = 0; i < oldArticles.size(); i++) {
+            if (oldArticles.get(i).path("title").asText().equals("Hiệu lực")) {
+                assertEquals(oldArticles.get(i).path("number"), newArticles.get(i).path("number"));
+                assertTrue(newArticles.get(i).path("clauses").get(0).asText().contains("bấm \"Đồng ý\""), "only the effect article gains the acceptance step");
+            } else assertEquals(oldArticles.get(i), newArticles.get(i), "agreed article kept: " + oldArticles.get(i).path("title"));
+        }
+        assertTrue(newArticles.toString().contains("hotline 1900-0000"), "the dispute article keeps the hotline agreed at confirmation");
         var history = json.readTree((String) reissued.get("revision_history"));
         assertEquals(1, history.size());
         assertEquals(1, history.get(0).path("revision").asInt());
