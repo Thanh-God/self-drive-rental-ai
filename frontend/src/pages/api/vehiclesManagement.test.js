@@ -620,3 +620,97 @@ test("NV7: a refused save keeps the dates and the server message; Staff fleet ha
   await unmountAll();
 });
 
+// NV5 (21/12/2026): planned maintenance shows the affected bookings and confirms their exact list (revision).
+const impactBookings = [
+  { bookingId: "b-late", status: "PENDING", startAt: "2027-01-09T17:00:00Z", endAt: "2027-01-11T16:59:59Z", pickupBranchId: "long-branch-id", returnBranchId: "long-branch-id", holdExpiresAt: "2026-12-21T05:00:00Z" },
+  { bookingId: "b-early", status: "CONFIRMED", startAt: "2027-01-01T17:00:00Z", endAt: "2027-01-03T16:59:59Z", pickupBranchId: "long-branch-id", returnBranchId: "long-branch-id", holdExpiresAt: null },
+];
+const fleetBranches = [{ id: "long-branch-id", name: "Chi nhánh", status: "ACTIVE" }];
+
+test("NV5: Staff maintenance lists the affected bookings, cancel sends nothing, confirm sends the revision and shows the list", async () => {
+  const container = await loaded([vehicle], fleetBranches, { fleet: true });
+  await act(async () => button(container, "Bảo trì").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "rev-1", bookings: impactBookings }));
+  let dialog = container.querySelector('[role="dialog"]');
+  assert.match(dialog.textContent, /ảnh hưởng 2 đơn/);
+  assert.match(dialog.textContent, /Đơn b-late · Đang giữ chỗ · 10\/01\/2027 – 11\/01\/2027/);
+  assert.match(dialog.textContent, /Đơn b-early · Đã xác nhận/);
+  assert.match(dialog.textContent, /không tự hủy/);
+  await act(async () => button(dialog, "Hủy").click());
+  assert.equal(requests.filter((item) => item.config.method === "patch").length, 0);
+  assert.equal(button(container, "Bảo trì").disabled, false);
+
+  await act(async () => button(container, "Bảo trì").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "rev-1", bookings: impactBookings }));
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const request = take("/vehicles/new/operation", "patch");
+  assert.deepEqual(JSON.parse(request.config.data), { status: "MAINTENANCE", version: 4, impactRevision: "rev-1" });
+  await act(async () => resolve(request, { ...vehicle, status: "MAINTENANCE", version: 5 }));
+  await act(async () => resolve(take("/vehicles"), [{ ...vehicle, status: "MAINTENANCE", version: 5 }]));
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "MAINTENANCE", revision: "rev-1", bookings: impactBookings }));
+  const panel = container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]');
+  assert.ok(panel, "list shown after the car is locked");
+  assert.match(panel.textContent, /đơn muộn nhất/);
+  assert.match(panel.textContent, /Đơn b-late/);
+  await act(async () => button(panel, "Đóng").click());
+  assert.equal(container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]'), null);
+  await act(async () => button(container, "Đơn bị ảnh hưởng").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "MAINTENANCE", revision: "rev-1", bookings: impactBookings }));
+  // Reopening while the panel is open reads the list again (one trip cancelled meanwhile).
+  await act(async () => button(container, "Đơn bị ảnh hưởng").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "MAINTENANCE", revision: "rev-2", bookings: impactBookings.slice(1) }));
+  let shown = container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]');
+  assert.doesNotMatch(shown.textContent, /b-late/, "no stale trip after reopening");
+  await act(async () => button(shown, "Tải lại").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "MAINTENANCE", revision: "rev-3", bookings: [] }));
+  assert.match(container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]').textContent, /Không có đơn nào cần xử lý/);
+  // Back to service closes the panel.
+  await act(async () => button(container, "Hoạt động").click());
+  await act(async () => resolve(take("/vehicles/new/operation", "patch"), { ...vehicle, status: "ACTIVE", version: 6 }));
+  assert.equal(container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]'), null);
+  await unmountAll();
+});
+
+test("NV5: no affected booking needs no confirmation; a changed list is refused with the server message", async () => {
+  let container = await loaded([vehicle], fleetBranches, { fleet: true });
+  await act(async () => button(container, "Bảo trì").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "empty", bookings: [] }));
+  assert.equal(container.querySelector('[role="dialog"]'), null);
+  assert.deepEqual(JSON.parse(take("/vehicles/new/operation", "patch").config.data), { status: "MAINTENANCE", version: 4, impactRevision: "empty" });
+  await unmountAll();
+
+  container = await loaded([vehicle], fleetBranches, { fleet: true });
+  await act(async () => button(container, "Bảo trì").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "rev-1", bookings: impactBookings }));
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const message = "Danh sách đơn bị ảnh hưởng đã thay đổi. Vui lòng xem lại danh sách trước khi chuyển xe sang bảo trì.";
+  await act(async () => reject(take("/vehicles/new/operation", "patch"), 409, { message }));
+  assert.match(container.textContent, /Danh sách đơn bị ảnh hưởng đã thay đổi/);
+  assert.equal(container.querySelector('[aria-label="Đơn bị ảnh hưởng do xe bảo trì"]'), null);
+  assert.equal(button(container, "Bảo trì").disabled, false);
+  // Leaving maintenance needs no list.
+  await unmountAll();
+  container = await loaded([{ ...vehicle, status: "MAINTENANCE" }], fleetBranches, { fleet: true });
+  await act(async () => button(container, "Hoạt động").click());
+  assert.equal(requests.some((item) => item.config.url === "/vehicles/new/maintenance-impact"), false);
+  assert.deepEqual(JSON.parse(take("/vehicles/new/operation", "patch").config.data), { status: "ACTIVE", version: 4, impactRevision: null });
+  await unmountAll();
+});
+
+test("NV5: Admin edit to maintenance confirms the list and sends the revision as a query parameter", async () => {
+  const container = await loaded();
+  await act(async () => button(container, "Chỉnh sửa").click());
+  const select = [...container.querySelectorAll("form select")].find((item) => [...item.options].some((option) => option.value === "INACTIVE"));
+  await act(async () => setSelectValue(select, "MAINTENANCE"));
+  await act(async () => button(container, "Lưu thay đổi").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "rev-9", bookings: impactBookings.slice(1) }));
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Hủy").click());
+  assert.equal(requests.filter((item) => item.config.method === "put").length, 0);
+  await act(async () => button(container, "Lưu thay đổi").click());
+  await act(async () => resolve(take("/vehicles/new/maintenance-impact"), { vehicleId: "new", vehicleStatus: "ACTIVE", revision: "rev-9", bookings: impactBookings.slice(1) }));
+  await act(async () => button(container.querySelector('[role="dialog"]'), "Xác nhận").click());
+  const request = take("/admin/vehicles/new", "put");
+  assert.deepEqual(request.config.params, { impactRevision: "rev-9" });
+  assert.equal(JSON.parse(request.config.data).status, "MAINTENANCE");
+  await unmountAll();
+});

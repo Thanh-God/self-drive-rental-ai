@@ -146,3 +146,6 @@ Người dùng chốt 21/12/2026 (NV6): chỉ Admin ghi nhận xe đã tới chi
 
 ## Hạn đăng kiểm và bảo hiểm xe
 Người dùng chốt 21/12/2026 (NV7): xe thiếu hạn đăng kiểm hoặc bảo hiểm bắt buộc, hoặc có hạn kết thúc trước ngày trả xe, bị chặn báo giá, đặt, xác nhận và bàn giao; trả xe và hoàn tất không bị chặn. Đổi hạn không tự hủy đơn mà liệt kê đơn bị ảnh hưởng. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#hạn-đăng-kiểm-và-bảo-hiểm).
+
+## Bảo trì khi xe còn đơn
+Người dùng chốt 21/12/2026 (NV5): bảo trì chủ động phải xác nhận đúng danh sách đơn bị ảnh hưởng (revision kiểm lại khi ghi); sự cố khẩn cấp và nhận trả kèm bảo trì khóa xe ngay rồi hiện danh sách; không tự hủy đơn, Staff chi nhánh nhận hủy theo nguyên nhân doanh nghiệp từ đơn muộn nhất. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#bảo-trì-khi-xe-còn-đơn).

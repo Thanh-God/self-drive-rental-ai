@@ -88,6 +88,7 @@ import { useAuth } from "../../context/AuthContext";
 import { getStoredToken } from "../../utils/storage";
 import { useApiData } from "../../hooks/useApiData";
 import useNow from "../../hooks/useNow";
+import { MaintenanceImpactPanel } from "../../components/vehicle/MaintenanceImpact";
 
 function StaffQrReconciliationSummary({ booking }) {
   const summary = booking.qrReconciliation;
@@ -181,6 +182,8 @@ function localDateTime(value) {
 
 function IncidentSection({ booking, records = [], area }) {
   const [reportKind, setReportKind] = useState("DAMAGE");
+  const [blockedVehicle, setBlockedVehicle] = useState(null);
+  const blockSeq = useRef(0);
   const request = useApiData(
     `/incidents?bookingId=${encodeURIComponent(booking.id)}`,
   );
@@ -218,13 +221,14 @@ function IncidentSection({ booking, records = [], area }) {
     const target = event.currentTarget;
     const form = new FormData(target);
     try {
+      const blockVehicle = area !== "user" && form.get("blockVehicle") === "on";
       await apiClient.post("/incidents", {
         bookingId: booking.id,
         kind: String(form.get("kind") || ""),
         occurredAt: toUTC(String(form.get("occurredAt") || "")),
         description: String(form.get("description") || ""),
         evidenceReference: String(form.get("evidenceReference") || "") || null,
-        blockVehicle: area !== "user" && form.get("blockVehicle") === "on",
+        blockVehicle,
         ...(area !== "user" && form.get("kind") === "VIOLATION" ? { fine: {
           noticeNumber: form.get("noticeNumber"), issuingAuthority: form.get("issuingAuthority"),
           violationAct: form.get("violationAct"), fineAmount: form.get("fineAmount"), fineDueDate: form.get("fineDueDate"),
@@ -233,6 +237,8 @@ function IncidentSection({ booking, records = [], area }) {
       setNotice(
         "Đã lập hồ sơ sự cố. Chưa có kết luận trách nhiệm hoặc khấu trừ.",
       );
+      // NV5: the car is locked at once; show the trips it can no longer serve.
+      if (blockVehicle) setBlockedVehicle({ id: booking.vehicleId, key: `${booking.vehicleId}-${++blockSeq.current}` });
       request.reload();
       target.reset();
       setReportKind("DAMAGE");
@@ -315,6 +321,8 @@ function IncidentSection({ booking, records = [], area }) {
         </p>
       </div>
       {notice ? <Notice>{notice}</Notice> : null}
+      {blockedVehicle ? <MaintenanceImpactPanel key={blockedVehicle.key} vehicleId={blockedVehicle.id}
+        vehicleName={booking.vehicleName || "xe của đơn"} onClose={() => setBlockedVehicle(null)} /> : null}
       {formError ? <Notice error>{formError}</Notice> : null}
       <RequestState
         loading={request.loading}
@@ -1786,6 +1794,10 @@ export function ApiBookingDetailPage({ area = "user" }) {
   const [condition, setCondition] = useState("");
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [maintenance, setMaintenance] = useState(false);
+  // NV5: a return flagged for maintenance locks the car at once; the trips it cannot serve are listed here.
+  const [returnImpact, setReturnImpact] = useState(null);
+  const returnImpactSeq = useRef(0);
+  const showReturnImpact = () => setReturnImpact(`impact-${++returnImpactSeq.current}`);
   const [fuelLevel, setFuelLevel] = useState("");
   const [odometerKm, setOdometerKm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1862,6 +1874,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         ...(needsReadings && readings.payload.odometerKm !== null ? readings.payload : {}),
       });
       setNotice(next === "IN_PROGRESS" ? "Đã bàn giao xe thành công — đơn chuyển sang Đang thuê." : "Đã cập nhật trạng thái đơn.");
+      if (next === "RETURNED" && maintenance) showReturnImpact();
       setNext("");
       setReason("");
       setCancellationKind('');
@@ -1910,6 +1923,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
   // RT-TABS: actions, branch notices and the return receipt stay beside the tabs, never inside one.
   const actionColumn = booking ? (
     <div className="space-y-4">
+      {returnImpact && isStaff ? <MaintenanceImpactPanel key={returnImpact} vehicleId={booking.vehicleId}
+        vehicleName={booking.vehicleName || "xe của đơn"} onClose={() => setReturnImpact(null)} /> : null}
       {isStaff && branchAssignmentsRequest.loading ? (
         <p role="status" className="panel text-sm text-slate-600">
           Đang tải phân công chi nhánh...
@@ -1935,7 +1950,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
           thao tác vận hành khả dụng.
         </Notice>
       ) : null}
-      {availableActions.includes('RETURNED') && booking.returnPolicy ? <ReturnReceipt key={`${booking.id}-${booking.version}`} booking={booking} records={detail.records || []} onSaved={request.reload} /> : null}
+      {availableActions.includes('RETURNED') && booking.returnPolicy ? <ReturnReceipt key={`${booking.id}-${booking.version}`} booking={booking} records={detail.records || []} onSaved={request.reload} onMaintenance={showReturnImpact} /> : null}
       {regularActions.length ? (
         <form
           className="panel h-fit space-y-4"

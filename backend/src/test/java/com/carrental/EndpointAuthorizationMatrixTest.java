@@ -232,7 +232,9 @@ class EndpointAuthorizationMatrixTest {
         r("NV3-04", "POST", "/bookings/{id}/condition-photos", "/bookings/{id}/condition-photos", "CONFIRMED dn->hn, fresh car at dn; six photos", "401 401 403 403 403 200 403 403 403"),
         r("NV3-05", "POST", "/bookings/{id}/condition-response", "/bookings/{id}/condition-response", "CONFIRMED dn->hn with set revision 1; agree", "401 401 200 200 404 403 403 403 403"),
         r("NV3-06", "GET", "/bookings/{id}/condition", "/bookings/{id}/condition", "CONFIRMED dn->hn with set revision 1", "401 401 200 200 404 200 200 404 200"),
-        r("NV3-07", "GET", "/bookings/{id}/condition/{source}/{slot}", "/bookings/{id}/condition/pending/FRONT", "CONFIRMED dn->hn with set revision 1", "401 401 200 200 404 200 200 404 200")
+        r("NV3-07", "GET", "/bookings/{id}/condition/{source}/{slot}", "/bookings/{id}/condition/pending/FRONT", "CONFIRMED dn->hn with set revision 1", "401 401 200 200 404 200 200 404 200"),
+        // NV5 (21/12/2026): Admin or Staff of the car's branch read the bookings maintenance would affect.
+        r("NV5-IMPACT", "GET", "/vehicles/{id}/maintenance-impact", "/vehicles/{id}/maintenance-impact", "fresh car at dn with a CONFIRMED dn->hn trip", "401 401 403 403 403 200 403 403 200")
     );
     // B1 + B2 + B3 + B4 + B5 + B6 together declare every runtime mapping.
     static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6).flatMap(List::stream).toList();
@@ -402,12 +404,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(131, actual.size()); assertEquals(131, declared.size());
+        assertEquals(132, actual.size()); assertEquals(132, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(55, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
-        assertEquals(3, B4.size()); assertEquals(7, B6.size());
-        assertEquals(131, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(3, B4.size()); assertEquals(8, B6.size());
+        assertEquals(132, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -488,6 +490,12 @@ class EndpointAuthorizationMatrixTest {
         Account caller = Set.of(Who.U0, Who.U1).contains(c.who) ? owner : actors.get(c.who);
         var staff = new Actor(actors.get(Who.SP).id, "STAFF", "Matrix staff");
         if (Set.of("NV3-02", "NV3-03").contains(c.row.id)) conditionPhotos.photographVehicle(staff, vehicleId, conditionFiles(), "Matrix set");
+        String impacted = null;
+        if (c.row.id.equals("NV5-IMPACT")) {
+            Booking b = booking(owner, "CONFIRMED", "dn", "hn");
+            jdbc.update("update bookings set vehicle_id=? where id=?", vehicleId, b.id);
+            impacted = b.id;
+        }
         if (c.row.pattern.startsWith("/bookings/")) {
             Booking b = booking(owner, "CONFIRMED", "dn", "hn");
             jdbc.update("update bookings set vehicle_id=? where id=?", vehicleId, b.id);
@@ -513,6 +521,9 @@ class EndpointAuthorizationMatrixTest {
         switch (c.row.id) {
             case "NV3-01" -> assertEquals(actors.get(Who.SP).fullName, json.readTree(vehicleAfter).path("actorName").asText());
             case "NV3-02" -> assertEquals("Matrix set", json.readTree(response.getContentAsByteArray()).at("/current/note").asText());
+            case "NV5-IMPACT" -> { var body = json.readTree(response.getContentAsByteArray());
+                assertEquals(impacted, body.at("/bookings/0/bookingId").asText()); assertEquals(1, body.path("bookings").size());
+                assertEquals("ACTIVE", jdbc.queryForObject("select status from vehicles where id=?", String.class, vehicleId), "reading changes nothing"); }
             case "NV3-03", "NV3-07" -> { assertEquals("image/jpeg", response.getContentType()); assertEquals("no-store, private", response.getHeader("Cache-Control"));
                 assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.getContentAsByteArray()))); }
             case "NV3-04" -> assertEquals(1, json.readTree(bookingAfter).path("revision").asInt());

@@ -53,9 +53,18 @@ import org.springframework.dao.DataIntegrityViolationException;
      a.require("ADMIN"); branches.active(input.homeBranchId());
      Vehicle v = new Vehicle(); apply(v, input); v.createdAt = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS); v.homeBranchId = input.homeBranchId(); v.currentBranchId = input.homeBranchId(); return persist(v);
  }
- @Transactional public View edit(Actor a, String id, View input) {
+ @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<MaintenanceGuard> maintenanceGuards;
+ /** NV5: moving an available car into maintenance on purpose re-checks the confirmed list of affected bookings. */
+ private void plannedMaintenance(Vehicle v, String next, String impactRevision) {
+     if (!"MAINTENANCE".equals(next) || "MAINTENANCE".equals(v.status)) return;
+     var guard = maintenanceGuards == null ? null : maintenanceGuards.getIfAvailable();
+     if (guard != null) guard.beforePlannedMaintenance(v.id, impactRevision);
+ }
+ @Transactional public View edit(Actor a, String id, View input) { return edit(a, id, input, null); }
+ @Transactional public View edit(Actor a, String id, View input, String impactRevision) {
      a.require("ADMIN"); Vehicle v = lock(id); if (v.version != input.version()) throw DomainException.conflict("Xe đã thay đổi.");
      if (!spec(v).equals(spec(input))) throw DomainException.bad("Biển số, hãng, loại, số chỗ và hộp số đã khóa. Dùng Đính chính thông số và ghi lý do.");
+     plannedMaintenance(v, input.status(), impactRevision);
      apply(v, input); return persist(v);
  }
  @Transactional public void delete(Actor actor, String id, long version) {
@@ -218,11 +227,13 @@ import org.springframework.dao.DataIntegrityViolationException;
      if (i.name() == null || i.name().isBlank() || i.name().length() > 120 || i.dailyPrice() < 1 || i.dailyPrice() > 100000000 || i.status() == null || !Set.of("ACTIVE", "MAINTENANCE", "INACTIVE").contains(i.status())) throw DomainException.bad("Thông số xe không hợp lệ.");
      applySpec(v, spec); v.name = i.name().strip(); v.dailyPrice = i.dailyPrice(); v.status = i.status(); v.description = i.description();
  }
- @Transactional public View operation(Actor actor, String id, String status, long version) {
+ @Transactional public View operation(Actor actor, String id, String status, long version) { return operation(actor, id, status, version, null); }
+ @Transactional public View operation(Actor actor, String id, String status, long version, String impactRevision) {
      if (status == null || !Set.of("ACTIVE", "MAINTENANCE").contains(status)) throw DomainException.bad("Staff chỉ cập nhật trạng thái vận hành.");
      Vehicle v = lock(id); branches.requireStaff(actor, v.currentBranchId);
      if (v.version != version) throw DomainException.conflict("Xe đã thay đổi.");
      if ("INACTIVE".equals(v.status) || !Set.of("ACTIVE", "MAINTENANCE").contains(status)) throw DomainException.bad("Staff chỉ cập nhật trạng thái vận hành.");
+     plannedMaintenance(v, status, impactRevision);
      v.status = status; repo.flush(); return view(v);
  }
 }

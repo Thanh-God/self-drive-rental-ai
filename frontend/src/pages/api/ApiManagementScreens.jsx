@@ -3,6 +3,7 @@ import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../util
 import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
 import VehicleTransferEditor from "../../components/vehicle/VehicleTransferEditor";
 import VehicleDocumentsEditor, { VehicleDocumentsOverview } from "../../components/vehicle/VehicleDocumentsEditor";
+import { MaintenanceImpactPanel, confirmMaintenance } from "../../components/vehicle/MaintenanceImpact";
 import { FleetConditionUpload } from "../../components/booking/ConditionPhotos";
 import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
@@ -616,6 +617,10 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
   const assignmentsRequest = useApiData("/me/branches", fleet);
   const documentsRequest = useApiData("/admin/vehicles/documents", !fleet);
   const [documentsAffected, setDocumentsAffected] = useState(null);
+  const [impactVehicle, setImpactVehicle] = useState(null);
+  const impactSeq = useRef(0);
+  // NV5: every opening or new lock reads the list again (new key); leaving maintenance closes it.
+  const showImpact = (vehicle) => setImpactVehicle({ id: vehicle.id, name: vehicle.name, key: `${vehicle.id}-${++impactSeq.current}` });
   const [form, setForm] = useState(initialVehicleForm);
   const [registrationChecked, setRegistrationChecked] = useState(false);
   const [vehicleQuery, setVehicleQuery] = useState("");
@@ -758,10 +763,20 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
     };
     try {
       if (form.id) {
+        // NV5: putting an available car into maintenance confirms the bookings it affects.
+        const before = vehicles.find((item) => item.id === form.id);
+        let impactRevision;
+        if (payload.status === "MAINTENANCE" && before?.status !== "MAINTENANCE") {
+          impactRevision = await confirmMaintenance(apiClient, confirm, { ...before, ...form });
+          if (impactRevision === null) return;
+        }
         const response = await apiClient.put(
           `/admin/vehicles/${encodeURIComponent(form.id)}`,
           payload,
+          impactRevision ? { params: { impactRevision } } : undefined,
         );
+        if (impactRevision) showImpact(form);
+        else if (payload.status !== "MAINTENANCE") setImpactVehicle((current) => (current?.id === form.id ? null : current));
         const updated = response?.data;
         const targetId = form.id;
         setForm((current) => {
@@ -807,13 +822,21 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
     setNotice("");
     setBusy(true);
     try {
+      let impactRevision = null;
+      if (status === "MAINTENANCE") {
+        impactRevision = await confirmMaintenance(apiClient, confirm, vehicle);
+        if (impactRevision === null) return;
+      }
       await apiClient.patch(
         `/vehicles/${encodeURIComponent(vehicle.id)}/operation`,
         {
           status,
           version: vehicle.version,
+          impactRevision,
         },
       );
+      if (status === "MAINTENANCE") showImpact(vehicle);
+      else setImpactVehicle((current) => (current?.id === vehicle.id ? null : current));
       setNotice(`Đã cập nhật tình trạng vận hành xe ${vehicle.name}.`);
       vehiclesRequest.reload();
     } catch (requestError) {
@@ -844,6 +867,8 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
       {confirmation}
       {notice ? <Notice toast={!fleet}>{notice}</Notice> : null}
       {error ? <Notice error toast={!fleet}>{error}</Notice> : null}
+      {impactVehicle ? <MaintenanceImpactPanel key={impactVehicle.key} vehicleId={impactVehicle.id} vehicleName={impactVehicle.name}
+        onClose={() => setImpactVehicle(null)} /> : null}
       {!fleet ? <VehicleDocumentsOverview request={documentsRequest} onPick={id => {
         const vehicle = vehicles.find(item => item.id === id);
         if (vehicle) { editVehicle(vehicle); setActiveTab("documents"); }
@@ -952,12 +977,13 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                           >
                             Bảo trì
                           </button>
+                          {vehicle.status === "MAINTENANCE" ? <button type="button" className="btn-secondary" onClick={() => showImpact(vehicle)}>Đơn bị ảnh hưởng</button> : null}
                           <FleetConditionUpload vehicle={vehicle} />
                         </>
                       )}
                     </>
                   ) : (
-                    <><button
+                    <>{vehicle.status === "MAINTENANCE" ? <button type="button" className="btn-secondary" onClick={() => showImpact(vehicle)}>Đơn bị ảnh hưởng</button> : null}<button
                       className="btn-secondary"
                       disabled={busy}
                       onClick={() => editVehicle(vehicle)}

@@ -59,6 +59,22 @@ public class BookingService {
         return repo.lockScheduleByVehicleId(vehicleId).stream().anyMatch(booking -> SchedulePolicy.occupies(slot(booking), now));
     }
 
+    public record MaintenanceImpact(String bookingId, String status, Instant startAt, Instant endAt,
+                                    String pickupBranchId, String returnBranchId, Instant holdExpiresAt) {}
+    /**
+     * NV5: bookings a car in maintenance cannot serve — live PENDING holds and CONFIRMED trips not handed over yet
+     * (also when the pickup time has passed). Latest first, the order Staff cancels a chain in. Locks the schedule.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<MaintenanceImpact> maintenanceImpact(String vehicleId) {
+        Instant now = clock.instant();
+        return repo.lockScheduleByVehicleId(vehicleId).stream()
+            .filter(b -> "CONFIRMED".equals(b.status) || ("PENDING".equals(b.status) && b.expiresAt != null && b.expiresAt.isAfter(now)))
+            .sorted(Comparator.comparing((Booking b) -> b.startAt).reversed().thenComparing(b -> b.id))
+            .map(b -> new MaintenanceImpact(b.id, b.status, b.startAt, b.endAt, b.pickupBranchId, b.returnBranchId,
+                "PENDING".equals(b.status) ? b.expiresAt : null)).toList();
+    }
+
     public record DocumentsGap(String bookingId, String status, Instant startAt, Instant endAt) {}
     /** NV7: confirmed or live-held bookings of the car whose return day falls after the given papers expire (caller locked the car). */
     @Transactional(propagation = Propagation.MANDATORY)

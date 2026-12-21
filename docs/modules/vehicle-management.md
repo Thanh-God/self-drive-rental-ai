@@ -44,3 +44,13 @@ Người dùng chốt 21/12/2026 (NV7): xe chưa nhập đủ **hạn đăng ki�
 - Admin nhập hai ngày ở tab **Giấy tờ** của biểu mẫu sửa xe (`PUT /api/v1/admin/vehicles/{id}/documents` với `inspectionExpiresOn`, `insuranceExpiresOn`, `expectedVersion`). Thiếu ngày hoặc năm ngoài 2000–2100 → 400; version cũ → 409; Staff/User → 403. Kết quả trả kèm danh sách đơn `PENDING` còn hiệu lực/`CONFIRMED` có ngày trả sau hạn mới để Staff liên hệ khách; hệ thống không tự hủy đơn.
 - `GET /api/v1/admin/vehicles/documents` (chỉ Admin) cho tổng quan: `MISSING`, `EXPIRED` (hạn sớm hơn đã qua), `EXPIRING` (còn ≤ 30 ngày) hoặc `OK`. Đầu trang quản lý xe liệt kê các xe không ở trạng thái `OK`.
 - GET xe công khai không trả các ngày này. Seed mẫu gán hạn 31/12/2030 cho xe mẫu; xe đã có trong CSDL trước V24 có hạn NULL và **phải được Admin nhập** trước khi cho thuê lại. Cờ `app.vehicle-documents-required` (mặc định `true`) chỉ để bộ test chung tắt quy tắc; các bộ test NV7 tự bật.
+
+## Bảo trì khi xe còn đơn
+
+Người dùng chốt 21/12/2026 (NV5): bảo trì **chủ động** phải xác nhận đúng danh sách đơn bị ảnh hưởng; **sự cố khẩn cấp** khóa xe ngay rồi hiện danh sách. Hệ thống không tự hủy đơn.
+
+- Đơn bị ảnh hưởng: `PENDING` còn hạn giữ chỗ và `CONFIRMED` chưa bàn giao (kể cả đã qua giờ nhận). Không gồm đơn đang thuê, đã trả, đã hủy hoặc giữ chỗ hết hạn. `GET /api/v1/vehicles/{id}/maintenance-impact` (Admin, hoặc Staff được phân công ở chi nhánh xe đang đứng) trả `revision` và danh sách theo ngày nhận muộn nhất trước; chỉ có mã đơn, trạng thái, thời gian và chi nhánh, không có dữ liệu khách.
+- Bảo trì chủ động: Staff đổi tình trạng vận hành (`PATCH /vehicles/{id}/operation` với `impactRevision`) hoặc Admin sửa trạng thái xe (`PUT /admin/vehicles/{id}?impactRevision=`). Khi danh sách khác rỗng mà `impactRevision` thiếu hoặc không khớp danh sách tại lúc ghi (đơn mới, đơn đổi trạng thái sau khi xem) → 409 "Danh sách đơn bị ảnh hưởng đã thay đổi…", xe giữ nguyên. Không có đơn thì không cần xác nhận; chuyển từ bảo trì về hoạt động không cần danh sách. Giao diện hiện hộp xác nhận liệt kê từng đơn trước khi gửi.
+- Sự cố có chọn "Đưa xe vào bảo trì" và nhận trả có đánh dấu bảo trì khóa xe ngay, không cần xác nhận; giao diện sự cố hiện danh sách ngay sau khi lưu, thẻ xe đang bảo trì có nút **Đơn bị ảnh hưởng**.
+- Xe bảo trì không xác nhận hoặc bàn giao được. Staff chi nhánh nhận liên hệ khách rồi hủy với nguyên nhân doanh nghiệp (`BUSINESS`, có xác nhận đã liên hệ), xử lý từ đơn muộn nhất để không làm đứt tuyến của đơn sau. Đổi sang xe khác khi khách đồng ý là phần NV5c.
+- Module `vehicle` khai báo `MaintenanceGuard`; `operation` cài đặt bằng lịch đơn của `booking`, gọi khi xe đã khóa (thứ tự khóa xe → lịch đơn).
