@@ -149,3 +149,5 @@ Người dùng chốt 21/12/2026 (NV7): xe thiếu hạn đăng kiểm hoặc b�
 
 ## Bảo trì khi xe còn đơn
 Người dùng chốt 21/12/2026 (NV5): bảo trì chủ động phải xác nhận đúng danh sách đơn bị ảnh hưởng (revision kiểm lại khi ghi); sự cố khẩn cấp và nhận trả kèm bảo trì khóa xe ngay rồi hiện danh sách; không tự hủy đơn, Staff chi nhánh nhận hủy theo nguyên nhân doanh nghiệp từ đơn muộn nhất. Chi tiết: [Quản lý xe](../modules/vehicle-management.md#bảo-trì-khi-xe-còn-đơn).
+
+Đổi xe (NV5c, người dùng chốt 21/12/2026 "Đổi xe, khách đồng ý"; tiền chốt cùng reviewer theo ủy quyền): chỉ đơn đã xác nhận chưa giao, Staff chi nhánh nhận đề xuất, khách chủ đơn đồng ý; giá, cọc và tiền đã ghi nhận giữ nguyên; hợp đồng phát hành lại (revision) và khách đồng ý lại trước bàn giao. Chi tiết: [Đổi xe khi khách đồng ý](../modules/vehicle-management.md#đổi-xe-khi-khách-đồng-ý-nv5c).

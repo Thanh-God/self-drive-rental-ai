@@ -117,7 +117,9 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        QrReconciliationPolicy.Summary qrReconciliation,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       RentalBalanceService.Summary rentalBalance) {}
+                       RentalBalanceService.Summary rentalBalance,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       java.util.Map<String, Object> vehicleSwap) {}
 
     public record ScheduleWarnings(Instant checkedAt, List<ScheduleRiskPolicy.Risk> items) {}
 
@@ -163,7 +165,8 @@ public class BookingService {
                 b.reportedAt, b.depositReceiverSnapshot, b.depositTxnRef, b.cancellationKind,
                 applied, received, missing, excess
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), returnPolicies.assessment(b.returnAssessment), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
-            rentalBalances.summary(b, staffView)
+            rentalBalances.summary(b, staffView),
+            VehicleSwapPolicy.view(b.vehicleSwapProposal, now)
         );
     }
 
@@ -947,6 +950,10 @@ public class BookingService {
             throw DomainException.conflict("Đơn đã ghi nhận phần tiền thuê còn lại (khách đã thanh toán tại chi nhánh); không ghi nhận khách không đến nhận. Nếu không giao được xe, hủy đơn theo nguyên nhân phù hợp.");
         if (jdbc.queryForObject("select count(*) from vehicle_handover_records where booking_id=? and kind='HANDOVER'", Long.class, id) > 0)
             throw DomainException.conflict("Đã có biên bản giao xe; không xử lý no-show.");
+        // NV5c: when the shop could not supply a car (car in maintenance, swap not accepted) it is a business cancellation, never a no-show.
+        var swap = VehicleSwapPolicy.read(b.vehicleSwapProposal);
+        if ("MAINTENANCE".equals(vehicles.get(b.vehicleId).status) || (swap != null && !VehicleSwapPolicy.ACCEPTED.equals(swap.get("status"))))
+            throw DomainException.conflict("Xe của đơn đang bảo trì hoặc việc đổi xe chưa được khách đồng ý; không ghi nhận khách không đến. Hủy đơn theo nguyên nhân kinh doanh.");
         schedule(vehicles.lock(b.vehicleId), null, b.id);
         b.cancellationKind = "NO_SHOW";
         b.status = "CANCELLED";

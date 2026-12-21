@@ -236,12 +236,19 @@ class EndpointAuthorizationMatrixTest {
         // NV5 (21/12/2026): Admin or Staff of the car's branch read the bookings maintenance would affect.
         r("NV5-IMPACT", "GET", "/vehicles/{id}/maintenance-impact", "/vehicles/{id}/maintenance-impact", "fresh car at dn with a CONFIRMED dn->hn trip", "401 401 403 403 403 200 403 403 200")
     );
-    // B1 + B2 + B3 + B4 + B5 + B6 together declare every runtime mapping.
-    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6).flatMap(List::stream).toList();
+    // NV5c (21/12/2026): another car for a confirmed booking whose car is in maintenance; Staff of the pickup branch proposes, the customer answers.
+    static final List<Row> B7 = List.of(
+        r("NV5C-CANDIDATES", "GET", "/bookings/{id}/vehicle-swap/candidates", "/bookings/{id}/vehicle-swap/candidates", "CONFIRMED dn->hn, car in maintenance, spare car at dn", "401 401 403 403 403 200 403 404 403"),
+        r("NV5C-PROPOSE", "POST", "/bookings/{id}/vehicle-swap", "/bookings/{id}/vehicle-swap", "same; propose the spare car", "401 401 403 403 403 200 403 404 403"),
+        r("NV5C-ACCEPT", "POST", "/bookings/{id}/vehicle-swap/{proposalId}/accept", "/bookings/{id}/vehicle-swap/{p}/accept", "same with an open proposal and issued contract", "401 401 200 200 404 403 403 403 403"),
+        r("NV5C-DECLINE", "POST", "/bookings/{id}/vehicle-swap/{proposalId}/decline", "/bookings/{id}/vehicle-swap/{p}/decline", "same with an open proposal", "401 401 200 200 404 403 403 403 403")
+    );
+    // B1 + B2 + B3 + B4 + B5 + B6 + B7 together declare every runtime mapping.
+    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6, B7).flatMap(List::stream).toList();
     static final List<Row> WRITES = Stream.concat(B2.stream(), B3.stream()).toList();
 
     static Stream<Case> cases() {
-        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
+        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row) && !B7.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
     }
 
     @Autowired MockMvc mvc;
@@ -255,6 +262,7 @@ class EndpointAuthorizationMatrixTest {
     @Autowired CaptureSender sender;
     @Autowired ReturnPolicy returnPolicy;
     @Autowired com.carrental.modules.contract.service.ContractService contracts;
+    @Autowired com.carrental.modules.operation.service.VehicleSwapWorkflow swapWorkflow;
     @Autowired com.carrental.modules.invoice.service.InvoiceService invoices;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     static final String PASSWORD = "MatrixFixtureOnly123!";
@@ -404,12 +412,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(132, actual.size()); assertEquals(132, declared.size());
+        assertEquals(136, actual.size()); assertEquals(136, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(55, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
-        assertEquals(3, B4.size()); assertEquals(8, B6.size());
-        assertEquals(132, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size());
+        assertEquals(136, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -530,6 +538,52 @@ class EndpointAuthorizationMatrixTest {
             case "NV3-05" -> assertTrue(json.readTree(bookingAfter).at("/response/agreed").asBoolean());
             case "NV3-06" -> { var body = json.readTree(response.getContentAsByteArray()); assertEquals(1, body.at("/pending/revision").asInt());
                 assertEquals(Set.of(Who.U0, Who.U1).contains(c.who), body.at("/pending/takenBy").isNull(), "only staff/admin see who took the set"); }
+            default -> fail(c.row.id);
+        }
+    }
+    static Stream<Case> swapCases() { return B7.stream().flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who))); }
+    @ParameterizedTest(name = "{0}") @MethodSource("swapCases")
+    void vehicleSwapAuthorizationMatrix(Case c) throws Exception {
+        int n = b2Serial.incrementAndGet();
+        String original = vehicle("dn", 700000 + n), spare = vehicle("dn", 800000 + n);
+        Account owner = account(c.who == Who.U0 ? Who.U0 : Who.U1);
+        Account caller = Set.of(Who.U0, Who.U1).contains(c.who) ? owner : actors.get(c.who);
+        license(owner, false);
+        Booking b = booking(owner, "CONFIRMED", "dn", "hn");
+        b.vehicleId = original; b = bookings.saveAndFlush(b);
+        contracts.issue(b);
+        jdbc.update("update vehicles set status='MAINTENANCE' where id=?", original);
+        String proposal = null;
+        if (Set.of("NV5C-ACCEPT", "NV5C-DECLINE").contains(c.row.id)) {
+            var staff = new Actor(actors.get(Who.SP).id, "STAFF", "Matrix staff");
+            proposal = swapWorkflow.propose(staff, b.id, b.version, spare, "Matrix maintenance").vehicleSwap().get("id").toString();
+        }
+        long version = jdbc.queryForObject("select version from bookings where id=?", Long.class, b.id);
+        String url = "/api/v1" + c.row.url.replace("{id}", b.id).replace("{p}", String.valueOf(proposal));
+        var request = c.row.method.equals("GET") ? get(url) : post(url).contentType("application/json").content(json.writeValueAsString(
+            c.row.id.equals("NV5C-PROPOSE") ? Map.of("version", version, "replacementVehicleId", spare, "reason", "Matrix maintenance") : Map.of("version", version)));
+        authenticate(request, c.who, caller);
+        var before = jdbc.queryForMap("select vehicle_id,coalesce(vehicle_swap_proposal,'') proposal,version from bookings where id=?", b.id);
+        var response = mvc.perform(request).andReturn().getResponse();
+        assertEquals(c.row.status(c.who), response.getStatus(), c + " -> " + response.getContentAsString());
+        var after = jdbc.queryForMap("select vehicle_id,coalesce(vehicle_swap_proposal,'') proposal,version from bookings where id=?", b.id);
+        int revision = jdbc.queryForObject("select revision from contracts where booking_id=?", Integer.class, b.id);
+        if (response.getStatus() >= 400) {
+            assertEquals(before, after, "a refused request leaves the booking and its proposal"); assertEquals(1, revision, "and the contract");
+            denied(c, response);
+            return;
+        }
+        var body = json.readTree(response.getContentAsByteArray());
+        switch (c.row.id) {
+            case "NV5C-CANDIDATES" -> { assertEquals(before, after, "reading changes nothing");
+                var ids = new ArrayList<String>(); body.path("vehicles").forEach(v -> ids.add(v.path("vehicleId").asText()));
+                assertTrue(ids.contains(spare), ids.toString()); assertFalse(ids.contains(original)); }
+            case "NV5C-PROPOSE" -> { assertEquals(original, after.get("vehicle_id"));
+                assertEquals(spare, json.readTree((String) after.get("proposal")).path("replacementVehicleId").asText()); assertEquals(1, revision); }
+            case "NV5C-ACCEPT" -> { assertEquals(spare, after.get("vehicle_id")); assertEquals(2, revision);
+                assertEquals("ACCEPTED", json.readTree((String) after.get("proposal")).path("status").asText()); }
+            case "NV5C-DECLINE" -> { assertEquals(original, after.get("vehicle_id")); assertEquals(1, revision);
+                assertEquals("DECLINED", json.readTree((String) after.get("proposal")).path("status").asText()); }
             default -> fail(c.row.id);
         }
     }

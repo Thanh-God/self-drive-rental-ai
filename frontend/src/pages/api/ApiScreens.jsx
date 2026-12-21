@@ -13,6 +13,7 @@ import PaymentSchedule from "../../components/booking/PaymentSchedule";
 import { invoiceSummary } from "../../utils/invoiceSummary";
 import ContractDocument, { isNumberedContract } from "../../components/booking/ContractDocument";
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
+import VehicleSwap from "../../components/booking/VehicleSwap";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import Tabs from "../../components/common/Tabs";
@@ -2142,6 +2143,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     label: "Thông tin đơn thuê",
                     content: (
                       <>
+                        <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                         <ReturnPolicySummary policy={booking.returnPolicy} />
                         <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
                         <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
@@ -2267,6 +2269,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                       label: "Tổng quan",
                       content: (
                         <div className="space-y-5">
+                          <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                           <section className="panel">
                             <h2 className="mb-4 text-lg font-semibold">Thông tin thuê</h2>
                             <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -2553,6 +2556,9 @@ export function ApiDocumentPage({ kind, area }) {
         ) : (
           kind === "contract" && isNumberedContract(doc) ? (
           <section className="panel mx-auto max-w-3xl">
+            {doc.revision > 1 ? (
+              <Notice>Hợp đồng phát hành lại (bản {doc.revision}): {doc.revisionReason}</Notice>
+            ) : null}
             <ContractDocument doc={doc} formatDate={formatValue}>
               <ReturnPolicySummary policy={doc.returnPolicy} />
             </ContractDocument>

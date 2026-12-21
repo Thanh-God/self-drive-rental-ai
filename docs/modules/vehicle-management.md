@@ -54,3 +54,17 @@ Người dùng chốt 21/12/2026 (NV5): bảo trì **chủ động** phải xác
 - Sự cố có chọn "Đưa xe vào bảo trì" và nhận trả có đánh dấu bảo trì khóa xe ngay, không cần xác nhận; giao diện sự cố hiện danh sách ngay sau khi lưu, thẻ xe đang bảo trì có nút **Đơn bị ảnh hưởng**.
 - Xe bảo trì không xác nhận hoặc bàn giao được. Staff chi nhánh nhận liên hệ khách rồi hủy với nguyên nhân doanh nghiệp (`BUSINESS`, có xác nhận đã liên hệ), xử lý từ đơn muộn nhất để không làm đứt tuyến của đơn sau. Đổi sang xe khác khi khách đồng ý là phần NV5c.
 - Module `vehicle` khai báo `MaintenanceGuard`; `operation` cài đặt bằng lịch đơn của `booking`, gọi khi xe đã khóa (thứ tự khóa xe → lịch đơn).
+
+### Đổi xe khi khách đồng ý (NV5c)
+
+Người dùng chốt 21/12/2026 "Đổi xe, khách đồng ý"; phần tiền chốt cùng reviewer theo ủy quyền: **giá giữ nguyên**.
+
+- Chỉ đơn `CONFIRMED` chưa bàn giao, xe của đơn đang `MAINTENANCE`, trước hết thời hạn nhận (cuối ngày nhận giờ Việt Nam; đơn cũ theo giờ nhận). Đơn `PENDING` không đổi xe: hủy và đặt lại.
+- Sau một lần đổi đã được đồng ý, nếu xe thay thế lại phải bảo trì trước bàn giao thì Staff có thể đề xuất tiếp; backend quyết định theo điều kiện hiện tại.
+- Staff chi nhánh nhận xem xe thay thế (`GET /bookings/{id}/vehicle-swap/candidates`) và gửi đề xuất (`POST /bookings/{id}/vehicle-swap` với `version`, `replacementVehicleId`, lý do ≤500 ký tự). Admin chỉ theo dõi, không đề xuất hay đồng ý thay khách.
+- Xe thay thế: khác xe cũ, `ACTIVE`, cùng hộp số, số chỗ không ít hơn, giấy tờ (NV7) và GPLX của khách còn hợp lệ đến hết chuyến, lịch xe thay thế nhận được chuyến này; lịch xe cũ sau khi bỏ chuyến vẫn hợp lệ (nếu không, xử lý đơn sau trước).
+- Giá thuê theo ngày, số ngày, phí một chiều, tổng tiền, tiền cọc và phần tiền đã ghi nhận **không đổi**; xe rẻ hơn vẫn giữ tổng đã thỏa thuận (hiện giá niêm yết để khách thấy), xe đắt hơn khách không trả thêm. Phí trả muộn sau này vẫn theo giá ngày của đơn.
+- Đề xuất không giữ chỗ xe thay thế; hạn trả lời là 24 giờ, không quá thời hạn nhận. Đề xuất mới thay đề xuất đang mở (lưu lịch sử `SUPERSEDED`).
+- Khách chủ đơn đồng ý (`POST .../vehicle-swap/{proposalId}/accept`) hoặc từ chối (`.../decline`) kèm `version` của đơn. Khi đồng ý, hệ thống khóa tài khoản → hai xe theo id → đơn → lịch hai xe, kiểm lại mọi điều kiện, chuyển đơn sang xe mới, xóa bộ ảnh hiện trạng cũ (lưu vào lịch sử) và phát hành lại hợp đồng trong cùng giao dịch. Lỗi bất kỳ hoàn tác toàn bộ.
+- Hợp đồng phát hành lại chỉ thay thông tin xe (tên, biển số, số chỗ, hộp số) và thời điểm phát hành; các nội dung khác (bên thuê, địa chỉ, tiền, cọc, chính sách trả xe, số hợp đồng) chép nguyên từ bản trước. `revision` tăng, bản trước lưu nguyên trong `revision_history`, khách phải bấm Đồng ý lại trước bàn giao (hợp đồng cũ chưa có điều khoản đồng ý được bổ sung điều khoản này). Với hợp đồng `revision` > 1, `POST /bookings/{id}/contract/accept` bắt buộc gửi `{revision}` đúng bản đang xem.
+- Từ chối hoặc hết hạn: đơn giữ xe cũ; Staff liên hệ khách và hủy theo nguyên nhân doanh nghiệp. Hệ thống từ chối ghi no-show khi xe của đơn đang bảo trì hoặc đề xuất đổi xe gần nhất chưa được khách đồng ý (tránh mất cọc do lỗi từ phía cửa hàng).

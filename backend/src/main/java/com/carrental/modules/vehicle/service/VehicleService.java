@@ -41,6 +41,8 @@ import org.springframework.dao.DataIntegrityViolationException;
          return new View(v.id, v.name, v.plate, v.brandId, v.categoryId, v.homeBranchId, v.currentBranchId, v.seats, v.transmission, v.dailyPrice, v.status, v.description, v.version, amenities, images, v.createdAt);
      }).toList();
  }
+ /** NV5c: every car, by name (callers filter). */
+ public java.util.List<Vehicle> all() { return repo.findAll(Sort.by("name", "id")); }
  public Vehicle get(String id) { return repo.findById(id).orElseThrow(DomainException::missing); }
  public Vehicle lock(String id) { return repo.lock(id).orElseThrow(DomainException::missing); }
  /** NV3: current condition photo set (JSON or null); 404 for an unknown vehicle. */

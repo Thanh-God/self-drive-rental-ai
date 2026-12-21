@@ -41,7 +41,9 @@ import java.util.UUID;
  }
  public Object contract(Actor a,String id){bookings.require(a,id);return contracts.get(id);}
  /** L8: only the booking's own customer accepts, while the booking is confirmed and not yet handed over. */
- public Object acceptContract(Actor a,String id){
+ public Object acceptContract(Actor a,String id){return acceptContract(a,id,null);}
+ /** NV5c: {@code revision} is the contract revision the page showed; a reissued contract needs the new one. */
+ public Object acceptContract(Actor a,String id,Integer revision){
   return new TransactionTemplate(transactionManager).execute(status->{
    // R9: lock vehicle -> booking like every status change, so a cancellation or handover in flight is either seen or waits.
    // Lock before loading the booking: an entity read earlier in this transaction would carry a stale version.
@@ -49,7 +51,7 @@ import java.util.UUID;
    var b=bookings.require(a,id); // 404 for bookings the actor cannot read
    if(!"USER".equals(a.role())||!a.id().equals(b.userId))throw com.carrental.exception.DomainException.forbidden();
    if(!"CONFIRMED".equals(b.status))throw com.carrental.exception.DomainException.conflict("Chỉ đồng ý hợp đồng khi đơn đã xác nhận và chưa giao xe.");
-   contracts.accept(id,clock.instant());
+   contracts.accept(id,clock.instant(),revision);
    return contracts.get(id);
   });
  }
