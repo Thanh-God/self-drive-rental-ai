@@ -1,0 +1,109 @@
+name: Kiểm tra
+
+# Every push to any branch. Only sample data and throwaway databases; this workflow uses no repository secrets.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run still in progress.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B --no-transfer-progress verify > verify.log 2>&1
+      - name: Tóm tắt
+        if: always()
+        run: |
+          grep -aE '^\[(ERROR|WARNING|INFO)\] Tests run:.*Skipped: [0-9]+$' verify.log | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -aE '^\[ERROR\]' verify.log | head -60 || true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-log
+          path: |
+            backend/verify.log
+            backend/target/surefire-reports/*.txt
+          retention-days: 7
+
+  frontend:
+    name: Giao diện
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - name: Dựng bản API và bản demo
+        run: |
+          VITE_DATA_MODE=api VITE_API_BASE_URL=/api/v1 npm run build
+          VITE_DATA_MODE=demo npm run build
+
+  browser:
+    name: Luồng thuê xe trên trình duyệt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      # Outside the project, so the app's own dependencies stay as they are.
+      - name: Cài trình duyệt
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+      # run.py builds offline; fetch the libraries first.
+      - run: ./mvnw -B -q --no-transfer-progress -Dmaven.test.skip=true package
+        working-directory: backend
+      - run: python3 -m unittest discover -s scripts/verify
+      - run: KDRIVE_PLAYWRIGHT="$RUNNER_TEMP/playwright/node_modules/playwright" python3 scripts/verify/run.py
+      # Screenshots only: the backend log is not published.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: anh-man-hinh-loi
+          path: .runtime/verify/**/hong-*.png
+          include-hidden-files: true
+          retention-days: 7

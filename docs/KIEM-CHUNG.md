@@ -54,6 +54,7 @@ Thêm chức năng thì thêm bước vào luồng core hoặc một dòng vào 
 | `EndpointAuthorizationMatrixTest` | API mới quên khai báo quyền | Máy chặn |
 | Flyway + Hibernate `validate` | bảng lệch với code | Máy chặn |
 | `scripts/verify/test_run.py` | bộ kiểm lỡ dùng dữ liệu hoặc khóa thật | Máy chặn |
+| `.github/workflows/tests.yml` | mỗi lần push: test backend, test giao diện, luồng `core` và `pages` | Máy chặn |
 | Hook commit/push local | nội dung commit sai quy định | Máy chặn |
 
 ## Chưa kiểm được
