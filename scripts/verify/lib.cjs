@@ -1,0 +1,47 @@
+// Shared helpers of the browser flows. run.py starts the app and passes the addresses; nothing here can reach another host.
+const assert = require('node:assert/strict'), path = require('node:path');
+const { VERIFY_WEB: web, VERIFY_API: api, VERIFY_PASSWORD: password, VERIFY_OUT: out, VERIFY_PLAYWRIGHT } = process.env;
+for (const url of [web, api]) if (!/^http:\/\/127\.0\.0\.1:(5300|8300)(\/|$)/.test(url || '')) throw Error('Chạy qua scripts/verify/run.py; không chạy trực tiếp.');
+const { chromium } = require(VERIFY_PLAYWRIGHT);
+const EMAIL = { user: 'user@example.test', dn: 'staff.dn@example.test', hn: 'staff.hn@example.test', admin: 'admin@example.test' };
+
+const check = (name, actual, expected) => { assert.deepEqual(actual, expected, name); console.log('  ok', name); };
+const vnToday = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+const day = n => new Date(Date.parse(vnToday()) + n * 864e5).toISOString().slice(0, 10);
+const vn = iso => iso.split('-').reverse().join('/');
+const dong = n => n.toLocaleString('vi-VN');
+
+async function call(token, url, method = 'GET', body) {
+  const response = await fetch(api + url, { method, headers: { ...(body instanceof FormData ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body instanceof FormData ? body : body && JSON.stringify(body) });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+async function tokenOf(who) {
+  const { status, body } = await call(null, '/auth/login', 'POST', { email: EMAIL[who], password });
+  assert.equal(status, 200, `đăng nhập ${who}`); return body.token;
+}
+/** A page of its own session. `problems` collects script errors and server failures the eye would miss. */
+async function open(browser, token) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', reducedMotion: 'reduce' });
+  if (token) await context.addInitScript(value => localStorage.setItem('kdrive.jwt', value), token);
+  const page = await context.newPage(); page.setDefaultTimeout(12000); page.problems = [];
+  page.on('pageerror', e => page.problems.push(`script: ${e.message}`));
+  page.on('response', r => { if (r.url().includes('/api/') && r.status() >= 500) page.problems.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  return page;
+}
+async function login(page, who) {
+  await page.goto(`${web}/login`);
+  await page.getByLabel(/email/i).first().fill(EMAIL[who]); await page.locator('input[type=password]').first().fill(password);
+  await page.locator('form button[type=submit], form button.btn').first().click();
+  await page.waitForURL(url => !url.pathname.startsWith('/login'));
+}
+/** Runs one flow; on failure every open page is photographed and the exit code is 1. */
+async function run(name, body) {
+  const browser = await chromium.launch(); const started = Date.now();
+  try { await body(browser); console.log(`  xong ${name} sau ${Math.round((Date.now() - started) / 1000)} giây`); } catch (error) {
+    let i = 0; for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: path.join(out, `hong-${name}-${++i}.png`), fullPage: true }).catch(() => {});
+    console.error(`  HỎNG ${name}: ${String(error.message).slice(0, 1200)}`); process.exitCode = 1;
+  } finally { await browser.close(); }
+}
+const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot };
