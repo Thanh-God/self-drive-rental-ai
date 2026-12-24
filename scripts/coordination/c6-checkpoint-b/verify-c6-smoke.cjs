@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const root = "E:/AI/BERT_Project/codepython/KLTN";
+const root = path.resolve(__dirname, "../../..");
 
 const runDir = process.env.RUN_DIR || process.argv[2];
 if (!runDir) {

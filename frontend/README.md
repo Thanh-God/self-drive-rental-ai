@@ -11,7 +11,7 @@ Trong thư mục `frontend`, chạy `npm ci` nếu chưa có dependency, sau đ�
 PowerShell:
 
 ```powershell
-cd E:\AI\BERT_Project\codepython\KLTN\frontend
+cd frontend
 $env:VITE_DATA_MODE = "demo"
 npm run dev -- --host 127.0.0.1
 ```
@@ -73,7 +73,7 @@ API mode phụ thuộc backend đang chạy và cấu hình database/seed phù h
 ### Kiểm tra frontend
 
 ```powershell
-cd E:\AI\BERT_Project\codepython\KLTN\frontend
+cd frontend
 npm run lint
 npm test
 $env:VITE_DATA_MODE = "demo"; npm run build

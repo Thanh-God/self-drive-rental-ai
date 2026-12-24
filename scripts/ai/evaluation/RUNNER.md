@@ -11,7 +11,7 @@ Fixture nạp từng catalog/scenario riêng, Clock2027-02-01 UTC, ghi timestamp
 Từ thư mục `backend/`, đặt JAVA_HOME tới JDK21 đã cài. Dùng một đường dẫn output **mới** dưới `.runtime/`; không tái dùng thư mục cũ, kể cả rỗng. Ví dụ thay phần tên lượt trước mỗi lần chạy:
 
 ```powershell
-./mvnw.cmd -o "-Dtest=AiEvaluationFixtureTest" "-Dai.eval.output=E:/AI/BERT_Project/codepython/KLTN/.runtime/my-ai-capture" test
+./mvnw.cmd -o "-Dtest=AiEvaluationFixtureTest" "-Dai.eval.output=../.runtime/my-ai-capture" test
 ```
 
 `-o` chỉ dùng nếu Maven cache đủ. Không bỏ Flyway hoặc Hibernate để vượt lỗi môi trường. Test luôn chạy60ca; bỏ `ai.eval.output` thì vẫn kiểm assertions và không export. Khi export, capture gồm observations.jsonl và capture.json pin SHA256 dữ liệu, toàn backend/src/main, pom và test source. Ghi source revision cùng hashes vì working tree có thể đang sửa. Capture không phụ thuộc gold status/acceptable/witness để sinh response: dữ liệu response đi từ API, model chỉ nhận proposedOrder của fixture.

@@ -9,7 +9,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$RepoRoot = "E:\AI\BERT_Project\codepython\KLTN"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $ScriptDir = $PSScriptRoot
 $RunnerScript = Join-Path $ScriptDir "run-checkpoint-b.ps1"
 
