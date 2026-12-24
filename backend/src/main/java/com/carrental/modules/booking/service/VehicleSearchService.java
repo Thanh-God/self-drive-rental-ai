@@ -76,7 +76,7 @@ public class VehicleSearchService {
         if (!candidates.isEmpty()) {
             for (var booking : bookings.searchSchedule(candidates.stream().map(VehicleService.View::id).toList(), now)) {
                 schedules.computeIfAbsent(booking.vehicleId, key -> new ArrayList<>()).add(new SchedulePolicy.Slot(
-                        booking.id, RentalTerms.CALENDAR_POLICY.equals(booking.policyVersion)&&Set.of("RETURNED","COMPLETED").contains(booking.status)?booking.returnBranchId:booking.pickupBranchId, booking.returnBranchId, booking.startAt, booking.endAt, booking.status, booking.expiresAt,RentalTerms.CALENDAR_POLICY.equals(booking.policyVersion)));
+                        booking.id, RentalTerms.CALENDAR_POLICY.equals(booking.policyVersion)&&Set.of("RETURNED","COMPLETED").contains(booking.status)?booking.returnBranchId:booking.pickupBranchId, booking.returnBranchId, booking.startAt, ExtensionPolicy.reservedEnd(booking, now), booking.status, booking.expiresAt,RentalTerms.CALENDAR_POLICY.equals(booking.policyVersion)));
             }
         }
         List<Item> items = new ArrayList<>();

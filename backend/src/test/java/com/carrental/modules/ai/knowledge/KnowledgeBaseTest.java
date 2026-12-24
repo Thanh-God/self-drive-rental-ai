@@ -19,8 +19,8 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-21-v13", kb.version());
-        assertEquals("2026-12-21", kb.approvedOn().toString());
+        assertEquals("2026-12-25-v14", kb.version());
+        assertEquals("2026-12-25", kb.approvedOn().toString());
         assertEquals(43, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));
@@ -82,6 +82,10 @@ class KnowledgeBaseTest {
         for (String required : List.of("đơn thuê", "Lộ trình chuyến đi", "Gợi ý lộ trình cho chuyến thuê", "chi nhánh nhận", "chi nhánh trả", "danh mục gần tuyến"))
             assertTrue(places.contains(required), required);
         assertFalse(places.contains("thanh menu") || places.contains("Lập hành trình"), places);
+        // NV8 (v14): extending an ongoing rental exists now; moving the pickup day still does not.
+        String extension = kb.find("K-D06").orElseThrow().answer();
+        for (String required : List.of("đang thuê", "chưa hết ngày trả", "\"Gia hạn thuê\"", "giá ngày đã chốt", "ghi nhận đủ tiền gia hạn", "Dời ngày nhận chưa hỗ trợ"))
+            assertTrue(extension.contains(required), required);
         // Đợt 3–4 business rules (v13): the chat must not answer from the old rules.
         String swap = kb.find("K-D09").orElseThrow().answer();
         for (String required : List.of("bảo trì", "cùng hộp số", "số chỗ không ít hơn", "giữ nguyên", "tối đa 24 giờ", "phát hành lại", "\"Đồng ý\"", "hoàn toàn bộ cọc đã ghi nhận", "nhân viên liên hệ bạn"))

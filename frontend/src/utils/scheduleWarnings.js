@@ -7,6 +7,7 @@ export function scheduleWarnings(booking) {
 
 export function matchesScheduleWarning(booking, filter) {
   if (!filter) return true;
+  if (filter === 'extension') return ['REQUESTED', 'APPROVED'].includes(booking?.extension?.status);
   return scheduleWarnings(booking).some(item => filter === 'early'
     ? item.kind === 'RETURN_DUE_NEXT_DAY_BOOKING'
     : filter === 'missed' ? item.kind === 'PICKUP_MISSED'

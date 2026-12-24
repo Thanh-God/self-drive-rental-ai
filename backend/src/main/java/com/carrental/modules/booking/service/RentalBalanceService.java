@@ -64,8 +64,9 @@ public class RentalBalanceService {
      * BookingService refuses to record while the deposit is not fully applied.
      */
     public long due(Booking b) {
-        long deposit = b.depositRequired ? Math.max(0, Math.min(b.depositAmount, b.total)) : 0;
-        return Math.subtractExact(b.total, deposit);
+        long original = Math.subtractExact(b.total, b.extensionTotal); // NV8: extra days are recorded with their extension
+        long deposit = b.depositRequired ? Math.max(0, Math.min(b.depositAmount, original)) : 0;
+        return Math.subtractExact(original, deposit);
     }
 
     /** True when the booking follows the policy, still owes money and has no current record. */

@@ -21,6 +21,10 @@ export default function PaymentSchedule({ booking }) {
           <dt>2. Phần còn lại — {schedule.remainder.label}</dt>
           <dd>{money(schedule.remainder.amount)}</dd>
         </div>
+        {schedule.extension > 0 ? <div className="flex flex-wrap justify-between gap-2" data-testid="schedule-extension">
+          <dt>3. Tiền gia hạn — Nhân viên đã ghi nhận đã thu</dt>
+          <dd>{money(schedule.extension)}</dd>
+        </div> : null}
       </dl>
       <p className="text-sm text-muted">
         Hóa đơn phát hành khi hoàn tất không chứng minh đã thanh toán. Cọc giữ chỗ không phải tiền đảm bảo thiệt hại.

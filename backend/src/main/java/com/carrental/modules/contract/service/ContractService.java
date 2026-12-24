@@ -43,7 +43,35 @@ import java.util.*;
   * customer must press "Đồng ý" again before handover, whatever terms the earlier revision used.
   */
  public void reissue(BookingService.View b,String reason){
-  var rows=jdbc.queryForList("select id,issued_at,snapshot,terms_version,accepted_at,revision,revision_history from contracts where booking_id=? for update",b.id());
+  revise(b.id(),reason,(snapshot,termsVersion,issuedAt)->{
+   // Only the car changes: every other agreed fact (parties, addresses, money, deposit, return policy, number) is copied from the previous revision.
+   var p=parties.find(b.userId(),b.vehicleId(),b.pickupBranchId(),b.returnBranchId());
+   snapshot.put("vehicle",b.vehicleName());snapshot.put("vehiclePlate",p.vehiclePlate());snapshot.put("vehicleSeats",p.vehicleSeats());snapshot.put("vehicleTransmission",p.vehicleTransmission());
+   // A contract issued without the acceptance step keeps every agreed article; only "Hiệu lực" is swapped for the wording that
+   // needs the customer's "Đồng ý" (the reissue always does). Nothing else is rebuilt from today's settings (hotline, policies).
+   if(!ContractTerms.acceptanceRequired(termsVersion))snapshot.put("articles",withAcceptance(snapshot.get("articles"),issuedAt,b));
+   return new Revision(ContractTerms.VERSION,null);
+  });
+ }
+
+ /**
+  * NV8: the paid extension moves the return day. Dates, days and money follow the booking and one article records the agreement; everything
+  * else stays as agreed. The customer agreed to exactly this day and amount when asking, so that moment is the acceptance of the revision.
+  */
+ public void extend(BookingService.View b,String clause,Instant agreedAt){
+  revise(b.id(),clause,(snapshot,termsVersion,issuedAt)->{
+   snapshot.put("endAt",b.endAt());snapshot.put("rentalDays",b.rentalDays());snapshot.put("rentalTotal",b.rentalTotal());snapshot.put("total",b.total());
+   snapshot.put("articles",withExtension(snapshot.get("articles"),clause));
+   return new Revision(termsVersion,ContractTerms.acceptanceRequired(termsVersion)?agreedAt:null);
+  });
+ }
+
+ private record Revision(String termsVersion,Instant acceptedAt){}
+ @FunctionalInterface private interface Change{Revision apply(Map<String,Object> snapshot,String termsVersion,Instant issuedAt);}
+
+ /** Keeps the exact previous snapshot in revision_history and stores the changed one under the same contract number. */
+ private void revise(String bookingId,String reason,Change change){
+  var rows=jdbc.queryForList("select id,issued_at,snapshot,terms_version,accepted_at,revision,revision_history from contracts where booking_id=? for update",bookingId);
   if(rows.isEmpty())throw DomainException.conflict("Đơn chưa có hợp đồng để phát hành lại.");
   var old=rows.get(0);int revision=((Number)old.get("revision")).intValue();
   Instant issuedAt=clock.instant();
@@ -56,19 +84,24 @@ import java.util.*;
    if(old.get("revision_history")!=null)history.addAll(json.readValue((String)old.get("revision_history"),List.class));
    history.add(archived);
    String historyJson=json.writeValueAsString(history);
-   if(historyJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>60000)throw DomainException.conflict("Hợp đồng đã phát hành lại quá nhiều lần; vui lòng hủy đơn và đặt lại.");
-   // Only the car changes: every other agreed fact (parties, addresses, money, deposit, return policy, number) is copied from the previous revision.
-   var snapshot=json.readValue((String)old.get("snapshot"),LinkedHashMap.class);
-   var p=parties.find(b.userId(),b.vehicleId(),b.pickupBranchId(),b.returnBranchId());
-   snapshot.put("vehicle",b.vehicleName());snapshot.put("vehiclePlate",p.vehiclePlate());snapshot.put("vehicleSeats",p.vehicleSeats());snapshot.put("vehicleTransmission",p.vehicleTransmission());
-   snapshot.put("issuedAt",issuedAt);
-   // A contract issued without the acceptance step keeps every agreed article; only "Hiệu lực" is swapped for the wording that
-   // needs the customer's "Đồng ý" (the reissue always does). Nothing else is rebuilt from today's settings (hotline, policies).
-   if(!ContractTerms.acceptanceRequired((String)old.get("terms_version")))snapshot.put("articles",withAcceptance(snapshot.get("articles"),issuedAt,b));
-   snapshot.put("revision",revision+1);snapshot.put("revisionReason",reason);
-   jdbc.update("update contracts set issued_at=?,snapshot=?,terms_version=?,accepted_at=null,revision=?,revision_history=? where id=?",
-    java.sql.Timestamp.from(issuedAt),json.writeValueAsString(snapshot),ContractTerms.VERSION,revision+1,historyJson,old.get("id"));
+   if(historyJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>60000)throw DomainException.conflict("Hợp đồng đã phát hành lại quá nhiều lần; không thể phát hành thêm cho đơn này.");
+   @SuppressWarnings("unchecked") Map<String,Object> snapshot=json.readValue((String)old.get("snapshot"),LinkedHashMap.class);
+   var next=change.apply(snapshot,(String)old.get("terms_version"),issuedAt);
+   snapshot.put("issuedAt",issuedAt);snapshot.put("revision",revision+1);snapshot.put("revisionReason",reason);
+   jdbc.update("update contracts set issued_at=?,snapshot=?,terms_version=?,accepted_at=?,revision=?,revision_history=? where id=?",
+    java.sql.Timestamp.from(issuedAt),json.writeValueAsString(snapshot),next.termsVersion(),next.acceptedAt()==null?null:java.sql.Timestamp.from(next.acceptedAt()),revision+1,historyJson,old.get("id"));
   }catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
+ }
+ private static final String EXTENSION_TITLE="Gia hạn thuê";
+ private static List<Object> withExtension(Object stored,String clause){
+  var articles=new ArrayList<Object>(stored instanceof List<?> l?l:List.of());
+  var clauses=new ArrayList<Object>();Object number=articles.size()+1;
+  if(!articles.isEmpty()&&articles.get(articles.size()-1) instanceof Map<?,?> last&&EXTENSION_TITLE.equals(last.get("title"))){
+   clauses.addAll((List<?>)last.get("clauses"));number=last.get("number");articles.remove(articles.size()-1);
+  }
+  clauses.add(clause);
+  var article=new LinkedHashMap<String,Object>();article.put("number",number);article.put("title",EXTENSION_TITLE);article.put("clauses",clauses);
+  articles.add(article);return articles;
  }
  @SuppressWarnings("unchecked")
  private List<Object> withAcceptance(Object stored,Instant issuedAt,BookingService.View b){

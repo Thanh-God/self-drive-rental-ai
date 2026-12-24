@@ -119,7 +119,9 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        RentalBalanceService.Summary rentalBalance,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       java.util.Map<String, Object> vehicleSwap) {}
+                       java.util.Map<String, Object> vehicleSwap,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       java.util.Map<String, Object> extension) {}
 
     public record ScheduleWarnings(Instant checkedAt, List<ScheduleRiskPolicy.Risk> items) {}
 
@@ -166,7 +168,8 @@ public class BookingService {
                 applied, received, missing, excess
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), returnPolicies.assessment(b.returnAssessment), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
-            VehicleSwapPolicy.view(b.vehicleSwapProposal, now)
+            VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
+            ExtensionPolicy.view(b, now)
         );
     }
 
@@ -304,7 +307,7 @@ public class BookingService {
     public SchedulePolicy.Slot slot(Booking b) {
         boolean calendar = RentalTerms.CALENDAR_POLICY.equals(b.policyVersion);
         boolean received = calendar && Set.of("RETURNED", "COMPLETED").contains(b.status);
-        return new SchedulePolicy.Slot(b.id, received ? b.returnBranchId : b.pickupBranchId, b.returnBranchId, b.startAt, b.endAt, b.status, b.expiresAt, calendar, b.userId);
+        return new SchedulePolicy.Slot(b.id, received ? b.returnBranchId : b.pickupBranchId, b.returnBranchId, b.startAt, ExtensionPolicy.reservedEnd(b, clock.instant()), b.status, b.expiresAt, calendar, b.userId);
     }
 
     public void schedule(Vehicle v, Booking added, String excluded) {
@@ -599,11 +602,11 @@ public class BookingService {
                 + REPORT_TIME.format(DepositPolicy.nextMinute(until).atZone(RentalTerms.VIETNAM)) + ".");
     }
 
-    private void ensureNoActiveUserOverlap(String userId, Instant start, Instant end, String excludedId, Instant now, boolean customerFacing) {
+    void ensureNoActiveUserOverlap(String userId, Instant start, Instant end, String excludedId, Instant now, boolean customerFacing) {
         for (Booking other : repo.findActiveByUserId(userId, now)) {
             if (other.id.equals(excludedId)) continue;
             boolean overdue = SchedulePolicy.isOverdue(slot(other), now);
-            boolean overlap = start.isBefore(other.endAt) && other.startAt.isBefore(end);
+            boolean overlap = start.isBefore(ExtensionPolicy.reservedEnd(other, now)) && other.startAt.isBefore(end);
             if (!overdue && !overlap) continue;
             String fromDate = VN_DATE.format(other.startAt.atZone(RentalTerms.VIETNAM).toLocalDate());
             String toDate = VN_DATE.format(other.endAt.atZone(RentalTerms.VIETNAM).toLocalDate());

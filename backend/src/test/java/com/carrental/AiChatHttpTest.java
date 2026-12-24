@@ -353,7 +353,7 @@ class AiChatHttpTest {
         assertTrue(body.path("reply").asText().contains("2 giờ"));
         assertEquals("K-B04", body.path("citations").get(0).path("id").asText());
         assertEquals("Đơn chờ xác nhận được giữ bao lâu?", body.path("citations").get(0).path("title").asText());
-        assertEquals("2026-12-21-v13", body.path("knowledgeVersion").asText());
+        assertEquals("2026-12-25-v14", body.path("knowledgeVersion").asText());
         assertEquals(10, body.path("quota").path("limit").asInt());
         assertEquals(9, body.path("quota").path("remaining").asInt());
         assertEquals("2026-11-11T17:00:00Z", body.path("quota").path("resetAt").asText());

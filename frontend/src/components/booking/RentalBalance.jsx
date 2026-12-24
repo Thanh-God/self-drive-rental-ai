@@ -102,12 +102,14 @@ export default function RentalBalance({ booking, role, assignedPickup, onSaved }
   }
 
   const recorded = balance.recorded;
+  const extension = Number(booking.extension?.paidTotal) || 0;
+  const original = booking.total - extension; // extra days are recorded with their extension
   return (
     <section className="panel mb-5 space-y-3" aria-label="Phần tiền thuê còn lại">
       <h2 className="text-lg font-semibold">Phần tiền thuê còn lại — {rentalBalanceStatusLabels[balance.status] || "Chưa xác định"}</h2>
       <p>
         {balance.status === "DUE" ? "Còn lại cần thanh toán" : "Phần tiền thuê còn lại sau cọc"}: <strong>{money(balance.dueAmount)}</strong>
-        {booking.deposit?.required ? ` (tổng ${money(booking.total)} trừ cọc ${money(booking.deposit.amount)} đã tính vào tiền thuê).` : ` (toàn bộ tổng ${money(booking.total)}; đơn không có cọc).`}
+        {booking.deposit?.required ? ` (tổng ${money(original)}${extension ? " trước gia hạn" : ""} trừ cọc ${money(booking.deposit.amount)} đã tính vào tiền thuê).` : ` (toàn bộ tổng ${money(original)}${extension ? " trước gia hạn" : ""}; đơn không có cọc).`}
       </p>
       {refund ? (
         <Notice>

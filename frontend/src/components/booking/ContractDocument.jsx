@@ -34,6 +34,8 @@ export default function ContractDocument({ doc, formatDate, children }) {
   const lessor = doc.lessor || {};
   const license = doc.license;
   const deposit = Number(doc.depositAmount || 0);
+  // NV8: a contract reissued for an extension keeps the original remaining rent; the rest of the total is the extra days.
+  const extension = doc.remainingRent != null ? Number(doc.total || 0) - deposit - Number(doc.remainingRent) : 0;
   return (
     <div data-testid="contract-document">
       <header className="pb-2 text-center">
@@ -84,6 +86,7 @@ export default function ContractDocument({ doc, formatDate, children }) {
           <Row label="Tổng tiền">{money(doc.total)}</Row>
           {deposit > 0 ? <Row label="Tiền cọc giữ chỗ">{money(deposit)}</Row> : null}
           {doc.remainingRent != null ? <Row label={deposit > 0 ? "Còn lại sau cọc" : "Thanh toán tại chi nhánh"}>{money(doc.remainingRent)}</Row> : null}
+          {extension > 0 ? <Row label="Tiền gia hạn đã ghi nhận">{money(extension)}</Row> : null}
         </dl>
       </Section>
 

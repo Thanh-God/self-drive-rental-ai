@@ -50,12 +50,14 @@ public final class VehicleSwapPolicy {
     }
 
     public static String append(String history, Map<String, Object> entry) {
-        List<Object> list = new ArrayList<>();
-        if (history != null && !history.isBlank()) {
-            try { list = JSON.readValue(history, new TypeReference<ArrayList<Object>>() {}); }
-            catch (java.io.IOException e) { throw new IllegalStateException(e); }
-        }
+        var list = readList(history);
         list.add(entry);
         return write(list);
+    }
+
+    static List<Map<String, Object>> readList(String history) {
+        if (history == null || history.isBlank()) return new ArrayList<>();
+        try { return JSON.readValue(history, new TypeReference<ArrayList<Map<String, Object>>>() {}); }
+        catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
 }

@@ -65,4 +65,8 @@ public class Booking {
     @Column(columnDefinition = "TEXT") public String vehicleSwapProposal;
     /** NV5c: closed proposals (superseded, declined, accepted with the photo set they replaced), oldest first (JSON list). */
     @Column(columnDefinition = "TEXT") public String vehicleSwapHistory;
+    /** NV8: latest request to keep the car longer (JSON), earlier ones oldest first (JSON list), and the money paid for extra days. */
+    @Column(columnDefinition = "TEXT") public String extensionRequest;
+    @Column(columnDefinition = "TEXT") public String extensionHistory;
+    public long extensionTotal;
 }

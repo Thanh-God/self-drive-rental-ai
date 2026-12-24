@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-21-v13",
-  "approvedOn": "2026-12-21",
+  "version": "2026-12-25-v14",
+  "approvedOn": "2026-12-25",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -27,6 +27,11 @@
       "version": "2026-12-21-v13",
       "entries": ["K-C05", "K-D07", "K-D09", "K-H05"],
       "reason": "Đợt 4 sau bảo vệ 21/12/2026: K-D07 theo NV4 (trang gợi ý lộ trình mở từ đơn thuê, không còn trên menu chính); K-H05 thêm quy tắc NV7 (chỉ cho thuê xe có đăng kiểm và bảo hiểm bắt buộc còn hiệu lực đến hết chuyến); thêm K-D09 (NV5c đổi xe khi xe của đơn phải bảo trì, giá giữ nguyên, khách đồng ý) và K-C05 (NV2 hồ sơ: email không đổi, đổi số điện thoại cần mật khẩu hiện tại)."
+    },
+    {
+      "version": "2026-12-25-v14",
+      "entries": ["K-D06"],
+      "reason": "NV8 25/12/2026: đơn đang thuê gia hạn được trên hệ thống theo quy tắc chủ dự án duyệt; dời ngày nhận vẫn chưa hỗ trợ."
     }
   ],
   "hotline": {
@@ -427,9 +432,9 @@
         "Kéo dài thời gian thuê xe như thế nào?",
         "Muốn dời ngày nhận xe được không?"
       ],
-      "answer": "Hiện chưa hỗ trợ gia hạn hoặc dời lịch trong hệ thống; liên hệ chi nhánh để được hướng dẫn.",
+      "answer": "Khi đang thuê và chưa hết ngày trả, bạn mở đơn thuê và gửi yêu cầu ở mục \"Gia hạn thuê\". Các ngày thêm tính theo giá ngày đã chốt trong đơn, không tính phạt trả muộn. Chi nhánh trả duyệt khi xe chưa có đơn kế tiếp và GPLX, giấy tờ xe còn hạn; ngày trả chỉ đổi sau khi chi nhánh ghi nhận đủ tiền gia hạn. Dời ngày nhận chưa hỗ trợ trên hệ thống; bạn liên hệ chi nhánh để được hướng dẫn.",
       "sources": [
-        "decisions.md OP-04 \"chưa hỗ trợ gia hạn\""
+        "Quyết định chủ dự án 25/12/2026 (NV8 gia hạn thuê)"
       ]
     },
     {

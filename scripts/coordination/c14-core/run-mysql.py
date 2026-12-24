@@ -45,7 +45,7 @@ SUITES = ['ScheduleProtectionHttpTest','ScheduleWarningHttpTest','OneActiveBooki
           'LicensePhotoHttpTest','ReturnPolicyHttpTest','ReturnReceiptHttpTest','ReturnSettlementHttpTest','DepositHttpTest','QrDemoHttpTest','RecommendationHttpTest','LocationRouteHttpServerTest','ItineraryStorageIntegrationTest','LocationPilotImporterMySqlTest',
           'AssistantReviewQuoteFlowHttpTest','ItineraryLivePreviewIT',
           'AiChatHttpTest','AiChatSearchHttpTest','AiChatMinimalSearchHttpTest',
-          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','ConditionPhotoHttpTest','VehicleDocumentsHttpTest','VehicleMaintenanceHttpTest','VehicleSwapHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest',
+          'NoShowWithoutDepositHttpTest','RentalBalanceHttpTest','RentalBalanceDepositHttpTest','HandoverReadingsHttpTest','ConditionPhotoHttpTest','VehicleDocumentsHttpTest','VehicleMaintenanceHttpTest','VehicleSwapHttpTest','ExtensionHttpTest','BusinessCancellationHttpTest','ContractContentHttpTest','ContractAcceptanceHttpTest','ContractAcceptanceRaceTest','ContractRentalBalanceFlowHttpTest','RouteVersionGuardTest','RentalBalanceRefundHttpTest','EmailVerificationHttpTest','EndpointAuthorizationMatrixTest','RoleJourneyHttpTest','TripRouteHttpTest',
           'CancelBoundaryFlywayHistoryTest']
 
 # KHOA-E13A (06/12/2026): Flyway history check on a fresh schema; opt-in only, never in the default set,

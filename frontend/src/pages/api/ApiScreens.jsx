@@ -14,6 +14,7 @@ import { invoiceSummary } from "../../utils/invoiceSummary";
 import ContractDocument, { isNumberedContract } from "../../components/booking/ContractDocument";
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
+import BookingExtension, { ExtensionBadge } from "../../components/booking/BookingExtension";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import TripPlanEntry from "../../components/booking/TripPlanEntry";
@@ -1483,7 +1484,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
         </Field>
         {area !== 'user' ? <Field label="Cảnh báo lịch xe">
           <select value={scheduleWarning} onChange={event => setScheduleWarning(event.target.value)}>
-            <option value="">Tất cả</option><option value="early">Cần theo dõi</option><option value="overdue">Xe quá hạn / chưa về</option><option value="missed">Quá ngày nhận, chưa giao</option>
+            <option value="">Tất cả</option><option value="early">Cần theo dõi</option><option value="overdue">Xe quá hạn / chưa về</option><option value="missed">Quá ngày nhận, chưa giao</option><option value="extension">Chờ xử lý gia hạn</option>
           </select>
         </Field> : null}
         <div className="space-y-3">
@@ -1615,6 +1616,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
                     </p>
                   ) : null}
                   <ScheduleWarnings booking={booking} area={area} />
+                  <ExtensionBadge booking={booking} />
                   {area === 'staff' && mode === 'all' && booking.qrReconciliation ? <StaffQrReconciliationSummary booking={booking} /> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -2145,6 +2147,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     content: (
                       <>
                         <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
+                        <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                         <ReturnPolicySummary policy={booking.returnPolicy} />
                         <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
                         <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
@@ -2176,7 +2179,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                                     `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}`,
                                   ],
                                   ["Phí tuyến", money(booking.oneWayFee)],
-                                  ["Tổng tiền lúc đặt", money(booking.total)],
+                                  [booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt", money(booking.total)],
                                 ].map(([label, value]) => (
                                   <div key={label}>
                                     <dt className="text-slate-500">{label}</dt>
@@ -2276,6 +2279,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                       content: (
                         <div className="space-y-5">
                           <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
+                          <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} now={now} onSaved={request.reload} />
                           <section className="panel">
                             <h2 className="mb-4 text-lg font-semibold">Thông tin thuê</h2>
                             <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -2296,7 +2300,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                                   `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}`,
                                 ],
                                 ["Phí tuyến", money(booking.oneWayFee)],
-                                ["Tổng tiền lúc đặt", money(booking.total)],
+                                [booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt", money(booking.total)],
                               ].map(([label, value]) => (
                                 <div key={label}>
                                   <dt className="text-slate-500">{label}</dt>

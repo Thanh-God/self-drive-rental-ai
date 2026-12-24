@@ -7,6 +7,7 @@ const OPEN = ["PENDING", "CONFIRMED", "IN_PROGRESS", "RETURNED", "COMPLETED"];
 export function paymentSchedule(booking) {
   if (!booking || !OPEN.includes(booking.status)) return null;
   const total = Number(booking.total) || 0;
+  const extension = Number(booking.extension?.paidTotal) || 0;
   const deposit = booking.deposit || {};
   const depositAmount = deposit.required ? Number(deposit.amount) || 0 : 0;
   const applied = Number(deposit.appliedAmount) || 0;
@@ -28,10 +29,10 @@ export function paymentSchedule(booking) {
     remainderRow = {
       state: "UNTRACKED",
       label: "Hệ thống không ghi nhận khoản này cho đơn này; liên hệ chi nhánh nhận về cách thanh toán",
-      amount: Math.max(0, total - depositAmount),
+      amount: Math.max(0, total - extension - depositAmount),
     };
   }
-  return { total, deposit: depositRow, remainder: remainderRow, demo: Boolean(balance?.demo) || depositRow.state !== "NONE" };
+  return { total, extension, deposit: depositRow, remainder: remainderRow, demo: Boolean(balance?.demo) || depositRow.state !== "NONE" };
 }
 
 /** One sentence for the quote about the remaining rent (no deposit wording, so a no-deposit quote mentions "cọc" once). */
