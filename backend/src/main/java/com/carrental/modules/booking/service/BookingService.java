@@ -315,6 +315,14 @@ public class BookingService {
         SchedulePolicy.validate(v.currentBranchId, rows, clock.instant(), addedSlot);
     }
 
+    /** Closing a booking must not strand the next live one; bookings that missed their own pickup can no longer be served, so they do not block it. */
+    private void scheduleAfterClosing(Vehicle v, String closedId) {
+        Instant now = clock.instant();
+        var rows = repo.lockScheduleByVehicleId(v.id).stream().filter(b -> !b.id.equals(closedId)).map(this::slot)
+            .filter(s -> !SchedulePolicy.pickupMissed(s, now)).toList();
+        SchedulePolicy.validate(v.currentBranchId, rows, now);
+    }
+
     private Booking prepare(Actor a, Input i, Vehicle v, boolean quote) {
         a.require("USER");
         Instant now = clock.instant();
@@ -489,7 +497,7 @@ public class BookingService {
                 }
                 // L9 (Q8): rent already recorded at the branch is owed back in full, whoever cancels.
                 rentalBalances.markRefundDue(a, b, "Đơn bị hủy: " + action.reason());
-                schedule(vehicle, null, b.id);
+                scheduleAfterClosing(vehicle, b.id);
             }
             case "CONFIRMED", "REJECTED" -> {
                 branches.requireStaff(a, b.pickupBranchId);
@@ -499,7 +507,7 @@ public class BookingService {
                 if ("REJECTED".equals(next)) {
                     b.cancellationKind = "BUSINESS";
                     reason(action.reason());
-                    schedule(vehicle, null, b.id);
+                    scheduleAfterClosing(vehicle, b.id);
                 } else {
                     if (!"ACTIVE".equals(vehicle.status)) throw DomainException.conflict("Xe không hoạt động.");
                     vehicles.requireDocuments(vehicle, b.endAt);
@@ -954,7 +962,7 @@ public class BookingService {
         var swap = VehicleSwapPolicy.read(b.vehicleSwapProposal);
         if ("MAINTENANCE".equals(vehicles.get(b.vehicleId).status) || (swap != null && !VehicleSwapPolicy.ACCEPTED.equals(swap.get("status"))))
             throw DomainException.conflict("Xe của đơn đang bảo trì hoặc việc đổi xe chưa được khách đồng ý; không ghi nhận khách không đến. Hủy đơn theo nguyên nhân kinh doanh.");
-        schedule(vehicles.lock(b.vehicleId), null, b.id);
+        scheduleAfterClosing(vehicles.lock(b.vehicleId), b.id);
         b.cancellationKind = "NO_SHOW";
         b.status = "CANCELLED";
         repo.flush();

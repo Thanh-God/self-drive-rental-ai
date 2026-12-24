@@ -14,6 +14,11 @@ public final class SchedulePolicy {
       : s.end();
   return "IN_PROGRESS".equals(s.status()) && !now.isBefore(deadline);
  }
+ /** Confirmed, never handed over, and too late to hand over: a day booking after its pickup day, an older hourly one after its end. */
+ public static boolean pickupMissed(Slot s,Instant now){
+  Instant deadline=s.calendar()?s.start().atZone(RentalTerms.VIETNAM).toLocalDate().plusDays(1).atStartOfDay(RentalTerms.VIETNAM).toInstant():s.end();
+  return "CONFIRMED".equals(s.status())&&!now.isBefore(deadline);
+ }
  public static void validate(String currentBranch,List<Slot> rows,Instant now){
   validate(currentBranch,rows,now,null);
  }

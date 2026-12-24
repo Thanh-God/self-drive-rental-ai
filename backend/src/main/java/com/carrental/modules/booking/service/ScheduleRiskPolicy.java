@@ -11,8 +11,9 @@ import java.util.List;
 public final class ScheduleRiskPolicy {
     private ScheduleRiskPolicy() {}
 
-    public enum Kind { RETURN_DUE_NEXT_DAY_BOOKING, OVERDUE, PREDECESSOR_NOT_RETURNED }
+    public enum Kind { RETURN_DUE_NEXT_DAY_BOOKING, OVERDUE, PREDECESSOR_NOT_RETURNED, PICKUP_MISSED }
 
+    /** lateDays counts Vietnam days after the return date, or after the pickup date for PICKUP_MISSED. */
     public record Risk(Kind kind, String bookingId, String relatedBookingId,
                        LocalDate bookedReturnDate, long lateDays) {}
 
@@ -39,6 +40,13 @@ public final class ScheduleRiskPolicy {
                 }
             }
         }
+        var waitingForCar = risks.stream().filter(r -> r.kind() == Kind.PREDECESSOR_NOT_RETURNED).map(Risk::bookingId).toList();
+        // Every route counts here: a booking nobody handed over keeps the car reserved until Staff closes it.
+        schedule.stream().filter(s -> SchedulePolicy.pickupMissed(s, now) && !waitingForCar.contains(s.id()))
+                .sorted(Comparator.comparing(SchedulePolicy.Slot::start).thenComparing(SchedulePolicy.Slot::id))
+                .forEach(s -> risks.add(new Risk(Kind.PICKUP_MISSED, s.id(), null,
+                        s.end().atZone(RentalTerms.VIETNAM).toLocalDate(),
+                        ChronoUnit.DAYS.between(s.start().atZone(RentalTerms.VIETNAM).toLocalDate(), today))));
         return List.copyOf(risks);
     }
 

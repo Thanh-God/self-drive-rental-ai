@@ -62,6 +62,16 @@ test('USER, missing/empty/mismatched/unknown warnings render no internal informa
   const legacy = booking(); legacy.scheduleWarnings.items[0].lateDays = 0;
   await mount(h(Warning, { area: 'staff', booking: legacy })); assert.match(container.textContent, /Xe quá hạn/); assert.doesNotMatch(container.textContent, /Quá hạn 0 ngày/); assert.equal(container.querySelector('a'), null);
 });
+test('a confirmed booking past its pickup day tells Staff to close it and has its own filter', async () => {
+  const missed = { ...booking('PICKUP_MISSED', 'm'), status: 'CONFIRMED' }; missed.scheduleWarnings.items[0].lateDays = 3;
+  await mount(h(Warning, { area: 'staff', booking: missed }));
+  assert.match(container.textContent, /Đã qua ngày nhận — chưa giao xe/); assert.match(container.textContent, /26\/10\/2026/); assert.match(container.textContent, /Đã qua 3 ngày/);
+  assert.doesNotMatch(container.textContent, /Ngày trả dự kiến/); assert.equal(container.querySelector('a'), null);
+  await mount(h(Warning, { area: 'user', booking: missed })); assert.equal(container.textContent, '');
+  const rows = [missed, booking(), booking('RETURN_DUE_NEXT_DAY_BOOKING', 'b')];
+  assert.deepEqual(visibleBookings(rows, { scheduleWarning: 'missed' }).map(e => e.id), ['m']);
+  assert.deepEqual(visibleBookings(rows, { scheduleWarning: 'overdue' }).map(e => e.id), ['a']);
+});
 test('warning filter intersects date, status, query and work queue without mutating input', () => {
   const rows = [booking(), booking('RETURN_DUE_NEXT_DAY_BOOKING', 'b'), { ...booking('OVERDUE', 'c'), status: 'CONFIRMED' }, { ...booking('OVERDUE', 'd'), endAt: '2026-10-30' }, { ...booking('OVERDUE', 'e'), customerName: 'Khác' }];
   const before = JSON.stringify(rows);

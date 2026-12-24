@@ -147,4 +147,51 @@ class ScheduleWarningHttpTest {
         clock.now=clock.now.plusSeconds(60);var later=read(staff,"/"+a).at("/booking/scheduleWarnings");
         assertEquals(clock.now.toString(),later.path("checkedAt").asText());assertNotEquals(early.path("checkedAt"),later.path("checkedAt"));
     }
+
+    String confirmed(String from,String to,LocalDate pickup,LocalDate back){
+        var ask=new BookingService.Input("v1",from,to,null,null,null,pickup,back);
+        long total=bookings.quote(user,ask).total();
+        String id=bookings.create(user,new BookingService.Input("v1",from,to,null,null,total,pickup,back)).id();
+        action(id,"CONFIRMED");return id;
+    }
+    void noShow(String id){bookings.noShow(staff,id,bookings.view(bookings.require(admin,id)).version(),true,true,true,"Synthetic no-show");}
+    @Test void confirmedBookingPastItsPickupDayIsFlaggedToStaffUntilItIsClosed()throws Exception{
+        action(a,"RETURNED");
+        clock.now=Instant.parse("2026-10-28T16:59:59Z"); // still 28/10 in Vietnam
+        assertTrue(read(staff,"/"+b).at("/booking/scheduleWarnings/items").isEmpty());
+        clock.now=Instant.parse("2026-10-28T17:00:00Z");
+        for(var actor:List.of(staff,admin)){
+            var items=read(actor,"/"+b).at("/booking/scheduleWarnings/items");
+            assertEquals(1,items.size());assertEquals("PICKUP_MISSED",items.at("/0/kind").asText());
+            assertEquals(1,items.at("/0/lateDays").asInt());assertTrue(items.at("/0/relatedBookingId").isNull());
+        }
+        assertFalse(read(user,"/"+b).get("booking").has("scheduleWarnings"));
+        noShow(b);
+        assertTrue(read(staff,"/"+b).at("/booking/scheduleWarnings/items").isEmpty());
+    }
+    @Test void twoMissedPickupsDoNotBlockEachOtherFromBeingClosedAfterTheCarMoved(){
+        action(a,"RETURNED");
+        String c=confirmed("dn","dn",LocalDate.of(2026,10,30),LocalDate.of(2026,10,31));
+        clock.now=Instant.parse("2026-11-02T03:00:00Z");
+        jdbc.update("update vehicles set current_branch_id='hn' where id='v1'");
+        noShow(b);
+        rental.apply(staff,c,TestActions.forNext("CANCELLED",bookings.view(bookings.require(admin,c)).version(),"Synthetic","Synthetic condition",true,false));
+        for(String id:List.of(b,c))assertEquals("CANCELLED",jdbc.queryForObject("select status from bookings where id=?",String.class,id));
+        assertTrue(bookings.quote(user,new BookingService.Input("v1","hn","hn",null,null,null,LocalDate.of(2026,11,5),LocalDate.of(2026,11,6))).total()>0);
+    }
+    @Test void closingAOneWayTripStillProtectsTheNextLiveBookingAtItsDestination(){
+        action(a,"RETURNED");
+        String oneWay=confirmed("dn","hn",LocalDate.of(2026,10,30),LocalDate.of(2026,10,31));
+        String next=confirmed2("hn",LocalDate.of(2026,11,5),LocalDate.of(2026,11,6));
+        clock.now=Instant.parse("2026-11-02T03:00:00Z");
+        var error=assertThrows(com.carrental.exception.DomainException.class,()->noShow(oneWay));
+        assertTrue(error.getMessage().contains("chi nhánh nhận"),error.getMessage());
+        for(String id:List.of(oneWay,next))assertEquals("CONFIRMED",jdbc.queryForObject("select status from bookings where id=?",String.class,id));
+    }
+    String confirmed2(String branch,LocalDate pickup,LocalDate back){
+        var ask=new BookingService.Input("v1",branch,branch,null,null,null,pickup,back);
+        long total=bookings.quote(user,ask).total();
+        String id=bookings.create(user,new BookingService.Input("v1",branch,branch,null,null,total,pickup,back)).id();
+        rental.apply(wrongStaff,id,TestActions.forNext("CONFIRMED",bookings.view(bookings.require(admin,id)).version(),"Synthetic","Synthetic condition",true,false));return id;
+    }
 }

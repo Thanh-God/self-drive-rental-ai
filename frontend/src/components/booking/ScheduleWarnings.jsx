@@ -7,7 +7,11 @@ export default function ScheduleWarnings({ booking, area }) {
   const items = scheduleWarnings(booking);
   if (!items.length) return null;
   return <section className="notice mt-3 space-y-2 text-sm" aria-label="Cảnh báo lịch xe">
-    {items.map(item => <div key={`${item.kind}-${item.relatedBookingId || ''}`}>
+    {items.map(item => item.kind === 'PICKUP_MISSED' ? <div key={item.kind}>
+      <p className="font-semibold">Đã qua ngày nhận — chưa giao xe</p>
+      <p>Ngày nhận: {formatVietnamDate(booking.startAt)} · Đã qua {item.lateDays} ngày.</p>
+      <p>Đơn vẫn giữ lịch của xe. Chi nhánh nhận cần ghi nhận khách không đến hoặc hủy đơn đúng nguyên nhân.</p>
+    </div> : <div key={`${item.kind}-${item.relatedBookingId || ''}`}>
       <p className="font-semibold">{item.kind === 'RETURN_DUE_NEXT_DAY_BOOKING'
         ? 'Cần theo dõi — có đơn nhận xe ngày kế tiếp'
         : item.kind === 'OVERDUE' ? 'Xe quá hạn — chưa nhận trả' : 'Xe của đơn trước chưa về'}</p>

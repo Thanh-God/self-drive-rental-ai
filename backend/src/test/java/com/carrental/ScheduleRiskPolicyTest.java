@@ -88,11 +88,30 @@ class ScheduleRiskPolicyTest {
         var old = slot("OLD", "CONFIRMED", "2026-10-20T00:00:00", "2026-10-22T23:59:59.999999", true);
         var input = List.of(old, A, A);
         var result = ScheduleRiskPolicy.classify(input, time("2026-10-28T10:00:00"));
-        assertEquals(List.of(risk(OVERDUE, "A", null, 1)), result);
+        // OLD is not treated as the booking after A; it is reported on its own because nobody handed it over or closed it.
+        assertEquals(List.of(risk(OVERDUE, "A", null, 1),
+                new Risk(PICKUP_MISSED, "OLD", null, LocalDate.of(2026, 10, 22), 8)), result);
         assertEquals(List.of(old, A, A), input);
         assertThrows(UnsupportedOperationException.class, result::clear);
     }
     @Test void emptyScheduleHasNoRisk() {
         assertTrue(ScheduleRiskPolicy.classify(List.of(), time("2026-10-28T10:00:00")).isEmpty());
+    }
+    @Test void missedPickupStartsTheDayAfterPickupForEveryRouteAndLeavesOtherStatesAlone() {
+        for (String destination : List.of("DN", "HN")) {
+            var trip = new Slot("T", "DN", destination, B.start(), B.end(), "CONFIRMED", null, true);
+            assertTrue(ScheduleRiskPolicy.classify(List.of(trip), time("2026-10-28T23:59:59.999999")).isEmpty());
+            assertEquals(List.of(new Risk(PICKUP_MISSED, "T", null, LocalDate.of(2026, 10, 29), 1)),
+                    ScheduleRiskPolicy.classify(List.of(trip), time("2026-10-29T00:00:00")));
+        }
+        for (String status : List.of("PENDING", "IN_PROGRESS", "RETURNED", "CANCELLED")) {
+            var other = new Slot("T", "DN", "HN", B.start(), B.end(), status, B.start(), true);
+            assertTrue(ScheduleRiskPolicy.classify(List.of(other), time("2026-11-02T00:00:00")).isEmpty(), status);
+        }
+    }
+    @Test void hourlyBookingCanStillBeHandedOverUntilItsEnd() {
+        var legacy = slot("L", "CONFIRMED", "2026-10-25T10:00:00", "2026-10-27T10:00:00", false);
+        assertTrue(ScheduleRiskPolicy.classify(List.of(legacy), time("2026-10-27T09:59:59")).isEmpty());
+        assertEquals(List.of(risk(PICKUP_MISSED, "L", null, 2)), ScheduleRiskPolicy.classify(List.of(legacy), time("2026-10-27T10:00:00")));
     }
 }

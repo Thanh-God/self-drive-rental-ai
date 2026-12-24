@@ -1483,7 +1483,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
         </Field>
         {area !== 'user' ? <Field label="Cảnh báo lịch xe">
           <select value={scheduleWarning} onChange={event => setScheduleWarning(event.target.value)}>
-            <option value="">Tất cả</option><option value="early">Cần theo dõi</option><option value="overdue">Xe quá hạn / chưa về</option>
+            <option value="">Tất cả</option><option value="early">Cần theo dõi</option><option value="overdue">Xe quá hạn / chưa về</option><option value="missed">Quá ngày nhận, chưa giao</option>
           </select>
         </Field> : null}
         <div className="space-y-3">
