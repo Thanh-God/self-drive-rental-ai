@@ -54,7 +54,7 @@ import org.springframework.test.context.DynamicPropertySource;
 )
 @EnabledIfEnvironmentVariable(
     named = "KDRIVE_TEST_DB_URL",
-    matches = "jdbc:mysql://127\\.0\\.0\\.1:33676/kdrive_c14_.*"
+    matches = "jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/.*"
 )
 class LocationPilotImporterMySqlTest {
     @LocalServerPort int port;

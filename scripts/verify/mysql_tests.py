@@ -20,13 +20,13 @@ from datetime import datetime
 from run import HOME, ROOT, clean_env, java_home
 
 IMAGE = "mysql:8.4.11@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242"
-MARKER = "__kdrive_test_fixture_marker"
+MARKER = "kdrive_ci_marker.__kdrive_test_fixture_marker"  # in its own schema: Flyway refuses a schema that is not empty
 PREFIX = "kdrive_ci_"
 TESTS = ROOT / "backend/src/test"
 REPORTS = ROOT / "backend/target/surefire-reports"
 GUARD = "CancelBoundaryGuardUnitTest#liveProbeFailsClosedWhen"
 BOOT = "CancelBoundaryBootstrapNegativeTest"
-# (tests, options). Options: marker=False leaves the safety token out of the schema, token=False expects another token,
+# (tests, options). Options: marker=False gives the schema no safety token, token=False expects another token,
 # same=True reuses the previous group's schema, anything else is an environment variable.
 GROUPS = [
     ("MySqlMigrationTest", {}),
@@ -57,7 +57,8 @@ def test_env(source, java, port, schema, password, token):
         source, JAVA_HOME=java, KDRIVE_PILOT_PYTHON=sys.executable,
         KDRIVE_TEST_DB_URL=url % schema, KDRIVE_TEST_DB_USER="root", KDRIVE_TEST_DB_PASSWORD=password,
         KDRIVE_TEST_REQUIRED_SCHEMA_PREFIX=PREFIX, KDRIVE_TEST_FIXTURE_MARKER_TOKEN=token,
-        KDRIVE_TEST_EXPECTED_HOST="127.0.0.1", KDRIVE_TEST_EXPECTED_PORT=port, KDRIVE_TEST_EXPECTED_SCHEMA=schema)
+        KDRIVE_TEST_EXPECTED_HOST="127.0.0.1", KDRIVE_TEST_EXPECTED_PORT=port, KDRIVE_TEST_EXPECTED_SCHEMA=schema,
+        KDRIVE_TEST_MARKER_SCHEMA=MARKER.split(".")[0])
 
 
 def result(report):
@@ -94,6 +95,7 @@ class Server:
                 if time.monotonic() > deadline:
                     raise SystemExit("HỎNG: MySQL chưa sẵn sàng sau 120 giây.")
                 time.sleep(1)
+            self.sql(f"CREATE DATABASE {MARKER.split('.')[0]}; CREATE TABLE {MARKER} (target_schema VARCHAR(64) PRIMARY KEY, marker_token VARCHAR(64) NOT NULL)")
             return self
         except BaseException:
             self.__exit__()
@@ -106,7 +108,7 @@ class Server:
         name = PREFIX + secrets.token_hex(6)
         self.sql(f"CREATE DATABASE {name} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
         if token:
-            self.sql(f"CREATE TABLE {name}.{MARKER} (marker_token VARCHAR(64) NOT NULL); INSERT INTO {name}.{MARKER} VALUES ('{token}')")
+            self.sql(f"INSERT INTO {MARKER} VALUES ('{name}', '{token}')")
         return name
 
 
@@ -148,6 +150,8 @@ def main():
                 schema = server.schema(token if marker else None)
             env = test_env(os.environ, java, server.port, schema, server.password, token if right else "another-token")
             env.update(options)
+            if not marker:
+                del env["KDRIVE_TEST_MARKER_SCHEMA"]  # look for the token inside the schema, where there is none
             if name == "MySqlMigrationTest":
                 env.update(KDRIVE_MIGRATION_MYSQL_URL=env["KDRIVE_TEST_DB_URL"].replace(f"/{schema}?", "/mysql?"),
                            KDRIVE_MIGRATION_MYSQL_USER="root", KDRIVE_MIGRATION_MYSQL_PASSWORD=server.password,
