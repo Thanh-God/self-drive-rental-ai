@@ -34,7 +34,7 @@ const definitions = {
       { key: "plate", label: "Biển số / mã mẫu" },
       { key: "brand", label: "Hãng xe" },
       { key: "category", label: "Loại xe" },
-      { key: "seats", label: "Số chỗ", type: "number", min: 2, max: 9 },
+      { key: "seats", label: "Số chỗ", type: "number", min: 2, max: 8 },
       { key: "price", label: "Giá mẫu / 24 giờ (VND)", type: "number", min: 1 },
       { key: "transmission", label: "Hộp số", options: ["Tự động", "Số sàn"] },
       {

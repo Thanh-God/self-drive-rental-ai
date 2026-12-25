@@ -95,7 +95,7 @@ class ContractAcceptanceRaceTest {
         var b = bookings.create(user, new BookingService.Input("v1", "dn", "dn", null, null, 1300000L, LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28)));
         rental.apply(staff, b.id(), new BookingService.Action("CONFIRMED", b.version(), null, null, false, false));
         var c = bookings.view(bookings.require(user, b.id()));
-        assertEquals("contract-2026-11-12-v2", jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, b.id()));
+        assertEquals(com.carrental.modules.contract.service.ContractTerms.VERSION, jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, b.id()));
         return c;
     }
 

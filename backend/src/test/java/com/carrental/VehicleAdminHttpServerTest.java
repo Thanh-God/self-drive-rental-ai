@@ -111,7 +111,7 @@ class VehicleAdminHttpServerTest {
    assertEquals(409,pending.get().get(10,TimeUnit.SECONDS));assertEquals("Committed update",rows(id).get("name"));
   }finally{executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
  }
- @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(MySqlMigrationTest.LATEST,flyway.info().applied().length,"raise LATEST in MySqlMigrationTest and strip the new columns there");assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
+ @Test void migrationHistoryMatchesFinalResources(){flyway.validate();assertEquals(MySqlMigrationTest.LATEST,flyway.info().applied().length,"raise LATEST in MySqlMigrationTest and strip the new columns there");assertEquals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32"),jdbc.queryForList("select version from flyway_schema_history where success=true and version is not null order by installed_rank",String.class));}
  @Test void bookingCommittedWhileVehicleLockedBlocksWaitingDelete()throws Exception{
   var v=create();String id=(String)v.get("id");links(id);var executor=Executors.newSingleThreadExecutor();CountDownLatch started=new CountDownLatch(1);java.util.concurrent.atomic.AtomicReference<Future<Integer>> pending=new java.util.concurrent.atomic.AtomicReference<>();
   try{
@@ -147,7 +147,7 @@ class VehicleAdminHttpServerTest {
   assertEquals(200,history.getStatusCode().value());assertEquals(1,history.getBody().size());var first=(Map)history.getBody().getFirst();
   assertEquals("demo-admin",first.get("actorId"));assertEquals(accounts.require("demo-admin").fullName,first.get("actorName"));assertEquals(body.get("reason"),first.get("reason"));assertNotNull(first.get("at"));
   assertEquals(5,((Map)first.get("before")).get("seats"));assertEquals(7,((Map)first.get("after")).get("seats"));assertEquals(v.get("plate"),((Map)first.get("before")).get("plate"));
-  var second=correction(result.getBody());second.put("seats",9);second.put("reason","Đính chính lần hai");assertEquals(200,correct(v,second).getStatusCode().value());
+  var second=correction(result.getBody());second.put("reason","Đính chính lần hai");second.put("seats",9);assertEquals(400,correct(v,second).getStatusCode().value(),"CONTRACT-1: at most 8 seats with the driver");second.put("seats",8);assertEquals(200,correct(v,second).getStatusCode().value());
   var all=http.exchange("/api/v1/admin/vehicles/"+id+"/spec-corrections",HttpMethod.GET,new HttpEntity<>(headers),List.class).getBody();assertEquals(2,all.size());assertEquals(first,all.get(1));assertEquals("Đính chính lần hai",((Map)all.getFirst()).get("reason"));
   var publicView=call(HttpMethod.GET,"/vehicles/"+id,null,null).getBody();assertFalse(publicView.containsKey("specHistory"));assertFalse(publicView.containsKey("spec_history"));assertFalse(publicView.containsKey("reason"));
   assertTrue(rows(id).get("spec_history").toString().contains("Đối chiếu"));

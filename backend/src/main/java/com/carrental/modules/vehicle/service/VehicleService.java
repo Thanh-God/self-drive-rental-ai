@@ -86,6 +86,12 @@ import org.springframework.dao.DataIntegrityViolationException;
          throw DomainException.conflict("Xe đã có đơn thuê hoặc dữ liệu liên quan nên không thể xóa. Hãy chuyển sang Ngừng khai thác.");
      }
  }
+ /** CONTRACT-1: a self-drive car carries at most 8 people, driver included (Road Law, Article 78). Older 9-seat cars keep their record and their existing bookings. */
+ public static final int MAX_SEATS = 8;
+ /** Called when a booking is made, not when an existing one moves on. */
+ public void requireSelfDrive(Vehicle v) {
+     if (v.seats > MAX_SEATS) throw DomainException.conflict("Xe " + v.seats + " chỗ không thuộc diện cho thuê tự lái (tối đa " + MAX_SEATS + " chỗ kể cả người lái).");
+ }
  public record Spec(String plate, String brandId, String categoryId, Integer seats, String transmission) {}
  public record CorrectionInput(String plate, String brandId, String categoryId,
      @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = WholeSeats.class) Integer seats,
@@ -107,8 +113,11 @@ import org.springframework.dao.DataIntegrityViolationException;
  private String normalizePlate(String plate) { return plate == null ? null : plate.strip().toUpperCase(Locale.ROOT); }
  private Spec spec(Vehicle v) { return new Spec(normalizePlate(v.plate), v.brandId, v.categoryId, v.seats, v.transmission); }
  private Spec spec(View v) { return new Spec(normalizePlate(v.plate()), v.brandId(), v.categoryId(), v.seats(), v.transmission()); }
- private void validateSpec(Spec spec) {
-     if (spec.plate() == null || spec.plate().isBlank() || spec.plate().length() > 20 || spec.brandId() == null || spec.categoryId() == null || spec.seats() == null || spec.seats() < 2 || spec.seats() > 9 || spec.transmission() == null || !Set.of("AUTO", "MANUAL").contains(spec.transmission())) throw DomainException.bad("Thông số xe không hợp lệ.");
+ private void validateSpec(Spec spec) { validateSpec(spec, 0); }
+ /** {@code currentSeats}: a car that already has more seats may keep that number, never get it anew. */
+ private void validateSpec(Spec spec, int currentSeats) {
+     if (spec.plate() == null || spec.plate().isBlank() || spec.plate().length() > 20 || spec.brandId() == null || spec.categoryId() == null || spec.seats() == null || spec.seats() < 2 || spec.transmission() == null || !Set.of("AUTO", "MANUAL").contains(spec.transmission())) throw DomainException.bad("Thông số xe không hợp lệ.");
+     if (spec.seats() > MAX_SEATS && spec.seats() != currentSeats) throw DomainException.bad("Xe cho thuê tự lái có tối đa " + MAX_SEATS + " chỗ kể cả người lái.");
      var catalog = catalogService.publicCatalog();
      if (catalog.brands().stream().noneMatch(item -> item.id().equals(spec.brandId())) || catalog.categories().stream().noneMatch(item -> item.id().equals(spec.categoryId()))) throw DomainException.bad("Hãng hoặc loại xe không hợp lệ.");
  }
@@ -182,20 +191,30 @@ import org.springframework.dao.DataIntegrityViolationException;
      for (Vehicle v : repo.findAllById(ids)) if (documentIssue(v.inspectionExpiresOn, v.insuranceExpiresOn, end) != null) lacking.add(v.id);
      return lacking;
  }
- public record DocumentsInput(java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, Long expectedVersion) {}
+ /** Chassis and engine numbers are optional: null keeps the stored one, blank clears it. */
+ public record DocumentsInput(java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, Long expectedVersion, String chassisNumber, String engineNumber) {
+     public DocumentsInput(java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, Long expectedVersion) { this(inspectionExpiresOn, insuranceExpiresOn, expectedVersion, null, null); }
+ }
+ private static String identity(String input, String stored, String label) {
+     if (input == null) return stored;
+     String value = input.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+     if (value.isEmpty()) return null;
+     if (!value.matches("[A-Z0-9*/-]{5,30}")) throw DomainException.bad(label + " chỉ gồm 5–30 chữ cái không dấu, chữ số hoặc dấu - * /.");
+     return value;
+ }
  public record DocumentStatus(String id, String name, String plate, String currentBranchId, String status,
-                              java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, String state, Long daysLeft) {}
+                              java.time.LocalDate inspectionExpiresOn, java.time.LocalDate insuranceExpiresOn, String state, Long daysLeft, String chassisNumber, String engineNumber) {}
  /** NV7: Admin's overview — MISSING, EXPIRED (before today), EXPIRING (within 30 days) or OK, by the earlier date. */
  @Transactional(readOnly = true) public List<DocumentStatus> documents(Actor actor) {
      actor.require("ADMIN");
      var today = clock.instant().atZone(VIETNAM).toLocalDate();
      return repo.findAll(Sort.by("name", "id")).stream().map(v -> {
          if (v.inspectionExpiresOn == null || v.insuranceExpiresOn == null)
-             return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, "MISSING", null);
+             return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, "MISSING", null, v.chassisNumber, v.engineNumber);
          var first = v.inspectionExpiresOn.isBefore(v.insuranceExpiresOn) ? v.inspectionExpiresOn : v.insuranceExpiresOn;
          long left = java.time.temporal.ChronoUnit.DAYS.between(today, first);
          String state = left < 0 ? "EXPIRED" : left <= 30 ? "EXPIRING" : "OK";
-         return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, state, left);
+         return new DocumentStatus(v.id, v.name, v.plate, v.currentBranchId, v.status, v.inspectionExpiresOn, v.insuranceExpiresOn, state, left, v.chassisNumber, v.engineNumber);
      }).toList();
  }
  /** NV7: the operation module locked the car; both dates are required and replace the previous ones. */
@@ -207,6 +226,7 @@ import org.springframework.dao.DataIntegrityViolationException;
      for (var day : new java.time.LocalDate[]{input.inspectionExpiresOn(), input.insuranceExpiresOn()})
          if (day == null || day.getYear() < 2000 || day.getYear() > 2100) throw DomainException.bad("Cần nhập đủ hạn đăng kiểm và hạn bảo hiểm hợp lệ.");
      v.inspectionExpiresOn = input.inspectionExpiresOn(); v.insuranceExpiresOn = input.insuranceExpiresOn();
+     v.chassisNumber = identity(input.chassisNumber(), v.chassisNumber, "Số khung"); v.engineNumber = identity(input.engineNumber(), v.engineNumber, "Số máy");
      return view(repo.saveAndFlush(v));
  }
  @Transactional(readOnly = true) public List<SpecCorrection> corrections(Actor actor, String id) {
@@ -219,7 +239,7 @@ import org.springframework.dao.DataIntegrityViolationException;
      if (v.version != input.expectedVersion()) throw DomainException.conflict("Xe đã thay đổi.");
      if (input.reason() == null || input.reason().isBlank() || input.reason().length() > 500) throw DomainException.bad("Lý do đính chính phải có từ 1 đến 500 ký tự.");
      Spec after = new Spec(normalizePlate(input.plate()), input.brandId(), input.categoryId(), input.seats(), input.transmission());
-     validateSpec(after); Spec before = spec(v);
+     validateSpec(after, v.seats); Spec before = spec(v);
      if (before.equals(after)) throw DomainException.bad("Thông số xe không có thay đổi.");
      var history = history(v); history.add(new SpecCorrection(clock.instant(), actor.id(), actor.fullName(), input.reason().strip(), before, after));
      try { v.specHistory = json.writeValueAsString(history); }
@@ -227,7 +247,7 @@ import org.springframework.dao.DataIntegrityViolationException;
      applySpec(v, after); return persist(v);
  }
  private void apply(Vehicle v, View i) {
-     Spec spec = spec(i); validateSpec(spec);
+     Spec spec = spec(i); validateSpec(spec, v.seats);
      if (i.name() == null || i.name().isBlank() || i.name().length() > 120 || i.dailyPrice() < 1 || i.dailyPrice() > 100000000 || i.status() == null || !Set.of("ACTIVE", "MAINTENANCE", "INACTIVE").contains(i.status())) throw DomainException.bad("Thông số xe không hợp lệ.");
      applySpec(v, spec); v.name = i.name().strip(); v.dailyPrice = i.dailyPrice(); v.status = i.status(); v.description = i.description();
  }

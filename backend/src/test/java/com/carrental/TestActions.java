@@ -15,7 +15,7 @@ final class TestActions {
     private TestActions() {}
 
     static BookingService.Action handover(long version, String reason, String condition, boolean licenseChecked, boolean maintenance) {
-        return new BookingService.Action("IN_PROGRESS", version, reason, condition, licenseChecked, maintenance, null, null, null, HANDOVER_FUEL, HANDOVER_KM);
+        return new BookingService.Action("IN_PROGRESS", version, reason, condition, licenseChecked, maintenance, null, null, null, HANDOVER_FUEL, HANDOVER_KM, false, null, null, licenseChecked);
     }
 
     /** Same as the six-argument Action, with synthetic readings added only where the transition needs them. */

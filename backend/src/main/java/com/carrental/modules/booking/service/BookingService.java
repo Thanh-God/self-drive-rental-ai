@@ -296,7 +296,7 @@ public class BookingService {
         var now = clock.instant();
         result.put("booking", view(b, scheduleWarnings(a, List.of(b), now).get(b.id), qrSummaries(List.of(b), now).get(b.id), now, a.is("STAFF") || a.is("ADMIN")));
         result.put("history", jdbc.queryForList("select previous_status,next_status,occurred_at,reason from booking_status_history where booking_id=? order by occurred_at", id));
-        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km from vehicle_handover_records where booking_id=? order by occurred_at", id));
+        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km,license_points_checked from vehicle_handover_records where booking_id=? order by occurred_at", id));
         if (a.is("STAFF")) result.put("license", licenses.forBooking(b.userId));
         return result;
     }
@@ -355,6 +355,7 @@ public class BookingService {
         Instant end = calendar ? period.end() : i.endAt();
         int rentalDays = calendar ? period.days() : RentalTerms.days(start, end, now);
         if (!"ACTIVE".equals(v.status)) throw DomainException.conflict("Xe không hoạt động.");
+        vehicles.requireSelfDrive(v);
         vehicles.requireDocuments(v, end);
         licenses.eligible(a.id(), v.transmission, v.seats, end);
         Booking b = new Booking();
@@ -449,7 +450,13 @@ public class BookingService {
      */
     public record Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                          LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
-                         Instant customerReportedAt, String reportChannel) {
+                         Instant customerReportedAt, String reportChannel, boolean licensePointsChecked) {
+        /** CONTRACT-1: licensePointsChecked — Staff saw at handover that the licence still has points. */
+        public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
+                      LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
+                      Instant customerReportedAt, String reportChannel) {
+            this(next, version, reason, condition, licenseChecked, maintenance, cancellationKind, returnPreviewDate, expectedLateAmount, fuelLevel, odometerKm, customerContacted, customerReportedAt, reportChannel, false);
+        }
         /** Q-NS (4.2): when and through which channel the customer asked to cancel; Staff records it for a late entry. */
         public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                       LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted) {
@@ -570,6 +577,7 @@ public class BookingService {
                 if (rentalBalances.missing(b))
                     throw DomainException.bad("Cần ghi nhận phần tiền thuê còn lại (" + rentalBalances.due(b) + " đ) trước khi giao xe.");
                 if (!action.licenseChecked()) throw DomainException.bad("Staff phải kiểm tra GPLX thực tế trước giao.");
+                if (!action.licensePointsChecked()) throw DomainException.bad("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.");
                 readings(action, true);
                 reason(action.condition());
                 licenses.verify(b.userId, a, vehicle.transmission, vehicle.seats, b.endAt);

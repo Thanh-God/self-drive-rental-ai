@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getLicensePhoto, saveLicensePhotos, reviewLicensePhotos } from "../../api/rental";
+import { getContractLicense, getLicensePhoto, saveLicensePhotos, reviewLicensePhotos } from "../../api/rental";
 import { Field } from "../common/PageKit";
 import { getErrorMessage } from "../../utils/roles";
 import { getStoredToken } from "../../utils/storage";
@@ -9,22 +9,30 @@ export const photoReviewLabels = {
   APPROVED: "Đạt kiểm tra hồ sơ", NEEDS_CHANGES: "Yêu cầu bổ sung",
 };
 
-function PrivatePhoto({ bookingId, side, version }) {
+function PrivatePhoto({ bookingId, side, version, load = getLicensePhoto, failure = "Không tải được ảnh. Vui lòng tải lại hồ sơ." }) {
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true, objectUrl;
     const controller = new window.AbortController();
-    getLicensePhoto(bookingId, side, controller.signal)
+    load(bookingId, side, controller.signal)
       .then(data => {
         if (active) { objectUrl = window.URL.createObjectURL(data); setImage(objectUrl); }
-      }).catch(() => { if (active) setError("Không tải được ảnh. Vui lòng tải lại hồ sơ."); });
+      }).catch(() => { if (active) setError(failure); });
     return () => { active = false; controller.abort(); if (objectUrl) window.URL.revokeObjectURL(objectUrl); };
-  }, [bookingId, side, version]);
+  }, [bookingId, side, version, load, failure]);
   return <figure>
     <figcaption>{side === "front" ? "Mặt trước" : "Mặt sau"}</figcaption>
     {error ? <p role="alert">{error}</p> : image ? <img className="max-h-64 max-w-full object-contain" src={image} alt={`Ảnh GPLX ${side === "front" ? "mặt trước" : "mặt sau"}`} /> : <p>Đang tải ảnh…</p>}
   </figure>;
+}
+
+/** Both sides of the licence as they were when the contract was made. */
+export function ContractLicenseCopy({ bookingId }) {
+  return <div className="contract-license grid gap-4 text-sm sm:grid-cols-2">
+    {["front", "back"].map(side => <PrivatePhoto key={side} bookingId={bookingId} side={side} load={getContractLicense}
+      failure="Không mở được. Bản sao GPLX chỉ Bên thuê và nhân viên chi nhánh nhận xem được." />)}
+  </div>;
 }
 
 export default function LicensePhotos({ license, bookingId, onSaved, readOnly = false }) {
@@ -62,7 +70,7 @@ export default function LicensePhotos({ license, bookingId, onSaved, readOnly = 
     <h3 className="font-semibold">Ảnh GPLX để kiểm tra trước</h3>
     <p>{photoReviewLabels[photos?.status] || "Chưa đủ ảnh"}</p>
     {photos?.reason ? <p>Kết quả kiểm tra: {photos.reason}</p> : null}
-    <p className="text-sm text-slate-600">Ảnh chỉ phục vụ kiểm tra hồ sơ; khách vẫn phải mang GPLX bản gốc khi nhận xe. Ảnh được giữ đến khi bạn thay ảnh.</p>
+    <p className="text-sm text-slate-600">Ảnh chỉ phục vụ kiểm tra hồ sơ; khách vẫn phải mang GPLX bản gốc khi nhận xe. Ảnh trong hồ sơ được giữ đến khi bạn thay ảnh; bản sao kèm hợp đồng đã lập được giữ riêng.</p>
     {message ? <p role="status">{message}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {photos?.front && photos?.back ? <>

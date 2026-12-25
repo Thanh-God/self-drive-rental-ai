@@ -67,7 +67,7 @@ async function payRent({ staff }) {
 }
 async function handOver(s, km) {
   const form = await actOn(s, 'IN_PROGRESS'); await form.getByLabel('Tình trạng xe').fill('Xe sạch'); await form.getByLabel('Mức nhiên liệu').selectOption('6');
-  await form.getByLabel('Số km').fill(String(km)); await form.getByRole('checkbox').check(); await form.getByRole('button', { name: 'Bàn giao xe' }).click();
+  await form.getByLabel('Số km').fill(String(km)); for (const box of await form.getByRole('checkbox').all()) await box.check(); await form.getByRole('button', { name: 'Bàn giao xe' }).click();
 }
 /** Fills the return form up to its preview; the caller checks the preview and confirms. */
 async function previewReturn({ staff }, km, fuel = 6) {

@@ -40,7 +40,7 @@ async function main() {
     await row.getByRole('button', { name: 'Cập nhật hạn' }).click();
     const form = p.locator('form[aria-label="Hạn giấy tờ xe"]'); await form.waitFor();
     await form.getByLabel('Hạn đăng kiểm').fill(day(9)); await form.getByLabel('Hạn bảo hiểm bắt buộc').fill(day(200));
-    await form.getByRole('button', { name: 'Lưu hạn giấy tờ' }).click();
+    await form.getByRole('button', { name: 'Lưu giấy tờ xe' }).click();
     const dialog = p.getByRole('dialog');
     check('Confirmation names both dates', (await dialog.textContent()).includes(`đăng kiểm đến ${shown(day(9))}, bảo hiểm đến ${shown(day(200))}`));
     const wait = p.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith(`/admin/vehicles/${car.id}/documents`));

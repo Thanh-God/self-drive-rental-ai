@@ -35,9 +35,9 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 | Tìm xe, báo giá, đặt | "đặt xe", "chỗ chọn ngày" | `/vehicles` → xe → Kiểm tra giá & lịch | Khách | `api/ApiScreens.jsx`, `bk/booking/service/BookingService.java` | đúng số ngày × giá; đơn "Chờ xác nhận"; xe hết rảnh | core |
 | GPLX và ảnh | "bằng lái" | `/user/profile?tab=license` | Khách | `components/user/LicensePhotos.jsx`, `bk/user/service/LicenseService.java` | có nút "Xem hai mặt GPLX" | core |
 | Duyệt đơn | "hàng đợi" | `/staff/queue` → đơn; ảnh GPLX ở tab Giao–nhận & GPLX | Nhân viên nhận | `bk/operation/service/` | đơn "Đã xác nhận", có hợp đồng | core |
-| Hợp đồng, đồng ý | "ký hợp đồng" | chi tiết đơn → Hợp đồng | Khách | `components/booking/Contract*.jsx`, `bk/contract/service/ContractService.java` | hiện giờ đã đồng ý; chưa đồng ý thì không giao xe được | core |
+| Hợp đồng, đồng ý | "ký hợp đồng" | chi tiết đơn → Hợp đồng | Khách | `components/booking/Contract*.jsx`, `bk/contract/service/ContractService.java` | có "Những điều cần nhớ", 16 điều, bản sao GPLX, nút In hoặc lưu PDF; chưa đồng ý thì không giao xe được | core |
 | Tiền thuê còn lại | "ghi nhận thu tiền" | chi tiết đơn → tab Thanh toán | Nhân viên nhận | `components/booking/RentalBalance.jsx`, `bk/booking/service/RentalBalanceService.java` | "Đã ghi nhận" | core |
-| Giao và nhận xe | "bàn giao", "trả xe" | `/staff/handover`, `/staff/return` | Nhân viên nhận / trả | `components/booking/ReturnReceipt.jsx` | "Đang thuê", rồi "Đã hoàn tất"; xe rảnh lại | core |
+| Giao và nhận xe | "bàn giao", "trả xe" | `/staff/handover`, `/staff/return` | Nhân viên nhận / trả | `components/booking/ReturnReceipt.jsx` | phải đánh dấu đã đối chiếu và xem GPLX còn điểm; "Đang thuê", rồi "Đã hoàn tất"; xe rảnh lại | core |
 | Gia hạn thuê | "thêm ngày" | chi tiết đơn đang thuê → Gia hạn thuê | Khách, nhân viên trả | `components/booking/BookingExtension.jsx`, `bk/booking/service/ExtensionService.java` | ngày trả chỉ đổi sau khi ghi nhận tiền | core |
 | Cọc QR | "tiền cọc", "mã QR" | chi tiết đơn → Cọc giữ chỗ | Khách, nhân viên nhận | `components/user/BookingDeposit.jsx`, `bk/operation/service/DepositWorkflow.java` | đủ 30% thì đơn tự "Đã xác nhận" | deposit |
 | Giờ hẹn nhận, trả | "mấy giờ khách đến" | chọn khi đặt; sửa ở chi tiết đơn → Giờ hẹn (trước ngày nhận) | Khách; nhân viên xem ở hàng đợi | `components/booking/AppointmentTimes.jsx`, `bk/booking/service/AppointmentPolicy.java` | danh sách nhân viên xếp theo ngày và giờ hẹn; ngày, tiền giữ nguyên | deposit |
@@ -60,7 +60,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 
 | Luồng | File | Kiểm tra điều gì |
 |---|---|---|
-| core | `scripts/verify/flow-core.cjs` | Bấm trên màn hình thật từ khai GPLX đến hóa đơn; đọc lại trạng thái, tiền, lịch xe; người lạ và chi nhánh khác không xem được đơn |
+| core | `scripts/verify/flow-core.cjs` | Bấm trên màn hình thật từ khai GPLX đến hóa đơn; đọc lại trạng thái, tiền, lịch xe; người lạ và chi nhánh khác không xem được đơn và bản sao GPLX; bản in hợp đồng không dính menu |
 | account | `scripts/verify/flow-account.cjs` | Đăng ký, nhập mã xác thực, quên mật khẩu, mã sai, đăng nhập lại; mã lấy từ nhật ký của bản tạm |
 | pages | `scripts/verify/flow-pages.cjs` | 27 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn; ảnh xe chuyển động từ thẻ sang trang xe và tắt khi giảm chuyển động; hộp thoại sát mép dưới điện thoại |
 | deposit | `scripts/verify/flow-deposit.cjs` | Cọc QR chuyển làm hai lần, chuyển thiếu thì chưa xác nhận; khách hủy sớm được hoàn đủ và xe rảnh lại |

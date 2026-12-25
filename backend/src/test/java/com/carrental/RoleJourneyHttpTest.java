@@ -54,7 +54,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class RoleJourneyHttpTest {
     static final String PASSWORD = "JourneyFixtureOnly123!";
     static final long DAILY = 650000, RENT = 1300000, DEPOSIT = 390000, ROUTE_FEE = 1500000;
-    static final String TERMS = "contract-2026-11-12-v2";
+    static final String TERMS = "contract-2026-12-25";
     static final Path PHOTOS = photoDirectory();
     static Path photoDirectory() {
         try { return Files.createTempDirectory("ts1-c-journey-photos-"); } catch (Exception e) { throw new IllegalStateException(e); }
@@ -216,7 +216,7 @@ class RoleJourneyHttpTest {
             "idempotencyKey", UUID.randomUUID().toString(), "expectedVersion", version(id), "confirmed", true);
     }
     Map<String, Object> handover(String id) {
-        return m("next", "IN_PROGRESS", "version", version(id), "condition", "Xe sạch, đủ giấy tờ", "licenseChecked", true, "fuelLevel", 6, "odometerKm", 12000);
+        return m("next", "IN_PROGRESS", "version", version(id), "condition", "Xe sạch, đủ giấy tờ", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000);
     }
 
     // ------------------------------------------------------------------ J1

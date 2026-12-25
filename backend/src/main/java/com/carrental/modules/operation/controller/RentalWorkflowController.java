@@ -25,6 +25,11 @@ public class RentalWorkflowController {
         return workflow.contract(a, id);
     }
 
+    @GetMapping("/{id}/contract/license/{side}")
+    public org.springframework.http.ResponseEntity<byte[]> contractLicense(@AuthenticationPrincipal Actor a, @PathVariable String id, @PathVariable String side) {
+        return com.carrental.modules.user.controller.LicensePhotoController.privateImage(workflow.contractLicense(a, id, side));
+    }
+
     @PostMapping("/{id}/contract/accept")
     public Object acceptContract(@AuthenticationPrincipal Actor a, @PathVariable String id, @RequestBody(required = false) Accept body) {
         return workflow.acceptContract(a, id, body == null ? null : body.revision());

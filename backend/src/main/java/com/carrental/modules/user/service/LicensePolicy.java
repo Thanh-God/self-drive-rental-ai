@@ -3,7 +3,7 @@ import java.time.*;
 import java.util.Set;
 public final class LicensePolicy {
  private LicensePolicy(){}
- // Scope: Vietnamese passenger cars, 2..9 seats INCLUDING driver. Unknown schemes/classes fail closed.
+ // Scope: Vietnamese passenger cars, 2..9 seats INCLUDING driver (new bookings stop at VehicleService.MAX_SEATS; 9 stays for older ones). Unknown schemes/classes fail closed.
  public static boolean compatible(String scheme,String grade,boolean automaticOnly,String transmission,int seats,LocalDate expires,Instant through){
   if(expires==null||through==null||seats<2||seats>9||expires.isBefore(through.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()))return false;
   if(automaticOnly&&!"AUTO".equals(transmission))return false;

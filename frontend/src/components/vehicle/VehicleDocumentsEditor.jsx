@@ -37,6 +37,8 @@ export function VehicleDocumentsOverview({ request, onPick }) {
 export default function VehicleDocumentsEditor({ vehicle, documents, affected, busy, setBusy, onSaved }) {
   const [inspection, setInspection] = useState(documents?.inspectionExpiresOn || "");
   const [insurance, setInsurance] = useState(documents?.insuranceExpiresOn || "");
+  const [chassis, setChassis] = useState(documents?.chassisNumber || "");
+  const [engine, setEngine] = useState(documents?.engineNumber || "");
   const [error, setError] = useState("");
   const pending = useRef(false);
   const touched = useRef(false);
@@ -46,18 +48,20 @@ export default function VehicleDocumentsEditor({ vehicle, documents, affected, b
     if (touched.current || !documents) return;
     setInspection(documents.inspectionExpiresOn || "");
     setInsurance(documents.insuranceExpiresOn || "");
+    setChassis(documents.chassisNumber || "");
+    setEngine(documents.engineNumber || "");
   }, [documents]);
 
   async function save(event) {
     event.preventDefault();
     if (busy || pending.current) return;
     if (!inspection || !insurance) { setError("Vui lòng nhập đủ hạn đăng kiểm và hạn bảo hiểm."); return; }
-    const payload = { inspectionExpiresOn: inspection, insuranceExpiresOn: insurance, expectedVersion: vehicle.version };
+    const payload = { inspectionExpiresOn: inspection, insuranceExpiresOn: insurance, chassisNumber: chassis, engineNumber: engine, expectedVersion: vehicle.version };
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      if (!(await confirm(`Lưu hạn giấy tờ của xe ${vehicle.name} (${vehicle.plate}): đăng kiểm đến ${formatDay(inspection)}, bảo hiểm đến ${formatDay(insurance)}?`))) return;
+      if (!(await confirm(`Lưu giấy tờ của xe ${vehicle.name} (${vehicle.plate}): đăng kiểm đến ${formatDay(inspection)}, bảo hiểm đến ${formatDay(insurance)}?`))) return;
       const { data } = await apiClient.put(`/admin/vehicles/${encodeURIComponent(vehicle.id)}/documents`, payload);
       onSaved(data.vehicle, data.affected || []);
     } catch (failure) {
@@ -79,7 +83,10 @@ export default function VehicleDocumentsEditor({ vehicle, documents, affected, b
       <p className="text-sm">Trạng thái: <strong>{DOCUMENT_STATE_LABELS[documents?.state || "MISSING"]}</strong></p>
       <Field label="Hạn đăng kiểm"><input type="date" required disabled={busy} value={inspection} onChange={(event) => { touched.current = true; setInspection(event.target.value); }} /></Field>
       <Field label="Hạn bảo hiểm bắt buộc"><input type="date" required disabled={busy} value={insurance} onChange={(event) => { touched.current = true; setInsurance(event.target.value); }} /></Field>
-      <button className="btn" disabled={busy}>{busy ? "Đang xử lý..." : "Lưu hạn giấy tờ"}</button>
+      <p className="text-sm text-slate-600">Số khung và số máy theo giấy đăng ký xe, được in vào hợp đồng mới. Có thể để trống; khi đó hợp đồng ghi &quot;Chưa cập nhật&quot;.</p>
+      <Field label="Số khung (không bắt buộc)"><input maxLength={30} disabled={busy} value={chassis} onChange={(event) => { touched.current = true; setChassis(event.target.value); }} /></Field>
+      <Field label="Số máy (không bắt buộc)"><input maxLength={30} disabled={busy} value={engine} onChange={(event) => { touched.current = true; setEngine(event.target.value); }} /></Field>
+      <button className="btn" disabled={busy}>{busy ? "Đang xử lý..." : "Lưu giấy tờ xe"}</button>
     </form>
     {affected ? <section className="panel space-y-2" aria-label="Đơn bị ảnh hưởng bởi hạn giấy tờ">
       {affected.length ? <>

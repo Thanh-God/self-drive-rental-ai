@@ -119,11 +119,11 @@ class ContractContentHttpTest {
     }
 
     @Test
-    void newContractCarriesPartiesVehicleBranchesAndTwelveNumberedArticles() throws Exception {
+    void newContractCarriesPartiesVehicleBranchesAndTheNumberedArticles() throws Exception {
         var b = confirmedOneWay();
         var rows = contract("demo-user", b.id(), 200);
         assertEquals(1, rows.size());
-        assertEquals("contract-2026-11-12", rows.get(0).path("terms_version").asText());
+        assertEquals("contract-2026-12-25-direct", rows.get(0).path("terms_version").asText());
         var s = json.readTree(rows.get(0).path("snapshot").asText());
 
         assertEquals("HĐ-20261023-" + b.id().replace("-", "").substring(0, 8).toUpperCase(), s.path("contractNumber").asText());
@@ -145,18 +145,26 @@ class ContractContentHttpTest {
         assertEquals(0, s.path("depositAmount").asLong());
         assertEquals(2800000, s.path("remainingRent").asLong());
 
-        assertEquals(12, s.path("articles").size());
+        assertEquals(650000, s.path("dailyPrice").asLong(), "the workshop days in article 10 are priced from it");
+        assertEquals("2030-12-31", s.path("vehicleInspectionExpiresOn").asText());
+        assertEquals("2030-12-31", s.path("vehicleInsuranceExpiresOn").asText());
+        assertTrue(s.has("vehicleChassisNumber") && s.path("vehicleChassisNumber").isNull(), "not entered yet: the page says so");
+        assertEquals(3, s.path("vehiclePapers").size());
+        assertTrue(s.path("highlights").size() >= 6);
+
+        assertEquals(16, s.path("articles").size());
         var titles = new ArrayList<String>();
         s.path("articles").forEach(a -> titles.add(a.path("title").asText()));
         assertEquals(List.of("Đối tượng hợp đồng", "Giá thuê và thanh toán", "Hủy đơn và hoàn cọc", "Giao và nhận xe", "Người lái và sử dụng xe",
-            "Trả xe", "Vi phạm giao thông (phạt nguội)", "Sự cố, thiệt hại và bảo hiểm", "Trách nhiệm của Bên cho thuê", "Dữ liệu cá nhân",
+            "Trả xe", "Vi phạm giao thông (phạt nguội)", "Sự cố trong chuyến", "Hao mòn, hư hỏng và bảo hiểm", "Bồi thường và ngày xe nằm xưởng",
+            "Trách nhiệm của Bên cho thuê", "Bất khả kháng", "Chấm dứt trước hạn", "Dữ liệu cá nhân",
             "Giải quyết tranh chấp", "Hiệu lực"), titles);
         assertTrue(clauses(s, 3).contains("Đơn không có tiền cọc: hủy đơn không phát sinh khoản hoàn."));
-        assertTrue(clauses(s, 5).get(0).contains("ảnh GPLX đã lưu trên hệ thống"));
+        assertTrue(clauses(s, 5).get(0).contains("bản sao GPLX kèm hợp đồng"));
         assertTrue(clauses(s, 7).get(0).contains("thời gian giữ xe thực tế"));
-        assertTrue(clauses(s, 8).get(1).contains("bảo hiểm bắt buộc trách nhiệm dân sự"));
-        assertTrue(clauses(s, 11).get(0).contains("10008888"));
-        assertTrue(clauses(s, 11).get(2).contains("Tòa án"));
+        assertTrue(clauses(s, 9).get(3).contains("bảo hiểm bắt buộc trách nhiệm dân sự"));
+        assertTrue(clauses(s, 15).get(0).contains("10008888"));
+        assertTrue(clauses(s, 15).get(2).contains("Tòa án"));
         assertFalse(s.path("articles").toString().contains("đồ án"), "the project disclaimer is a note, not a term");
         assertTrue(s.path("termsNote").asText().contains("đồ án"));
         assertTrue(s.path("terms").isMissingNode(), "new contracts no longer carry the one-paragraph terms");

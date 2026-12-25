@@ -79,7 +79,7 @@ class ReturnSettlementHttpTest {
         if (keepV1 && b.returnPolicy()!=null) jdbc.update("update bookings set return_policy_version='same-branch-return-v1' where id=?",b.id());
         assertEquals(200, post(staff, "/bookings/"+b.id()+"/actions", Map.of("next","CONFIRMED","version",b.version())).getStatus());
         clock.value=Instant.parse("2026-10-26T03:00:00Z"); b=current(b.id());
-        assertEquals(200, post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Synthetic handover","licenseChecked",true)).getStatus());
+        assertEquals(200, post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Synthetic handover","licenseChecked",true, "licensePointsChecked", true)).getStatus());
         return current(b.id());
     }
     Map<String,Object> receipt(String id) throws Exception {

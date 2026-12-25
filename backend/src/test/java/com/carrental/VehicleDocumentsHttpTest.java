@@ -210,7 +210,7 @@ class VehicleDocumentsHttpTest {
         assertEquals(200, putDates(dates("2026-10-27", "2027-05-01"), "demo-admin"));
         assertEquals(List.of(first.id(), second.id()), List.of(body.path("affected").get(0).path("bookingId").asText(), body.path("affected").get(1).path("bookingId").asText()));
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
-        var handover = Map.<String, Object>of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "fuelLevel", 6, "odometerKm", 12000);
+        var handover = Map.<String, Object>of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000);
         assertEquals(409, action(first.id(), handover));
         assertEquals("Hạn đăng kiểm của xe (27/10/2026) kết thúc trước ngày trả xe nên chưa thể cho thuê.", body.path("message").asText());
         assertEquals("CONFIRMED", status(first.id()));
@@ -223,6 +223,47 @@ class VehicleDocumentsHttpTest {
         clock.value = Instant.parse("2026-10-28T03:00:00Z");
         assertEquals(200, action(first.id(), Map.of("next", "RETURNED", "condition", "Synthetic return", "fuelLevel", 5, "odometerKm", 12300)), String.valueOf(body));
         assertEquals("RETURNED", status(first.id()));
+    }
+
+    /** CONTRACT-1: chassis and engine numbers are optional, cleaned up, kept when a request does not name them, and printed in a new contract. */
+    @Test
+    void chassisAndEngineNumbersAreOptionalAndGoIntoTheContract() throws Exception {
+        try {
+            var payload = new java.util.HashMap<String, Object>(dates("2030-12-31", "2030-12-31"));
+            payload.put("chassisNumber", " rl4 bf-0001 "); payload.put("engineNumber", "1nz1234567");
+            assertEquals(200, putDates(payload, "demo-admin"), String.valueOf(body));
+            assertEquals(200, putDates(dates("2030-12-31", "2030-12-31"), "demo-admin"), "an older page that sends only the dates");
+            assertEquals("RL4BF-0001", jdbc.queryForObject("select chassis_number from vehicles where id='v1'", String.class));
+            assertEquals("1NZ1234567", jdbc.queryForObject("select engine_number from vehicles where id='v1'", String.class));
+            assertEquals(200, send(get("/api/v1/admin/vehicles/documents"), "demo-admin"));
+            assertTrue(body.toString().contains("RL4BF-0001"));
+            for (String bad : java.util.List.of("abc", "số khung 123", "X".repeat(31))) {
+                var wrong = new java.util.HashMap<String, Object>(dates("2030-12-31", "2030-12-31")); wrong.put("chassisNumber", bad);
+                assertEquals(400, putDates(wrong, "demo-admin"), bad);
+            }
+            assertEquals(200, send(get("/api/v1/vehicles"), null));
+            assertFalse(body.toString().contains("RL4BF-0001"), "not shown to the public");
+            var clear = new java.util.HashMap<String, Object>(dates("2030-12-31", "2030-12-31")); clear.put("chassisNumber", "");
+            assertEquals(200, putDates(clear, "demo-admin"));
+            assertNull(jdbc.queryForObject("select chassis_number from vehicles where id='v1'", String.class));
+        } finally { jdbc.update("update vehicles set chassis_number=null,engine_number=null where id='v1'"); }
+    }
+
+    @Test
+    void newCarsHaveAtMostEightSeats() throws Exception {
+        var car = new java.util.HashMap<String, Object>(Map.of("name", "Synthetic van", "plate", "SYN-9999", "brandId", "toyota", "categoryId", "mpv",
+            "homeBranchId", "dn", "transmission", "AUTO", "dailyPrice", 900000, "status", "INACTIVE", "seats", 9));
+        assertEquals(400, jsonCall(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/admin/vehicles"), car, "demo-admin"));
+        assertTrue(body.path("message").asText().contains("tối đa 8 chỗ"), String.valueOf(body));
+        car.put("seats", 8);
+        int created = jsonCall(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/admin/vehicles"), car, "demo-admin");
+        assertTrue(created == 200 || created == 201, created + " " + body);
+        String id = body.path("id").asText();
+        // A car that already had 9 seats keeps that number while its other details are edited.
+        jdbc.update("update vehicles set seats=9 where id=?", id);
+        car.put("seats", 9); car.put("name", "Synthetic van renamed"); car.put("currentBranchId", "dn"); car.put("version", body.path("version").asLong());
+        assertEquals(200, jsonCall(put("/api/v1/admin/vehicles/" + id), car, "demo-admin"), String.valueOf(body));
+        jdbc.update("delete from vehicles where id=?", id);
     }
 
     @Test

@@ -202,6 +202,8 @@ public class VehicleSwapService {
         if (!"ACTIVE".equals(v.status)) return "Xe thay thế không ở trạng thái hoạt động.";
         if (!Objects.equals(v.transmission, original.transmission)) return "Xe thay thế phải cùng loại hộp số với xe đã đặt.";
         if (v.seats < original.seats) return "Xe thay thế phải có số chỗ không ít hơn xe đã đặt.";
+        // CONTRACT-1: only a booking that already has a 9-seat car may move to another one.
+        if (v.seats > VehicleService.MAX_SEATS && original.seats <= VehicleService.MAX_SEATS) return "Xe thay thế vượt số chỗ được cho thuê tự lái.";
         String papers = vehicles.documentIssue(v.inspectionExpiresOn, v.insuranceExpiresOn, b.endAt);
         if (papers != null) return papers;
         String chain = chainProblem(v, b, b.id, now, locked);

@@ -28,5 +28,8 @@ public class Vehicle {
     /** NV7: last day the registration inspection / compulsory insurance is valid (Vietnam calendar day). */
     public java.time.LocalDate inspectionExpiresOn;
     public java.time.LocalDate insuranceExpiresOn;
+    /** CONTRACT-1: copied into the contract; null = not entered yet. */
+    public String chassisNumber;
+    public String engineNumber;
     @Column(updatable = false) public Instant createdAt;
 }

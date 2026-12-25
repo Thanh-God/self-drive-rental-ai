@@ -6,7 +6,7 @@ import { FineFields, FineDetails, FineActions, MyViolationNotices } from "../../
 import ReturnSettlement, { SettlementSummary } from '../../components/booking/ReturnSettlement';
 import ReturnPolicySummary from '../../components/booking/ReturnPolicySummary';
 import ReturnReceipt, { ReturnAssessmentSummary } from '../../components/booking/ReturnReceipt';
-import LicensePhotos from "../../components/user/LicensePhotos";
+import LicensePhotos, { ContractLicenseCopy } from "../../components/user/LicensePhotos";
 import BookingDeposit from "../../components/user/BookingDeposit";
 import NoShowForm from "../../components/booking/NoShowForm";
 import { REPORT_CHANNELS, cancellationCauses, customerReportNeeded } from "../../utils/depositRules";
@@ -1674,6 +1674,7 @@ function HandoverRecords({ records, area }) {
                 {record.kind === "RETURN" && comparison ? ` · ${comparison}` : ""}
               </p>
             ) : null}
+            {record.license_points_checked ? <p className="mt-1 text-sm">Nhân viên đã xem GPLX còn điểm.</p> : null}
             {record.maintenance ? <p className="mt-2 text-sm font-semibold">Đã chuyển tình trạng xe sang bảo trì.</p> : null}
           </article>
         ))}
@@ -1715,6 +1716,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
   const [reportChannel, setReportChannel] = useState("");
   const [condition, setCondition] = useState("");
   const [licenseChecked, setLicenseChecked] = useState(false);
+  const [licensePointsChecked, setLicensePointsChecked] = useState(false);
   const [maintenance, setMaintenance] = useState(false);
   // NV5: a return flagged for maintenance locks the car at once; the trips it cannot serve are listed here.
   const [returnImpact, setReturnImpact] = useState(null);
@@ -1755,6 +1757,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
     setReportChannel("");
     setCondition("");
     setLicenseChecked(false);
+    setLicensePointsChecked(false);
     setMaintenance(false);
     setError("");
     setNotice("");
@@ -1789,6 +1792,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         reason: reason || null,
         condition: condition || null,
         licenseChecked,
+        licensePointsChecked,
         maintenance,
         cancellationKind: staffCancel ? cancellationKind || null : null,
         customerContacted: staffCancel && cancellationKind === 'BUSINESS' ? customerContacted : false,
@@ -1958,7 +1962,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
             disabled={busy}
           />
         ) : null}
-        {next === "IN_PROGRESS" ? (
+        {next === "IN_PROGRESS" ? (<>
           <label className="check-line">
             <input
               type="checkbox"
@@ -1970,7 +1974,18 @@ export function ApiBookingDetailPage({ area = "user" }) {
             />{" "}
             Đã kiểm tra GPLX và xe phù hợp đến hết chuyến.
           </label>
-        ) : null}
+          <label className="check-line">
+            <input
+              type="checkbox"
+              required
+              checked={licensePointsChecked}
+              onChange={(event) =>
+                setLicensePointsChecked(event.target.checked)
+              }
+            />{" "}
+            Đã xem GPLX của khách còn điểm (khách mở VNeTraffic hoặc VNeID).
+          </label>
+        </>) : null}
         {next === "IN_PROGRESS" && contractBlocksHandover ? (
           <div data-testid="handover-contract-block">
             <Notice error>Chưa giao xe được: khách chưa bấm Đồng ý hợp đồng. Nhờ khách mở hợp đồng trong tài khoản của mình và bấm Đồng ý, rồi tải lại trạng thái.</Notice>
@@ -2378,9 +2393,14 @@ export function ApiDocumentPage({ kind, area }) {
     <Page
       title={kind === "contract" ? "Hợp đồng thuê xe" : "Hóa đơn thuê xe"}
       actions={
-        <Link className="btn-secondary" to={`/${area}/bookings/${bookingId}`}>
-          Chi tiết đơn
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          {doc && kind === "contract" ? (
+            <button type="button" className="btn" onClick={() => window.print()}>In hoặc lưu PDF</button>
+          ) : null}
+          <Link className="btn-secondary" to={`/${area}/bookings/${bookingId}`}>
+            Chi tiết đơn
+          </Link>
+        </div>
       }
     >
       <RequestState
@@ -2399,11 +2419,17 @@ export function ApiDocumentPage({ kind, area }) {
           />
         ) : (
           kind === "contract" && isNumberedContract(doc) ? (
-          <section className="panel mx-auto max-w-3xl">
+          <section className="panel print-sheet mx-auto max-w-3xl">
             {doc.revision > 1 ? (
               <Notice>Hợp đồng phát hành lại (bản {doc.revision}): {doc.revisionReason}</Notice>
             ) : null}
-            <ContractDocument doc={doc} formatDate={formatValue}>
+            <ContractDocument
+              doc={doc}
+              formatDate={formatValue}
+              licenseCopy={!rawDocument.license_copy ? null : area === "admin"
+                ? <p className="text-sm">Đã lưu bản sao hai mặt GPLX. Chỉ Bên thuê và nhân viên chi nhánh nhận mở được.</p>
+                : <ContractLicenseCopy bookingId={bookingId} />}
+            >
               <ReturnPolicySummary policy={doc.returnPolicy} />
             </ContractDocument>
             {contractAcceptance(rawDocument).required ? (
@@ -2420,7 +2446,7 @@ export function ApiDocumentPage({ kind, area }) {
             )}
           </section>
           ) : (
-          <section className="panel mx-auto max-w-3xl">
+          <section className="panel print-sheet mx-auto max-w-3xl">
             <div className="mb-5 flex flex-wrap justify-between gap-3 border-b pb-4">
               <strong className="site-logo document-logo">KDrive</strong>
               <div className="text-right">

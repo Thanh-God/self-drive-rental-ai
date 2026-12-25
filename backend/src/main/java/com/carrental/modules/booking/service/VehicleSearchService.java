@@ -63,7 +63,7 @@ public class VehicleSearchService {
         String query = input.q() == null ? "" : input.q().strip().toLowerCase(Locale.ROOT);
         Map<String, String> brandNames = new HashMap<>();
         if (!query.isEmpty()) vehicles.catalog().brands().forEach(b -> brandNames.put(b.id(), b.name()));
-        var candidates = vehicles.list().stream().filter(v -> "ACTIVE".equals(v.status())
+        var candidates = vehicles.list().stream().filter(v -> "ACTIVE".equals(v.status()) && v.seats() <= VehicleService.MAX_SEATS
                 && (input.seats() == null || v.seats() >= input.seats())
                 && (input.transmission() == null || v.transmission().equals(input.transmission()))
                 && (input.brand() == null || v.brandId().equals(input.brand()))

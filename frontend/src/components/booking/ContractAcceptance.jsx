@@ -46,8 +46,9 @@ export default function ContractAcceptance({ bookingId, acceptance, canAccept, o
     }
   }
 
-  return (
-    <form className="mt-6 space-y-3 border-t pt-5" aria-label="Đồng ý hợp đồng" onSubmit={submit}>
+  return (<>
+    <p className="print-only mt-6">Bên thuê chưa bấm Đồng ý hợp đồng này.</p>
+    <form className="no-print mt-6 space-y-3 border-t pt-5" aria-label="Đồng ý hợp đồng" onSubmit={submit}>
       <p className="text-sm">Hợp đồng có hiệu lực khi bạn bấm Đồng ý. Nhân viên chỉ bàn giao xe sau bước này.</p>
       <label className="flex gap-3 text-sm">
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
@@ -56,5 +57,5 @@ export default function ContractAcceptance({ bookingId, acceptance, canAccept, o
       {error ? <Notice error>{error}</Notice> : null}
       <button className="btn" disabled={!checked || busy}>{busy ? "Đang ghi nhận..." : "Đồng ý"}</button>
     </form>
-  );
+  </>);
 }

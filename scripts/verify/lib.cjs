@@ -62,4 +62,5 @@ function mailbox() {
   };
 }
 const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
-module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump, jumpPage, mailbox };
+const savePdf = (page, name) => page.pdf({ path: path.join(out, `${name}.pdf`), preferCSSPageSize: true, printBackground: true });
+module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, savePdf, jump, jumpPage, mailbox };

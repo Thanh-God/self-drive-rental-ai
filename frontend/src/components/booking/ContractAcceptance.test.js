@@ -62,7 +62,8 @@ test('acceptance is required only for contracts issued from L8', () => {
   assert.deepEqual(util.contractAcceptance(contract(V2)), { issued: true, required: true, acceptedAt: null, revision: null });
   assert.equal(util.handoverBlockedByContract(util.contractAcceptance(contract(V2))), true);
   assert.equal(util.handoverBlockedByContract(util.contractAcceptance(contract(V2, '2026-10-24T03:00:00Z'))), false);
-  for (const old of ['contract-2026-11-12', 'terms-2026-09-28', 'demo-qr-manual-30-v1'])
+  assert.equal(util.contractAcceptance(contract('contract-2026-12-25')).required, true, 'the current terms');
+  for (const old of ['contract-2026-12-25-direct', 'contract-2026-11-12', 'terms-2026-09-28', 'demo-qr-manual-30-v1'])
     assert.equal(util.contractAcceptance(contract(old)).required, false, old);
   assert.deepEqual(util.contractAcceptance([]), { issued: false, required: false, acceptedAt: null, revision: null });
   assert.equal(util.handoverBlockedByContract(null), false);

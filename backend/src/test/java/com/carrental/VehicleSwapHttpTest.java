@@ -170,7 +170,7 @@ class VehicleSwapHttpTest {
         jdbc.update("update contracts set snapshot=? where booking_id=?", json.writeValueAsString(stored), id);
         var first = contractRow(id);
         assertEquals(1, ((Number) first.get("revision")).intValue());
-        assertEquals("contract-2026-11-12", first.get("terms_version"), "this contract predates the acceptance step");
+        assertEquals("contract-2026-12-25-direct", first.get("terms_version"), "this contract was issued without the acceptance step");
         assertEquals(409, propose(id, "v3", "demo-staff-dn"), "a car in service is not swapped");
         assertTrue(body.path("message").asText().contains("đang bảo trì"), String.valueOf(body));
         maintenance();
@@ -210,7 +210,7 @@ class VehicleSwapHttpTest {
 
         var reissued = contractRow(id);
         assertEquals(2, ((Number) reissued.get("revision")).intValue());
-        assertEquals("contract-2026-11-12-v2", reissued.get("terms_version"), "the reissued contract always needs the customer's acceptance");
+        assertEquals("contract-2026-12-25", reissued.get("terms_version"), "the reissued contract always needs the customer's acceptance");
         assertNull(reissued.get("accepted_at"));
         var snapshot = json.readTree((String) reissued.get("snapshot"));
         var old = json.readTree((String) first.get("snapshot"));
@@ -303,6 +303,10 @@ class VehicleSwapHttpTest {
         assertTrue(candidateIds(id).isEmpty());
         assertEquals(409, propose(id, "v3", "demo-staff-dn"));
         assertTrue(body.path("message").asText().contains("số chỗ"), String.valueOf(body));
+        jdbc.update("update vehicles set seats=9 where id='v3'");
+        assertTrue(candidateIds(id).isEmpty(), "CONTRACT-1: a 9-seat car is not offered for self-drive");
+        assertEquals(409, propose(id, "v3", "demo-staff-dn"));
+        assertTrue(body.path("message").asText().contains("vượt số chỗ"), String.valueOf(body));
         jdbc.update("update vehicles set seats=7,insurance_expires_on=? where id='v3'", LocalDate.of(2026, 10, 27));
         assertTrue(candidateIds(id).isEmpty(), "papers must cover the trip");
         assertEquals(409, propose(id, "v3", "demo-staff-dn"));

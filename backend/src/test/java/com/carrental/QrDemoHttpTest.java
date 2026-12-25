@@ -139,7 +139,7 @@ class QrDemoHttpTest {
     @Test void depositContractStatesTheDepositRemainingRentAndTheBookingsOwnCancellationRules()throws Exception {
         var b=approve();verify(b.id(),"A",390000);assertEquals("CONFIRMED",current(b.id()).status());
         var row=json.readTree(get(user,"/bookings/"+b.id()+"/contract").getContentAsString()).get(0);
-        assertEquals("contract-2026-11-12",row.path("terms_version").asText());
+        assertEquals("contract-2026-12-25-direct",row.path("terms_version").asText());
         var s=json.readTree(row.path("snapshot").asText());
         assertEquals(com.carrental.modules.booking.service.DepositPolicy.QR_VERSION,s.at("/deposit/policy").asText());
         assertEquals(390000,s.path("depositAmount").asLong());assertEquals(910000,s.path("remainingRent").asLong());

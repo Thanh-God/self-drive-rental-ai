@@ -175,3 +175,28 @@ body {
 .calendar-field > input[type="text"] { padding-right: 44px; }
 .calendar-field > button { position: absolute; right: 2px; top: 2px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--color-readable-muted); border-radius: 8px; }
 .field .calendar-field .calendar-native { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; right: 0; bottom: 0; }
+
+/* Contract: reading aids and the printed copy. */
+.contract-highlights { display: grid; gap: 8px; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.55; }
+.contract-contents { margin-top: 12px; font-size: 15px; }
+.contract-contents summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.contract-contents ol { display: grid; gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.contract-contents a { display: block; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; }
+.contract-article { scroll-margin-top: 96px; }
+.contract-article:focus { outline: none; }
+.contract-license img { width: 100%; }
+.print-only { display: none; }
+
+@media print {
+  @page { size: A4; margin: 16mm 14mm; }
+  /* Only the sheet and the boxes around it are printed: no menus, buttons, chat or messages. */
+  body:has(.print-sheet) :not(.print-sheet, .print-sheet *, :has(.print-sheet)) { display: none !important; }
+  body:has(.print-sheet), body :has(.print-sheet) { display: block !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important; }
+  .print-sheet { max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: #ffffff !important; }
+  .print-sheet, .print-sheet * { color: #000000 !important; }
+  .print-sheet .no-print { display: none !important; }
+  .print-sheet .print-only { display: block; }
+  .print-sheet h3, .contract-article > p { break-after: avoid; }
+  .contract-article li, .contract-highlights li, .contract-license figure, .print-sheet dl > div { break-inside: avoid; }
+  .contract-license { grid-template-columns: 1fr 1fr !important; }
+}

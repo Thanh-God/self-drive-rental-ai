@@ -83,6 +83,30 @@ import java.time.*;
   d.status="PENDING";d.checkedBy=null;d.checkedAt=null;
   return view(repo.saveAndFlush(d));
  }
+ /** CONTRACT-1: names of the two private files made for one contract; they outlive a later change of the profile photos. */
+ public record PhotoCopy(String front,String back){}
+ /** Copies the approved photos; null when they are missing, unapproved or unreadable, so a paid deposit still gets its contract. */
+ public PhotoCopy copyPhotos(String userId){
+  var d=repo.findByUserId(userId).orElse(null);
+  if(d==null||d.frontPhoto==null||d.backPhoto==null||!"APPROVED".equals(d.photoReviewStatus))return null;
+  var created=new java.util.ArrayList<String>();
+  try{
+   byte[] front=photos.read(d.frontPhoto),back=photos.read(d.backPhoto);
+   created.add(photos.write(front));created.add(photos.write(back));
+  }catch(RuntimeException e){
+   discard(created);org.slf4j.LoggerFactory.getLogger(LicenseService.class).error("GPLX: chưa tạo được bản sao kèm hợp đồng.");return null;
+  }
+  if(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())
+   org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){
+    @Override public void afterCompletion(int status){if(status==STATUS_ROLLED_BACK)discard(created);}
+   });
+  return new PhotoCopy(created.get(0),created.get(1));
+ }
+ private void discard(java.util.List<String> keys){
+  for(var key:keys)try{photos.remove(key);}catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(LicenseService.class).error("GPLX: cần thử lại dọn bản sao chưa dùng.");}
+ }
+ /** The caller has checked who may see the contract that owns this file. */
+ public byte[] copiedPhoto(String key){return photos.read(key);}
  public byte[] photo(String userId,String side){
   var d=repo.findByUserId(userId).orElseThrow(DomainException::missing);
   return photos.read(switch(side){case "front"->d.frontPhoto;case "back"->d.backPhoto;default->throw DomainException.missing();});

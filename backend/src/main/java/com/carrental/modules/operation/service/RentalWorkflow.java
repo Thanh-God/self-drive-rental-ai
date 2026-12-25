@@ -15,6 +15,7 @@ import java.util.UUID;
  private final BookingService bookings;private final ContractService contracts;private final InvoiceService invoices;private final LicenseService licenses;private final JdbcTemplate jdbc;private final ObjectMapper json;private final java.time.Clock clock;
  @org.springframework.beans.factory.annotation.Autowired private com.carrental.modules.payment.service.PaymentService payments;
  @org.springframework.beans.factory.annotation.Autowired private PlatformTransactionManager transactionManager;
+ @org.springframework.beans.factory.annotation.Autowired private com.carrental.modules.branch.service.BranchService branches;
  @org.springframework.beans.factory.annotation.Autowired private ConditionPhotoService conditionPhotos;
  public RentalWorkflow(BookingService b,ContractService c,InvoiceService i,LicenseService l,JdbcTemplate j,ObjectMapper m,java.time.Clock clk){bookings=b;contracts=c;invoices=i;licenses=l;jdbc=j;json=m;clock=clk;}
  public Object apply(Actor a,String id,BookingService.Action action){
@@ -26,7 +27,7 @@ import java.util.UUID;
  }
  private Object applyLocked(Actor a,String id,BookingService.Action action){
   var b=bookings.change(a,id,action);
-  if("IN_PROGRESS".equals(b.status))contracts.requireAcceptedForHandover(b.id); // L8: rolls back the handover when the customer has not accepted
+  if("IN_PROGRESS".equals(b.status)){contracts.requireAcceptedForHandover(b.id);contracts.completeLicenseCopy(b.id,b.userId);} // L8: rolls back the handover when the customer has not accepted
   if(b.depositRequired&&java.util.Set.of("CANCELLED","REJECTED").contains(b.status))payments.cancellation(bookings.view(b));
   if("CONFIRMED".equals(b.status))contracts.issue(b);
   if("COMPLETED".equals(b.status))invoices.issue(b);
@@ -35,11 +36,17 @@ import java.util.UUID;
    try{if(handover)snapshot=json.writeValueAsString(licenses.forBooking(b.userId));}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
    String photos=conditionPhotos.forTransition(b); // NV3: refuses (and rolls back) a handover/return without the required photos
    var occurredAt = !handover && b.returnAssessment != null ? bookings.view(b).returnAssessment().actualReturnedAt() : clock.instant();
-   jdbc.update("insert into vehicle_handover_records(id,booking_id,kind,actor_id,branch_id,occurred_at,condition_note,license_snapshot,maintenance,fuel_level,odometer_km,condition_photos) values(?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),b.id,handover?"HANDOVER":"RETURN",a.id(),handover?b.pickupBranchId:b.returnBranchId,java.sql.Timestamp.from(occurredAt),action.condition(),snapshot,action.maintenance(),action.fuelLevel(),action.odometerKm(),photos);
+   jdbc.update("insert into vehicle_handover_records(id,booking_id,kind,actor_id,branch_id,occurred_at,condition_note,license_snapshot,maintenance,fuel_level,odometer_km,condition_photos,license_points_checked) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),b.id,handover?"HANDOVER":"RETURN",a.id(),handover?b.pickupBranchId:b.returnBranchId,java.sql.Timestamp.from(occurredAt),action.condition(),snapshot,action.maintenance(),action.fuelLevel(),action.odometerKm(),photos,handover?Boolean.TRUE:null);
   }
   return bookings.view(b);
  }
  public Object contract(Actor a,String id){bookings.require(a,id);return contracts.get(id);}
+ /** CONTRACT-1: the licence copy is for the booking's own customer and Staff of the pickup branch only. */
+ public byte[] contractLicense(Actor a,String id,String side){
+  var b=bookings.require(a,id);
+  if(!("USER".equals(a.role())&&a.id().equals(b.userId)))branches.requireStaff(a,b.pickupBranchId);
+  return licenses.copiedPhoto(contracts.licenseCopy(id,side));
+ }
  /** L8: only the booking's own customer accepts, while the booking is confirmed and not yet handed over. */
  public Object acceptContract(Actor a,String id){return acceptContract(a,id,null);}
  /** NV5c: {@code revision} is the contract revision the page showed; a reissued contract needs the new one. */

@@ -93,7 +93,7 @@ class LicensePhotoHttpTest {
         clock.value=Instant.parse("2026-10-26T03:00:00Z");
         var action=new HashMap<String,Object>();action.put("next","IN_PROGRESS");action.putAll(TestActions.readings("IN_PROGRESS"));action.put("version",confirmed.path("version").asLong());action.put("condition","Synthetic vehicle condition");action.put("licenseChecked",false);
         call(post("/api/v1/bookings/"+id+"/actions"),staffToken,action,400);
-        action.put("licenseChecked",true);
+        action.put("licenseChecked",true);action.put("licensePointsChecked",true);
         assertEquals("IN_PROGRESS",call(post("/api/v1/bookings/"+id+"/actions"),staffToken,action,200).path("status").asText());
         assertEquals("VERIFIED",licenses.mine(user).status());
         call(get("/api/v1/bookings/"+id+"/license-photos/front"),staffToken,null,409);

@@ -133,7 +133,7 @@ class RentalBalanceRefundHttpTest {
     }
 
     Reply handover(String id, long version) throws Exception {
-        return call("demo-staff-dn", id + "/actions", Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover", "licenseChecked", true, "fuelLevel", 6, "odometerKm", 12000));
+        return call("demo-staff-dn", id + "/actions", Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000));
     }
 
     Map<String, Object> refund(long amount, String method, String reference, String key, long version) {

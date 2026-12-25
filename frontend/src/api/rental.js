@@ -96,6 +96,12 @@ export async function saveLicensePhotos(form) {
   return data;
 }
 
+/** The licence copy kept with a contract; only the booking's customer and Staff of the pickup branch may read it. */
+export async function getContractLicense(bookingId, side, signal) {
+  const { data } = await apiClient.get(`/bookings/${encodeURIComponent(bookingId)}/contract/license/${side}`, { responseType: "blob", signal });
+  return data;
+}
+
 export async function reviewLicensePhotos(bookingId, input) {
   const { data } = await apiClient.post(`/bookings/${encodeURIComponent(bookingId)}/license-photo-review`, input);
   return data;

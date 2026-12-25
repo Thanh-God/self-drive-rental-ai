@@ -44,8 +44,8 @@ after(async () => {
   dom?.window.close();
 });
 
-async function open(snapshot, termsVersion, area = 'user') {
-  handler = () => [{ id: 'c-uuid-1', issued_at: '2026-10-23T03:00:00Z', snapshot: JSON.stringify(snapshot), terms_version: termsVersion }];
+async function open(snapshot, termsVersion, area = 'user', extra = {}) {
+  handler = config => config.url.includes('/contract/license/') ? new dom.window.Blob(['png']) : [{ ...extra, id: 'c-uuid-1', issued_at: '2026-10-23T03:00:00Z', snapshot: JSON.stringify(snapshot), terms_version: termsVersion }];
   if (root) await act(async () => root.unmount());
   requests = [];
   document.body.replaceChildren(); container = document.createElement('div'); document.body.append(container); root = createRoot(container);
@@ -95,4 +95,40 @@ test('a contract issued before L7 keeps the earlier layout and its one-paragraph
   assert.match(container.textContent, /Điều khoảnĐiều khoản cũ một đoạn\. Hợp đồng phục vụ đồ án\./);
   assert.match(container.textContent, /Khách cũ/);
   assert.match(container.textContent, /c-uuid-1/);
+});
+
+test('CONTRACT-1: a current contract opens with the key points, a table of contents, the car papers and the licence copy', async () => {
+  dom.window.URL.createObjectURL = () => 'blob:licence'; dom.window.URL.revokeObjectURL = () => {};
+  const current = { ...numbered, highlights: ['Mang bản gốc GPLX (Điều 4).', 'Gọi hotline (Điều 8).'], vehiclePapers: ['Bản sao chứng nhận đăng ký xe', 'Chứng nhận kiểm định (đăng kiểm)'],
+    vehicleChassisNumber: null, vehicleEngineNumber: '1NZ0001', vehicleInspectionExpiresOn: '2030-12-31', vehicleInsuranceExpiresOn: '2027-06-01', dailyPrice: 650000 };
+  for (const area of ['user', 'staff']) {
+    await open(current, 'contract-2026-12-25', area, { license_copy: true });
+    const brief = section('Những điều cần nhớ');
+    assert.equal(brief.querySelectorAll('.contract-highlights li').length, 2);
+    const links = [...brief.querySelectorAll('.contract-contents a')];
+    assert.equal(links.length, 12);
+    for (const link of links) assert.ok(container.querySelector(link.getAttribute('href')), link.getAttribute('href'));
+    await act(async () => links[7].click());
+    assert.equal(document.activeElement.id, 'dieu-8', 'the link moves to its article');
+    assert.match(section('Giá thuê và thanh toán').textContent, /Giá thuê một ngày650\.000/, 'article 10 is priced from it');
+    const trip = section('Xe, thời gian và địa điểm').textContent;
+    for (const text of ['Số khungChưa cập nhật', 'Số máy1NZ0001', 'Hạn đăng kiểm31/12/2030', 'Hạn bảo hiểm bắt buộc01/06/2027', 'Bản sao chứng nhận đăng ký xe; Chứng nhận kiểm định'])
+      assert.ok(trip.includes(text), text);
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    assert.equal(section('Bản sao GPLX kèm hợp đồng').querySelectorAll('img').length, 2);
+    assert.deepEqual(requests.filter(r => r.url.includes('license')).map(r => r.url).sort(), ['/bookings/b1/contract/license/back', '/bookings/b1/contract/license/front']);
+  }
+  await open(current, 'contract-2026-12-25', 'admin', { license_copy: true });
+  assert.equal(section('Bản sao GPLX kèm hợp đồng').querySelectorAll('img').length, 0);
+  assert.equal(requests.filter(r => r.url.includes('license')).length, 0, 'Admin does not ask for the licence photos');
+});
+
+test('CONTRACT-1: an earlier contract shows none of the new blocks; every contract can be printed', async () => {
+  let printed = 0; dom.window.print = () => { printed++; };
+  await open(numbered, 'contract-2026-11-12-v2');
+  for (const title of ['Những điều cần nhớ', 'Bản sao GPLX kèm hợp đồng']) assert.equal(section(title), null, title);
+  assert.doesNotMatch(container.textContent, /Số khung|Chưa cập nhật|Giá thuê một ngày/);
+  await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === 'In hoặc lưu PDF').click());
+  assert.equal(printed, 1);
+  assert.ok(container.querySelector('.print-sheet [data-testid="contract-document"]'), 'the sheet that is printed holds the contract');
 });

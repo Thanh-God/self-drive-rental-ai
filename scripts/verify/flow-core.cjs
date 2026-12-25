@@ -1,6 +1,6 @@
 // Core rental flow, clicked through the real screens: licence -> booking -> approval -> contract -> rent -> handover ->
 // extension -> return -> completion -> invoice. The API is used only to read back what the screens claim.
-const { web, check, day, vn, dong, call, run, shot, mailbox } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, run, shot, savePdf, mailbox } = require('./lib.cjs');
 const { start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
 const DAILY = 650000, CAR = 'v1'; // Toyota Vios of the sample data
 
@@ -26,6 +26,17 @@ run('core', async browser => {
   // 4. No handover before the contract is accepted and the rent recorded.
   form = await actOn(s, 'IN_PROGRESS');
   check('chưa đồng ý hợp đồng, chưa thu tiền thì nút giao xe khóa', await form.locator('button.btn').isDisabled(), true);
+  // The contract opens with the key points, carries its own licence copy and prints as a clean document.
+  const paper = `${web}/user/bookings/${id}/contract`; await user.goto(paper);
+  const copies = user.locator('.contract-license img'); await copies.nth(1).waitFor();
+  check('hợp đồng có điều cần nhớ, 16 điều và hai mặt GPLX', [await user.locator('.contract-highlights li').count() > 5, await user.locator('.contract-article').count(), await copies.count()], [true, 16, 2]);
+  await shot(user, 'hop-dong'); await user.setViewportSize({ width: 390, height: 844 });
+  check('hợp đồng không tràn ngang trên điện thoại', await user.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await shot(user, 'hop-dong-dien-thoai'); await user.setViewportSize({ width: 1440, height: 1000 }); await user.emulateMedia({ media: 'print' });
+  check('bản in chỉ có hợp đồng, không có menu và nút', [await user.locator('nav:visible, footer:visible, button:visible').count(), await user.getByTestId('contract-number').isVisible()], [0, true]);
+  await savePdf(user, 'hop-dong'); await user.emulateMedia({ media: null });
+  const copyUrl = `/bookings/${id}/contract/license/front`;
+  check('bản sao GPLX: người chưa đăng nhập, chi nhánh khác và quản trị không mở được', await Promise.all([null, otherStaff, adminToken].map(async token => (await call(token, copyUrl)).status)), [401, 404, 403]);
   await acceptContract(s, id); await payRent(s);
   check('đã ghi nhận tiền thuê', (await booking()).rentalBalance.status, 'RECORDED');
   await handOver(s, 12000);

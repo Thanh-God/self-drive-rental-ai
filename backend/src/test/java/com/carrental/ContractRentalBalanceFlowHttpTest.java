@@ -139,7 +139,7 @@ class ContractRentalBalanceFlowHttpTest {
     }
 
     BookingService.Action handover(long version, Integer fuel, Long km) {
-        return new BookingService.Action("IN_PROGRESS", version, null, "Synthetic handover", true, false, null, null, null, fuel, km);
+        return new BookingService.Action("IN_PROGRESS", version, null, "Synthetic handover", true, false, null, null, null, fuel, km, false, null, null, true);
     }
 
     int handoverRecords(String id) { return jdbc.queryForObject("select count(*) from vehicle_handover_records where booking_id=?", Integer.class, id); }
@@ -164,7 +164,7 @@ class ContractRentalBalanceFlowHttpTest {
         var b = confirmedQr();
         assertEquals(DepositPolicy.QR_VERSION, jdbc.queryForObject("select deposit_policy from bookings where id=?", String.class, b.id()));
         assertEquals(RentalBalanceService.VERSION, jdbc.queryForObject("select rental_balance_policy from bookings where id=?", String.class, b.id()));
-        assertEquals("contract-2026-11-12-v2", jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, b.id()));
+        assertEquals(com.carrental.modules.contract.service.ContractTerms.VERSION, jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, b.id()));
         var snapshot = json.readTree(jdbc.queryForObject("select snapshot from contracts where booking_id=?", String.class, b.id()));
         assertEquals(910000, snapshot.path("remainingRent").asLong());
         assertTrue(snapshot.at("/articles/1/clauses").toString().contains("Phần tiền thuê còn lại 910.000 đ được thanh toán tại chi nhánh nhận trước khi bàn giao xe"));
@@ -265,7 +265,7 @@ class ContractRentalBalanceFlowHttpTest {
         flags(false, false);
         var storedView = current(stored.id());
         assertEquals(RentalBalanceService.VERSION, jdbc.queryForObject("select rental_balance_policy from bookings where id=?", String.class, stored.id()));
-        assertEquals("contract-2026-11-12-v2", jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, stored.id()));
+        assertEquals(com.carrental.modules.contract.service.ContractTerms.VERSION, jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, stored.id()));
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
         assertEquals(400, refusedHandover(stored.id(), handover(storedView.version(), 6, 12000L)).status.value(), "the stored remaining-rent rule still applies");
         var recorded = bookings.recordRentalBalance(staff, stored.id(), record(910000, "f1", storedView.version()));

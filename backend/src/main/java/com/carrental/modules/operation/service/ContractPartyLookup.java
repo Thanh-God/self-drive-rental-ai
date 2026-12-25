@@ -28,6 +28,13 @@ public class ContractPartyLookup implements ContractParties {
         String returnAddress = pickupBranchId.equals(returnBranchId) ? pickupAddress : branches.view(returnBranchId).address();
         return new Parties(customer.phone(), customer.email(),
             license != null ? license.licenseNumber() : null, license != null ? license.licenseClass() : null, license != null ? license.scheme() : null,
-            vehicle.plate, vehicle.seats, vehicle.transmission, pickupAddress, returnAddress);
+            vehicle.plate, vehicle.seats, vehicle.transmission, pickupAddress, returnAddress,
+            vehicle.chassisNumber, vehicle.engineNumber, vehicle.inspectionExpiresOn, vehicle.insuranceExpiresOn);
+    }
+
+    @Override
+    public LicenseCopy copyLicense(String userId) {
+        var copy = licenses.copyPhotos(userId);
+        return copy == null ? null : new LicenseCopy(copy.front(), copy.back());
     }
 }

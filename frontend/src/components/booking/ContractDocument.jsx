@@ -27,10 +27,21 @@ function Section({ title, children }) {
   );
 }
 
+const notEntered = "Chưa cập nhật";
+const day = (value) => (value ? value.split("-").reverse().join("/") : notEntered);
+const articleId = (number) => `dieu-${number}`;
+function openArticle(event, number) {
+  const article = document.getElementById(articleId(number));
+  if (!article) return;
+  event.preventDefault();
+  article.scrollIntoView?.({ block: "start" });
+  article.focus({ preventScroll: true });
+}
+
 const place = (name, address) => (address ? `${name} — ${address}` : name);
 
 /** Numbered contract body. `formatDate(key, value)` formats startAt/endAt the way the booking pages do. */
-export default function ContractDocument({ doc, formatDate, children }) {
+export default function ContractDocument({ doc, formatDate, licenseCopy = null, children }) {
   const lessor = doc.lessor || {};
   const license = doc.license;
   const deposit = Number(doc.depositAmount || 0);
@@ -46,6 +57,26 @@ export default function ContractDocument({ doc, formatDate, children }) {
           {doc.issuedAt ? <>, lập lúc {dateTime(doc.issuedAt)}</> : null}
         </p>
       </header>
+
+      {/* CONTRACT-1 (25/12/2026): newer contracts open with the points that matter most and a table of contents. */}
+      {doc.highlights?.length ? (
+        <Section title="Những điều cần nhớ">
+          <ul className="contract-highlights">
+            {doc.highlights.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <p className="mt-3 text-sm">Phần này chỉ tóm tắt. Nội dung đầy đủ nằm ở các điều khoản bên dưới.</p>
+          <details className="contract-contents no-print">
+            <summary>Mục lục {doc.articles.length} điều</summary>
+            <ol>
+              {doc.articles.map((article) => (
+                <li key={article.number}>
+                  <a href={`#${articleId(article.number)}`} onClick={(event) => openArticle(event, article.number)}>Điều {article.number}. {article.title}</a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </Section>
+      ) : null}
 
       <Section title="Các bên">
         <div className="grid gap-4 text-sm sm:grid-cols-2">
@@ -71,6 +102,13 @@ export default function ContractDocument({ doc, formatDate, children }) {
           <Row label="Xe">{doc.vehicle}</Row>
           <Row label="Biển số">{doc.vehiclePlate}</Row>
           <Row label="Số chỗ và hộp số">{doc.vehicleSeats ? `${doc.vehicleSeats} chỗ, ${transmissionLabel(doc.vehicleTransmission)}` : null}</Row>
+          {doc.vehiclePapers ? <>
+            <Row label="Số khung">{doc.vehicleChassisNumber || notEntered}</Row>
+            <Row label="Số máy">{doc.vehicleEngineNumber || notEntered}</Row>
+            <Row label="Hạn đăng kiểm">{day(doc.vehicleInspectionExpiresOn)}</Row>
+            <Row label="Hạn bảo hiểm bắt buộc">{day(doc.vehicleInsuranceExpiresOn)}</Row>
+            <Row label="Giấy tờ giao kèm xe">{doc.vehiclePapers.join("; ")}</Row>
+          </> : null}
           <Row label="Số ngày thuê">{doc.rentalDays ? `${doc.rentalDays} ngày` : null}</Row>
           <Row label="Nhận xe">{place(doc.pickup, doc.pickupAddress)}</Row>
           <Row label="Trả xe">{place(doc.return, doc.returnAddress)}</Row>
@@ -81,6 +119,7 @@ export default function ContractDocument({ doc, formatDate, children }) {
 
       <Section title="Giá thuê và thanh toán">
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          {doc.dailyPrice ? <Row label="Giá thuê một ngày">{money(doc.dailyPrice)}</Row> : null}
           <Row label="Tiền thuê xe">{money(doc.rentalTotal)}</Row>
           {Number(doc.oneWayFee) > 0 ? <Row label="Phí trả khác chi nhánh">{money(doc.oneWayFee)}</Row> : null}
           <Row label="Tổng tiền">{money(doc.total)}</Row>
@@ -95,7 +134,7 @@ export default function ContractDocument({ doc, formatDate, children }) {
       <Section title="Điều khoản">
         <ol className="space-y-4 text-sm text-slate-700">
           {doc.articles.map((article) => (
-            <li key={article.number} data-testid={`contract-article-${article.number}`}>
+            <li key={article.number} id={articleId(article.number)} tabIndex={-1} className="contract-article" data-testid={`contract-article-${article.number}`}>
               <p className="font-semibold text-slate-900">Điều {article.number}. {article.title}</p>
               <ol className="mt-1 space-y-1">
                 {(article.clauses || []).map((clause, index) => (
@@ -108,6 +147,8 @@ export default function ContractDocument({ doc, formatDate, children }) {
           ))}
         </ol>
       </Section>
+
+      {licenseCopy ? <Section title="Bản sao GPLX kèm hợp đồng">{licenseCopy}</Section> : null}
 
       {doc.termsNote ? (
         <p className="mt-6 rounded-md bg-slate-50 p-3 text-xs text-slate-500" data-testid="contract-note">

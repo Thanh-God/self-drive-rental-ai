@@ -56,7 +56,7 @@ export default function VehicleSpecCorrectionEditor({ vehicle, brands, categorie
         {options[key] ? <select required disabled={busy} value={draft[key] || ""} onChange={event => setDraft(current => ({ ...current, [key]: event.target.value }))}>
           <option value="">Chọn {label.toLowerCase()}…</option>
           {options[key].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select> : <input required disabled={busy} type={key === "seats" ? "number" : "text"} min={key === "seats" ? 2 : undefined} max={key === "seats" ? 9 : undefined} maxLength={key === "plate" ? 20 : undefined} value={draft[key] ?? ""} onChange={event => setDraft(current => ({ ...current, [key]: event.target.value }))} />}
+        </select> : <input required disabled={busy} type={key === "seats" ? "number" : "text"} min={key === "seats" ? 2 : undefined} max={key === "seats" ? Math.max(8, vehicle.seats) : undefined} maxLength={key === "plate" ? 20 : undefined} value={draft[key] ?? ""} onChange={event => setDraft(current => ({ ...current, [key]: event.target.value }))} />}
       </Field>)}
       <Field label="Lý do đính chính"><textarea required maxLength={500} disabled={busy} value={draft.reason} onChange={event => setDraft(current => ({ ...current, reason: event.target.value }))} /></Field>
       <button className="btn" disabled={busy}>{busy ? "Đang xử lý..." : "Lưu đính chính"}</button>

@@ -1168,7 +1168,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       <input
                         type="number"
                         min="2"
-                        max="9"
+                        max="8"
                         required
                         disabled={Boolean(form.id)}
                         value={form.seats}

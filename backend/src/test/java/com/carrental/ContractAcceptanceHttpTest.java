@@ -116,7 +116,7 @@ class ContractAcceptanceHttpTest {
 
     int handover(String id, long version) throws Exception {
         var body = new HashMap<String, Object>(Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover",
-            "licenseChecked", true, "fuelLevel", 6, "odometerKm", 12000));
+            "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000));
         var r = mvc.perform(post("/api/v1/bookings/" + id + "/actions").header("Authorization", bearer("demo-staff-dn"))
             .contentType("application/json").content(json.writeValueAsString(body))).andReturn().getResponse();
         lastBody = r.getContentAsByteArray().length == 0 ? null : json.readTree(r.getContentAsByteArray());
@@ -137,10 +137,10 @@ class ContractAcceptanceHttpTest {
     void handoverWaitsForTheCustomersAcceptanceWhichIsRecordedOnce() throws Exception {
         var b = confirmed();
         var row = contract("demo-user", b.id());
-        assertEquals("contract-2026-11-12-v2", row.path("terms_version").asText());
+        assertEquals(com.carrental.modules.contract.service.ContractTerms.VERSION, row.path("terms_version").asText());
         assertTrue(row.path("accepted_at").isNull());
-        var article12 = json.readTree(row.path("snapshot").asText()).at("/articles/11/clauses/0").asText();
-        assertTrue(article12.contains("có hiệu lực khi Bên thuê bấm \"Đồng ý\""), article12);
+        var effect = json.readTree(row.path("snapshot").asText()).at("/articles/15/clauses/0").asText();
+        assertTrue(effect.contains("có hiệu lực khi Bên thuê bấm \"Đồng ý\""), effect);
 
         int historyBefore = jdbc.queryForObject("select count(*) from booking_status_history where booking_id=?", Integer.class, b.id());
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
@@ -166,6 +166,119 @@ class ContractAcceptanceHttpTest {
         assertEquals(409, accept("demo-user", b.id()), "after handover the booking is no longer confirmed");
         assertEquals(first, acceptedAt(b.id()));
         assertFalse(contract("demo-staff-dn", b.id()).path("accepted_at").isNull(), "Staff read the acceptance");
+    }
+
+    int status(String actorId, String path) throws Exception {
+        var request = get("/api/v1" + path);
+        if (actorId != null) request.header("Authorization", bearer(actorId));
+        return mvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    byte[] licenseCopy(String actorId, String id, String side) throws Exception {
+        var r = mvc.perform(get("/api/v1/bookings/" + id + "/contract/license/" + side).header("Authorization", bearer(actorId))).andReturn().getResponse();
+        assertEquals(200, r.getStatus());
+        assertEquals("image/png", r.getContentType());
+        assertEquals("no-store, private", r.getHeader("Cache-Control"));
+        return r.getContentAsByteArray();
+    }
+
+    /** CONTRACT-1: the contract keeps its own licence copy; only the customer and the pickup branch read it. */
+    @Test
+    void theLicenceCopyStaysWithTheContractWhenTheCustomerChangesThePhotos() throws Exception {
+        var b = confirmed();
+        var row = contract("demo-user", b.id());
+        assertTrue(row.path("license_copy").asBoolean());
+        assertFalse(row.toString().contains(".png"), "file names stay on the server");
+        byte[] front = licenseCopy("demo-user", b.id(), "front"), back = licenseCopy("demo-staff-dn", b.id(), "back");
+        assertTrue(front.length > 0 && back.length > 0);
+        assertEquals(403, status("demo-admin", "/bookings/" + b.id() + "/contract/license/front"));
+        assertEquals(404, status("demo-staff-hn", "/bookings/" + b.id() + "/contract/license/front"));
+        assertEquals(401, status(null, "/bookings/" + b.id() + "/contract/license/front"));
+        assertEquals(404, status("demo-user", "/bookings/" + b.id() + "/contract/license/side"));
+
+        var profile = jdbc.queryForMap("select front_photo,back_photo from driver_licenses where user_id='demo-user'");
+        LicensePhotoFixture.approved(licenses, user); // replaces the profile photos and deletes the old files
+        assertFalse(Files.exists(ROOT.resolve((String) profile.get("front_photo"))), "the old profile photo is gone");
+        assertArrayEquals(front, licenseCopy("demo-user", b.id(), "front"));
+        assertArrayEquals(back, licenseCopy("demo-user", b.id(), "back"));
+    }
+
+    @Test
+    void aRefusedConfirmationLeavesNoLicenceCopyBehind() throws Exception {
+        var b = bookings.create(user, new BookingService.Input("v1", "dn", "dn", null, null, 1300000L, LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28)));
+        long files; try (var list = Files.list(ROOT)) { files = list.count(); }
+        jdbc.update("insert into contracts(id,booking_id,issued_at,snapshot,terms_version) values('blocker',?,'2026-10-01 03:00:00','{}','terms-2026-09-28')", b.id());
+        assertThrows(RuntimeException.class, () -> rental.apply(staff, b.id(), new BookingService.Action("CONFIRMED", b.version(), null, null, false, false)));
+        try (var list = Files.list(ROOT)) { assertEquals(files, list.count(), "copies of a rolled back contract are removed"); }
+    }
+
+    /** CONTRACT-1: a copy that could not be made at confirmation (photos changed after the deposit) is made at handover. */
+    @Test
+    void aMissingCopyIsMadeAtHandoverForTheNewTermsOnly() throws Exception {
+        var b = confirmed();
+        jdbc.update("update contracts set license_front_copy=null,license_back_copy=null where booking_id=?", b.id());
+        assertFalse(contract("demo-user", b.id()).path("license_copy").asBoolean());
+        assertEquals(404, status("demo-user", "/bookings/" + b.id() + "/contract/license/front"));
+        clock.value = Instant.parse("2026-10-26T03:00:00Z");
+        assertEquals(200, accept("demo-user", b.id()));
+        assertEquals(200, handover(b.id(), b.version()), String.valueOf(lastBody));
+        assertTrue(contract("demo-user", b.id()).path("license_copy").asBoolean());
+    }
+
+    @Test
+    void handoverNeedsTheLicencePointsCheck() throws Exception {
+        var b = confirmed();
+        clock.value = Instant.parse("2026-10-26T03:00:00Z");
+        assertEquals(200, accept("demo-user", b.id()));
+        var body = new HashMap<String, Object>(Map.of("next", "IN_PROGRESS", "version", b.version(), "condition", "Synthetic handover",
+            "licenseChecked", true, "fuelLevel", 6, "odometerKm", 12000));
+        for (Boolean checked : new Boolean[] {null, false}) {
+            if (checked != null) body.put("licensePointsChecked", checked);
+            var r = mvc.perform(post("/api/v1/bookings/" + b.id() + "/actions").header("Authorization", bearer("demo-staff-dn"))
+                .contentType("application/json").content(json.writeValueAsString(body))).andReturn().getResponse();
+            assertEquals(400, r.getStatus());
+            assertEquals("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.", json.readTree(r.getContentAsByteArray()).path("message").asText());
+        }
+        assertEquals("CONFIRMED", current(b.id()).status());
+        assertEquals(0, records(b.id()));
+        assertEquals(200, handover(b.id(), b.version()), String.valueOf(lastBody));
+        assertEquals(Boolean.TRUE, jdbc.queryForObject("select license_points_checked from vehicle_handover_records where booking_id=?", Boolean.class, b.id()));
+    }
+
+    /** CONTRACT-1: contracts issued with the 12/11 terms keep every word, still wait for "Đồng ý" and get no licence copy. */
+    @Test
+    void contractsWithTheEarlierTermsKeepTheirTextAndStillNeedAcceptance() throws Exception {
+        var b = confirmed();
+        String old = "{\"contractNumber\":\"HĐ-CU\",\"articles\":[{\"number\":1,\"title\":\"Đối tượng hợp đồng\",\"clauses\":[\"Điều khoản cũ.\"]}]}";
+        jdbc.update("update contracts set terms_version='contract-2026-11-12-v2',snapshot=?,license_front_copy=null,license_back_copy=null where booking_id=?", old, b.id());
+        clock.value = Instant.parse("2026-10-26T03:00:00Z");
+        assertEquals(409, handover(b.id(), b.version()), "the earlier version still waits for the customer");
+        assertEquals(200, accept("demo-user", b.id()), String.valueOf(lastBody));
+        assertEquals(200, handover(b.id(), b.version()), String.valueOf(lastBody));
+        var row = contract("demo-user", b.id());
+        assertEquals(old, row.path("snapshot").asText());
+        assertEquals("contract-2026-11-12-v2", row.path("terms_version").asText());
+        assertFalse(row.path("license_copy").asBoolean());
+    }
+
+    /** CONTRACT-1: at most 8 people with the driver. A 9-seat car takes no new booking; the one it already has goes on. */
+    @Test
+    void nineSeatCarsTakeNoNewBookingButFinishTheOldOne() throws Exception {
+        var old = confirmed();
+        jdbc.update("update vehicles set seats=9 where id in ('v1','v3')");
+        try {
+            var input = new BookingService.Input("v3", "dn", "dn", null, null, 1200000L, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 12));
+            var refused = assertThrows(com.carrental.exception.DomainException.class, () -> bookings.create(user, input));
+            assertTrue(refused.getMessage().contains("tối đa 8 chỗ"), refused.getMessage());
+            var search = mvc.perform(get("/api/v1/vehicles/search?pickupDate=2026-11-10&returnDate=2026-11-12&pickupBranchId=dn&returnBranchId=dn")).andReturn().getResponse();
+            assertEquals(200, search.getStatus(), search.getContentAsString());
+            assertFalse(search.getContentAsString().contains("\"v3\""), "not offered");
+            clock.value = Instant.parse("2026-10-26T03:00:00Z");
+            assertEquals(200, accept("demo-user", old.id()));
+            assertEquals(200, handover(old.id(), old.version()), String.valueOf(lastBody));
+        } finally { jdbc.update("update vehicles set seats=5 where id in ('v1','v3')"); }
+        var search = mvc.perform(get("/api/v1/vehicles/search?pickupDate=2026-11-10&returnDate=2026-11-12&pickupBranchId=dn&returnBranchId=dn")).andReturn().getResponse();
+        assertTrue(search.getContentAsString().contains("\"v3\""), "the same search offers the car again with 5 seats");
     }
 
     @Test

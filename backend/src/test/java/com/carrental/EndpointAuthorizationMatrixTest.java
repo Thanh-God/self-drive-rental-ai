@@ -100,6 +100,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-057", "GET", "/bookings", "/bookings", "one-way booking visibility", "401 401 200 200 200 200 200 200 200"),
         r("API-060", "GET", "/bookings/{id}", "/bookings/{booking}", "one-way PENDING owner booking", "401 401 200 200 404 200 200 404 200"),
         r("API-062", "GET", "/bookings/{id}/contract", "/bookings/{completed}/contract", "issued contract on completed one-way booking", "401 401 200 200 404 200 200 404 200"),
+        r("CONTRACT1-LICENSE", "GET", "/bookings/{id}/contract/license/{side}", "/bookings/{completed}/contract/license/front", "licence copy kept with the contract; pickup branch only", "401 401 200 200 404 200 403 404 403"),
         r("API-064", "GET", "/bookings/{id}/deposit", "/bookings/{booking}/deposit", "approved QR one-way booking", "401 401 403 200 404 200 200 404 200"),
         r("API-066", "GET", "/bookings/{id}/deposit/qr", "/bookings/{booking}/deposit/qr", "approved QR one-way booking", "401 401 403 200 404 200 200 404 200"),
         r("API-067", "GET", "/bookings/{id}/deposit/qr-payload", "/bookings/{booking}/deposit/qr-payload", "approved QR one-way booking", "401 401 403 200 404 200 200 404 200"),
@@ -352,7 +353,10 @@ class EndpointAuthorizationMatrixTest {
             var complete = booking(actors.get(who), "COMPLETED", "dn", "hn");
             complete.startAt = now.minusSeconds(172800); complete.endAt = now.minusSeconds(86400);
             complete.actualReturnBranchId = "hn"; bookings.saveAndFlush(complete);
-            contracts.issue(complete); invoices.issue(complete); fixture.put(prefix + "completed", complete.id);
+            contracts.issue(complete); invoices.issue(complete);
+            String licenceKey = UUID.randomUUID() + ".png"; java.nio.file.Files.write(PHOTOS.resolve(licenceKey), LicensePhotoFixture.image("front").getBytes());
+            jdbc.update("update contracts set license_front_copy=?,license_back_copy=? where booking_id=?", licenceKey, licenceKey, complete.id);
+            fixture.put(prefix + "completed", complete.id);
             jdbc.update("insert into reviews(id,booking_id,rating,content,hidden,created_at,version) values(?,?,5,'Matrix review',false,?,0)", UUID.randomUUID().toString(), complete.id, java.sql.Timestamp.from(now));
             String incident = UUID.randomUUID().toString();
             jdbc.update("insert into incident_cases(id,booking_id,reported_by,kind,occurred_at,reported_at,description,status,assessed_damage,third_party_coverage,requested_amount,version) values(?,?,?,'DAMAGE',?,?,'Matrix incident','OPEN',0,0,0,0)", incident, complete.id, actors.get(who).id, java.sql.Timestamp.from(complete.startAt), java.sql.Timestamp.from(now));
@@ -439,12 +443,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(152, actual.size()); assertEquals(152, declared.size());
+        assertEquals(153, actual.size()); assertEquals(153, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(57, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
+        assertEquals(58, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(2, B9.size()); assertEquals(5, B10.size()); assertEquals(152, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(5, B10.size()); assertEquals(153, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -783,7 +787,7 @@ class EndpointAuthorizationMatrixTest {
 
     void readBody(Case c, MockHttpServletResponse response) throws Exception {
         String id = c.row.id;
-        if (Set.of("API-066", "API-073", "API-095").contains(id)) {
+        if (Set.of("API-066", "API-073", "API-095", "CONTRACT1-LICENSE").contains(id)) {
             assertEquals("image/png", response.getContentType());
             assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.getContentAsByteArray())));
             if (!id.equals("API-066")) {
