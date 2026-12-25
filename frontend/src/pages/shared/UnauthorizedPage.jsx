@@ -4,7 +4,7 @@ import { ShieldOff } from "lucide-react";
 export default function UnauthorizedPage() {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-      <ShieldOff className="h-12 w-12 text-amber-500" />
+      <ShieldOff className="h-12 w-12 text-brand" />
       <h1 className="mt-4 text-3xl font-bold text-slate-900">
         Không có quyền truy cập
       </h1>
@@ -14,7 +14,7 @@ export default function UnauthorizedPage() {
       </p>
       <Link
         to="/"
-        className="mt-6 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+        className="btn mt-6"
       >
         Về trang chủ
       </Link>

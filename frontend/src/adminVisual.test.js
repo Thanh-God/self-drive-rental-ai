@@ -39,10 +39,10 @@ test("Date parser rejects impossible days and preserves leap days without timezo
  for(const value of ["29/02/2026","31/04/2026","10/31/2026","1/10/2026", ""] ) assert.equal(parseCalendarDate(value),"");
  assert.equal(displayCalendarDate("2026-10-31"),"31/10/2026");
 });
-test("Admin breadcrumb is scoped and all booking states have distinct tones",async()=>{
+test("Admin pages carry one heading without a line above it and all booking states have distinct tones",async()=>{
  const states=["PENDING","CONFIRMED","IN_PROGRESS","RETURNED","COMPLETED","CANCELLED"];
  const page=await mount(h(MemoryRouter,{initialEntries:["/admin/vehicles"]},h(AdminAreaContext.Provider,{value:true},h(Page,{title:"Quản lý xe"},states.map(s=>h(Status,{key:s,status:s}))))));
- assert.equal(page.host.querySelector(".eyebrow").textContent,"Quản trị / Quản lý xe");
+ assert.equal(page.host.querySelector(".eyebrow"),null);assert.equal(page.host.querySelector("h1").textContent,"Quản lý xe");
  const badges=[...page.host.querySelectorAll("span.rounded-full")];assert.equal(badges.length,6);assert.equal(new Set(badges.map(x=>x.className)).size,6);
  await page.close();
  const user=await mount(h(MemoryRouter,{initialEntries:["/user/bookings"]},h(Page,{title:"Đơn"})));assert.equal(user.host.querySelector(".eyebrow"),null);assert.equal(user.host.querySelector("h1").textContent,"Đơn");await user.close();
@@ -54,7 +54,7 @@ test("Report date display is dd/mm/yyyy even when browser locale is English",asy
 test("Admin table preserves identity, Vietnamese dates, copy and detail links",async()=>{
  let copied="";const booking={id:"12345678-full-id",customerName:"Khách kiểm thử",vehicleName:"Xe kiểm thử",status:"IN_PROGRESS",total:2100000,policyVersion:"calendar-2026-10-17",startAt:"2026-10-22T00:00:00+07:00",endAt:"2026-10-23T00:00:00+07:00",pickupName:"Đà Nẵng",returnName:"Huế"};
  const page=await mount(h(MemoryRouter,null,h(AdminBookingTable,{bookings:[booking],onCopy:id=>{copied=id;},copyFeedback:{},manualCopyId:null})));
- assert.equal(page.host.querySelectorAll("tbody tr").length,1);assert.equal(page.host.querySelector("a").getAttribute("href"),"/admin/bookings/12345678-full-id");assert.match(page.host.textContent,/22\/10\/2026/);assert.match(page.host.textContent,/Đang thuê/);await act(async()=>page.host.querySelector("button").click());assert.equal(copied,booking.id);assert.equal(page.host.querySelector("input").value,booking.id);await page.close();
+ assert.equal(page.host.querySelectorAll("tbody tr").length,1);assert.equal(page.host.querySelector("a").getAttribute("href"),"/admin/bookings/12345678-full-id");assert.match(page.host.textContent,/22\/10\/2026/);assert.match(page.host.textContent,/Đang thuê/);assert.deepEqual([...page.host.querySelectorAll("td[data-label]")].map(x=>x.dataset.label),["Ngày nhận, trả","Chi nhánh","Tổng tiền"]);await act(async()=>page.host.querySelector("button").click());assert.equal(copied,booking.id);assert.equal(page.host.querySelector("input").value,booking.id);await page.close();
 });
 
 function button(host,text){const found=[...host.querySelectorAll("button")].find(x=>x.textContent===text);assert.ok(found,`Button ${text}`);return found;}

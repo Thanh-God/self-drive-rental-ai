@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { adminBookingDate } from "../../utils/bookingQueue";
 import { bookingDate, dateTime, money, Status } from "../common/PageKit";
 import { depositPendingLabel } from "../../utils/qrReconciliation";
 import { ExtensionBadge } from "./BookingExtension";
@@ -41,19 +42,20 @@ export function WorkRow({ booking, mode, children }) {
   );
 }
 
-/** What staff need in view on every tab of a booking: who, which car, when, where and how much. */
-export function WorkHead({ booking }) {
+/** What staff and administrators need in view on every tab of a booking: who, which car, when, where and how much. */
+export function WorkHead({ booking, role = "STAFF" }) {
+  const date = role === "ADMIN" ? adminBookingDate : bookingDate;
   return (
     <section className="work-head" aria-label="Tóm tắt đơn">
       <div>
         <Status status={booking.status} />
-        {booking.status === "PENDING" && booking.deposit?.required ? <p>{depositPendingLabel(booking, "STAFF")}</p> : null}
-        <p className="work-row-small">Phiên bản {booking.version}</p>
+        {booking.status === "PENDING" && booking.deposit?.required ? <p>{depositPendingLabel(booking, role)}</p> : null}
+        {role === "STAFF" ? <p className="work-row-small">Phiên bản {booking.version}</p> : null}
       </div>
       <dl>
         <div><dt>Khách</dt><dd>{booking.customerName || "Chưa có tên"}</dd></div>
-        <div><dt>Nhận xe</dt><dd>{bookingDate(booking, booking.startAt)}<span>{booking.pickupName}</span></dd></div>
-        <div><dt>Trả xe</dt><dd>{bookingDate(booking, booking.endAt)}<span>{booking.returnName}</span></dd></div>
+        <div><dt>Nhận xe</dt><dd>{date(booking, booking.startAt)}<span>{booking.pickupName}</span></dd></div>
+        <div><dt>Trả xe</dt><dd>{date(booking, booking.endAt)}<span>{booking.returnName}</span></dd></div>
         <div><dt>Tổng tiền</dt><dd>{money(booking.total)}</dd></div>
       </dl>
     </section>

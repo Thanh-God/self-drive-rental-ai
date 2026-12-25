@@ -244,3 +244,10 @@ test("customer styles use the shared palette: no old teal, no text under 14px, f
   assert.match(index, /@media \(prefers-reduced-motion: reduce\)/);
   for (const page of ["../components/common/Navbar.jsx", "../components/common/Footer.jsx", "../components/common/AuthPage.jsx", "../components/vehicle/VehicleCard.jsx", "../components/vehicle/VehicleGallery.jsx", "../components/vehicle/HomeTripBar.jsx", "../components/vehicle/TripStarter.jsx", "../pages/guest/LoginPage.jsx", "../pages/guest/RegisterPage.jsx", "../pages/user/VerifyEmailPage.jsx", "../components/booking/CustomerTrip.jsx", "../components/booking/ContractDocument.jsx", "../components/booking/ContractAcceptance.jsx", "../components/booking/TripPlanEntry.jsx", "../components/ai/AssistantChat.jsx", "../pages/api/ApiItineraryPlannerPage.jsx", "../pages/api/ApiSavedItinerariesPage.jsx", "../pages/api/ApiItineraryDetailPage.jsx"]) assert.doesNotMatch(read(page), /teal-|orange-/, page);
 });
+
+test("no page or shared rule keeps the old teal, and no heading carries a line above it", async () => {
+  const { readdirSync } = await import("node:fs");
+  const root = new URL("..", import.meta.url), files = readdirSync(root, { recursive: true }).map(String).filter((name) => /\.(jsx|css)$/.test(name));
+  assert.ok(files.length > 60);
+  for (const name of files) assert.doesNotMatch(readFileSync(new URL(name.replaceAll("\\", "/"), root), "utf8"), /-teal-\d|eyebrow|#0d9488|#115e59|--admin-/, name);
+});

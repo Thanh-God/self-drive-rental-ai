@@ -1,4 +1,3 @@
-import { ClipboardList, CircleCheck, FileText, Receipt } from "lucide-react";
 import DateField from "../../components/common/DateField";
 import { displayCalendarDate } from "../../utils/calendarDate";
 import { useState } from "react";
@@ -34,12 +33,12 @@ export default function ApiDashboardPage() {
     <p className="mb-4 text-sm text-slate-600">Khoảng đang xem: {displayCalendarDate(applied.from)} – {displayCalendarDate(applied.to)} (giờ Việt Nam), bao gồm cả hai ngày. Tối đa 366 ngày.</p>
     {request.loading ? <LoadingSkeleton /> : request.error ? <div className="space-y-3"><Notice error>{request.error}</Notice><button type="button" className="btn-secondary" onClick={request.reload}>Thử tải lại</button></div> : data ? <>
       <div className="admin-report-grid">
-      <div className="admin-metrics" data-testid="report-metrics">
-        {[["Đơn tạo trong khoảng", data.createdBookings.total, ClipboardList, "info"], ["Đơn hoàn tất trong khoảng", data.completedBookings, CircleCheck, "success"], ["Hóa đơn phát hành", data.issuedInvoices, FileText, "warning"], ["Tổng giá trị hóa đơn", money(BigInt(data.invoiceTotalVnd)), Receipt, "total"]].map(([label, value, Icon, tone]) => <section className={`panel admin-metric admin-metric-${tone}`} key={label}><span className="admin-metric-icon"><Icon size={20} aria-hidden="true" /></span><h2>{label}</h2><p data-metric={label}>{value}</p></section>)}
+      <div className="panel admin-metrics" data-testid="report-metrics">
+        {[["Tổng giá trị hóa đơn", money(BigInt(data.invoiceTotalVnd))], ["Đơn tạo trong khoảng", data.createdBookings.total], ["Đơn hoàn tất trong khoảng", data.completedBookings], ["Hóa đơn phát hành", data.issuedInvoices]].map(([label, value]) => <section className="admin-metric" key={label}><h2>{label}</h2><p data-metric={label}>{value}</p></section>)}
       </div>
       {data.createdBookings.total === 0 && data.completedBookings === 0 && data.issuedInvoices === 0 && <div className="admin-report-empty"><Notice>Chưa có dữ liệu trong khoảng đã chọn.</Notice></div>}
       <section className="panel admin-report-status"><h2 className="text-lg font-semibold">Trạng thái hiện tại của các đơn tạo trong khoảng</h2><p className="my-3 text-sm text-slate-600">Đây là trạng thái lúc xem báo cáo, không phải lịch sử trạng thái tại ngày kết thúc. Đơn chờ đã hết hạn được tính là hết hạn.</p>
-        <table className="w-full text-left"><thead><tr><th className="py-2">Trạng thái</th><th className="py-2 text-right">Số đơn</th></tr></thead><tbody>{Object.entries(data.createdBookings.byStatus).map(([status, count]) => <tr key={status}><td className="py-2"><Status status={status} /></td><td className="py-2 text-right" data-status={status}>{count}</td></tr>)}</tbody></table>
+        <table className="admin-status-table"><thead><tr><th>Trạng thái</th><th>Số đơn</th><td aria-hidden="true" /></tr></thead><tbody>{Object.entries(data.createdBookings.byStatus).map(([status, count]) => <tr key={status}><td><Status status={status} /></td><td data-status={status}>{count}</td><td aria-hidden="true"><i style={{ width: `${data.createdBookings.total ? (count / data.createdBookings.total) * 100 : 0}%` }} /></td></tr>)}</tbody></table>
       </section></div><p className="mt-4 text-sm text-slate-600">Mốc tính đơn hết hạn: {dateTime(data.asOf)}. Hóa đơn và đơn hoàn tất được lọc theo mốc phát hành/hoàn tất riêng.</p>
     </> : null}
   </Page>;

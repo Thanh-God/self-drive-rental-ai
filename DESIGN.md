@@ -117,6 +117,10 @@ Khu nhân viên (`workspace`) dùng cùng nền sáng trong khung tối, chữ v
 Danh sách đơn là hàng nhiều cột `work-row`. Trang một đơn mở bằng `work-head` (khách, ngày, nơi, tiền), rồi việc đang đến
 hạn. Trên điện thoại, bốn mục làm việc nằm trên một hàng dưới thanh trên.
 
+Khu quản trị (`admin-shell workspace`) dùng cùng khung. Chỉ thanh bên và vùng làm việc cuộn, trang không cuộn. Trên điện
+thoại, chín mục nằm sau một nút ghi tên mục đang mở; bảng đơn thuê chuyển thành từng khối. Nút xóa, khóa là nút viền đỏ;
+chỉ nút xác nhận trong hộp thoại mới tô đỏ đặc.
+
 Nhãn trạng thái là ô vuông nhỏ theo tông màu; bỏ nhãn khi dòng chữ bên cạnh đã nói cùng điều đó.
 
 ## Elevation & Depth

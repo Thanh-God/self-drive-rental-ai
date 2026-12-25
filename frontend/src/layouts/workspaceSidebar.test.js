@@ -46,13 +46,25 @@ test('TS1-SIDEBAR Admin keeps its own fixed workspace: only the work area scroll
   assert.match(css, /\.admin-main \{[^}]*overflow-y: auto;/);
 });
 
-test('REDESIGN-C the staff workspace wears the shared tokens under a night frame; Admin is untouched', () => {
+test('REDESIGN-C the staff workspace wears the shared tokens under a night frame', () => {
   const staff = render(StaffLayout, '/staff/queue'), admin = render(AdminLayout, '/admin');
   assert.match(staff, /^<div class="urban-shell workspace /);
   assert.ok(asideClass(staff).includes('night'));
   assert.match(staff, /<header class="night /);
   assert.match(staff, /aria-current="page"[^>]*href="\/staff\/queue"|href="\/staff\/queue"[^>]*aria-current="page"/);
-  assert.doesNotMatch(admin, /urban-shell|class="night /);
+  assert.match(admin, /^<div class="admin-shell urban-shell workspace"/);
+});
+
+test('REDESIGN-D on a narrow screen the admin sections sit behind one labelled button', () => {
+  const html = render(AdminLayout, '/admin/vehicles');
+  assert.match(html, /<button type="button" class="admin-menu-toggle night" aria-expanded="false" aria-controls="admin-nav">/);
+  assert.match(html, /<span>Mục: Quản lý xe<\/span>/);
+  assert.match(html, /<aside class="[^"]*" id="admin-nav">/);
+  assert.ok(!asideClass(html).includes('is-open'));
+  assert.match(render(AdminLayout, '/admin'), /<span>Mục: Tổng quan<\/span>/);
+  assert.match(render(AdminLayout, '/admin/khong-co'), /<span>Mục: Quản trị<\/span>/);
+  const css = readFileSync(`${root}/src/index.css`, 'utf8');
+  assert.match(css, /max-width: 1023px[\s\S]*aside:not\(\.is-open\) \{ display: none; \}/);
 });
 
 test('TS1-SIDEBAR a sidebar without extra classes renders as before', () => {

@@ -177,7 +177,7 @@ export default function NewBookingPage() {
           <p className="mt-2 text-sm text-slate-500">
             {vehicle.seats} chỗ · {vehicle.transmission}
           </p>
-          <p className="mt-4 text-xl font-bold text-teal-800">
+          <p className="mt-4 text-xl font-bold text-brand">
             {money(vehicle.price)}{" "}
             <span className="text-xs font-normal text-slate-500">/ 24 giờ</span>
           </p>

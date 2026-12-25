@@ -110,40 +110,40 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="bg-gradient-to-br from-teal-900 via-teal-800 to-slate-900 text-white relative overflow-hidden">
+      <section className="bg-gradient-to-br from-night via-dusk to-slate-900 text-white relative overflow-hidden">
         <div
           className="absolute inset-0 bg-[url('/images/vehicles/toyota-vios.jpg')] bg-cover bg-center opacity-5"
           aria-hidden="true"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-teal-900/90 via-teal-800/80 to-slate-900/90" />
+        <div className="absolute inset-0 bg-gradient-to-r from-night/90 via-dusk/80 to-slate-900/90" />
         <div className="relative mx-auto max-w-6xl px-4 py-16 lg:py-24">
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-teal-200">
+            <p className="text-sm font-semibold uppercase tracking-wide text-lamp">
               Hệ thống thuê xe tự lái KDrive
             </p>
             <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl lg:text-6xl">
               Chọn xe phù hợp, đi chuyến bất ngờ
             </h1>
-            <p className="mt-4 max-w-xl text-teal-50/90 text-lg">
+            <p className="mt-4 max-w-xl text-sky/90 text-lg">
               Catalog xe đa dạng, giá niêm yết minh bạch, quy trình đặt – nhận –
               trả đơn giản tại Đà Nẵng.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/vehicles"
-                className="rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-teal-900 hover:bg-teal-50 transition shadow-sm"
+                className="rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-brand hover:bg-sky transition shadow-sm"
               >
                 Xem toàn bộ xe
               </Link>
               <Link
                 to="/ai/recommend"
-                className="rounded-xl border border-teal-200/60 px-6 py-3.5 text-sm font-semibold text-white hover:bg-white/10 transition"
+                className="rounded-xl border border-steel/60 px-6 py-3.5 text-sm font-semibold text-white hover:bg-white/10 transition"
               >
                 Thử gợi ý AI
               </Link>
             </div>
             {DEMO_MODE && (
-              <p className="mt-5 text-xs font-medium text-teal-200/80 flex items-center gap-1.5">
+              <p className="mt-5 text-xs font-medium text-lamp/80 flex items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded bg-white/10 backdrop-blur">
                   DEMO UI
                 </span>
@@ -283,7 +283,7 @@ export default function HomePage() {
         </form>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
-          <span className="flex items-center gap-1 px-2 py-1 rounded bg-teal-50 text-teal-800 font-medium">
+          <span className="flex items-center gap-1 px-2 py-1 rounded bg-sky text-brand font-medium">
             <MapPin size={12} /> KDrive Đà Nẵng · Chi nhánh demo
           </span>
           <span className="flex items-center gap-1 px-2 py-1 rounded bg-slate-100 text-slate-700">
@@ -302,7 +302,6 @@ export default function HomePage() {
         <section className="page-shell">
           <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="eyebrow">XE NỔI BẬT</p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight">
                 Chọn lọc cho chuyến đi sắp tới
               </h2>
@@ -313,7 +312,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/vehicles"
-              className="btn-secondary text-sm font-semibold hover:border-teal-600 hover:text-teal-800 whitespace-nowrap"
+              className="btn-secondary text-sm font-semibold hover:border-steel hover:text-brand whitespace-nowrap"
             >
               Xem toàn bộ xe <ChevronRight size={16} className="ml-1" />
             </Link>
@@ -337,14 +336,14 @@ export default function HomePage() {
           {steps.map((step) => (
             <article key={step.number} className="relative flex flex-col">
               <div className="flex items-start gap-4">
-                <span className="flex-shrink-0 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 text-2xl font-bold text-teal-800">
+                <span className="flex-shrink-0 flex h-12 w-12 items-center justify-center rounded-xl bg-sky text-2xl font-bold text-brand">
                   {step.number}
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
                     <step.icon
                       size={20}
-                      className="text-teal-700"
+                      className="text-brand"
                       aria-hidden="true"
                     />
                     <h3 className="font-semibold text-slate-900">
@@ -358,7 +357,7 @@ export default function HomePage() {
               </div>
               {step.number !== "03" && (
                 <div
-                  className="absolute right-0 top-6 hidden lg:block w-10 h-0.5 bg-gradient-to-r from-teal-300 to-transparent"
+                  className="absolute right-0 top-6 hidden lg:block w-10 h-0.5 bg-gradient-to-r from-steel to-transparent"
                   aria-hidden="true"
                 />
               )}
@@ -366,9 +365,9 @@ export default function HomePage() {
           ))}
         </div>
 
-        <div className="mt-10 rounded-2xl border border-teal-200 bg-teal-50/80 p-5 text-sm text-teal-900">
+        <div className="mt-10 rounded-2xl border border-steel bg-sky/80 p-5 text-sm text-brand">
           <div className="flex items-center gap-2">
-            <Sparkles size={18} className="text-teal-700" />
+            <Sparkles size={18} className="text-brand" />
             <span className="font-semibold">Mẹo:</span>
           </div>
           <p className="mt-2 leading-6">
@@ -380,7 +379,6 @@ export default function HomePage() {
 
       <section className="page-shell">
         <div className="panel text-center py-10">
-          <p className="eyebrow">SẴN SÀNG BẮT ĐẦU?</p>
           <h2 className="mt-3 text-2xl font-bold tracking-tight">
             Đặt xe đầu tiên trong vài phút
           </h2>

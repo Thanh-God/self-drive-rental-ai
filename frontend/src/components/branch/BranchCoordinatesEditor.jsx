@@ -21,9 +21,9 @@ export default function BranchCoordinatesEditor({ coordinates, onSaved }) {
   }
   return <form className="space-y-2" aria-label={`Tọa độ chi nhánh ${coordinates.name}`} onSubmit={submit}>
     <p className="text-xs text-slate-500">{located ? `Tọa độ: ${coordinates.latitude}, ${coordinates.longitude}` : 'Chưa có tọa độ — chưa dùng được gợi ý lộ trình cho chi nhánh này.'}</p>
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="text-sm">Vĩ độ<input inputMode="decimal" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="16.0544000" /></label>
-      <label className="text-sm">Kinh độ<input inputMode="decimal" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="108.2022000" /></label>
+    <div className="branch-coordinates">
+      <label className="field">Vĩ độ<input inputMode="decimal" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="16.0544000" /></label>
+      <label className="field">Kinh độ<input inputMode="decimal" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="108.2022000" /></label>
       <button type="submit" className="btn-secondary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu tọa độ'}</button>
     </div>
     <p className="text-xs text-slate-500">Nhập tọa độ thật của chi nhánh (tối đa 7 chữ số thập phân). Để trống cả hai để xóa.</p>

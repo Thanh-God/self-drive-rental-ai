@@ -52,6 +52,12 @@ test("the summary keeps the key facts and survives a missing customer name", () 
   for (const text of ["Tóm tắt đơn", "Chưa có tên", "30/12/2026", "Hà Nội", "1.800.000", "Phiên bản 3"]) assert.ok(html.includes(text), text);
 });
 
+test("the administrator's summary has no version number and the staff one does", () => {
+  const html = renderToStaticMarkup(h(WorkHead, { booking: base, role: "ADMIN" }));
+  assert.match(html, /30\/12\/2026/);
+  assert.doesNotMatch(html, /Phiên bản/);
+});
+
 test("staff buttons and fields keep a 44px target and staff rules hold no raw teal", () => {
   const css = readFileSync(new URL("../../styles/customer.css", import.meta.url), "utf8").replace(/\r/g, "");
   assert.match(css, /\.workspace :is\(\.btn, \.btn-secondary\) \{ min-height: 44px;/);

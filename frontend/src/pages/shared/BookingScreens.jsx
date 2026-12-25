@@ -108,7 +108,7 @@ export function BookingListScreen({ area = "user", mode = "all" }) {
               </div>
               <div className="flex flex-wrap items-center gap-5">
                 <div>
-                  <strong className="text-teal-800">{money(b.total)}</strong>
+                  <strong className="text-brand">{money(b.total)}</strong>
                   <p className="text-xs text-slate-500">Tiền thuê cơ bản mẫu</p>
                 </div>
                 <Link
@@ -229,7 +229,7 @@ export function BookingDetailScreen({ area = "user" }) {
         {mainSteps.map((step, i) => (
           <li
             key={step}
-            className={`rounded-xl border p-3 text-sm ${stepIndex >= i ? "border-teal-300 bg-teal-50 text-teal-900" : "border-slate-200 bg-white text-slate-500"}`}
+            className={`rounded-xl border p-3 text-sm ${stepIndex >= i ? "border-steel bg-sky text-brand" : "border-slate-200 bg-white text-slate-500"}`}
             aria-current={step === status ? "step" : undefined}
           >
             <span className="mb-1 block text-xs">Bước {i + 1}</span>
@@ -317,7 +317,7 @@ export function BookingDetailScreen({ area = "user" }) {
             <ol className="space-y-4">
               {booking.history.map((h, i) => (
                 <li
-                  className="border-l-2 border-teal-200 pl-4 text-sm"
+                  className="border-l-2 border-steel pl-4 text-sm"
                   key={`${h.at}-${i}`}
                 >
                   <p className="font-semibold">{statusLabels[h.status]}</p>
@@ -672,7 +672,7 @@ export function DocumentScreen({ kind, area }) {
       ) : (
         <article className="panel mx-auto max-w-3xl">
           <div className="mb-6 flex flex-wrap justify-between gap-3 border-b border-slate-200 pb-5">
-            <strong className="text-2xl text-teal-800">KDrive</strong>
+            <strong className="text-2xl text-brand">KDrive</strong>
             <div>
               <p className="font-semibold">{doc.id}</p>
               <p className="text-xs text-slate-500">

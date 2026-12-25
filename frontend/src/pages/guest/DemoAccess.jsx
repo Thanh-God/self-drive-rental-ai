@@ -44,7 +44,7 @@ export default function DemoAccess({ register = false }) {
           ))}
         </div>
         <Link
-          className="mt-5 inline-block text-sm text-teal-700 underline"
+          className="mt-5 inline-block text-sm text-brand underline"
           to="/vehicles"
         >
           Tiếp tục xem xe với tư cách khách

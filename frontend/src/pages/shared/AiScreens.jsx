@@ -199,7 +199,7 @@ export function RecommendScreen() {
                 <div className="grid gap-5 sm:grid-cols-2">
                   {result.items.map((item, index) => (
                     <div key={item.vehicle.id}>
-                      <p className="mb-2 text-sm font-semibold text-teal-800">
+                      <p className="mb-2 text-sm font-semibold text-brand">
                         #{index + 1} · {item.score}/100 điểm minh họa
                       </p>
                       <VehicleCard
@@ -255,12 +255,12 @@ function Timeline({ plan }) {
           <ol className="space-y-5">
             {day.items.map((item, index) => (
               <li
-                className="border-l-2 border-teal-200 pl-5"
+                className="border-l-2 border-steel pl-5"
                 key={`${item.locationId}-${index}`}
               >
                 <div className="flex flex-wrap justify-between gap-3">
                   <h3 className="font-semibold">{item.name}</h3>
-                  <span className="text-sm text-teal-700">{item.time}</span>
+                  <span className="text-sm text-brand">{item.time}</span>
                 </div>
                 <p className="mt-1 text-sm text-slate-500">
                   {item.category} · {item.lat}, {item.lng}
@@ -533,7 +533,6 @@ export function SavedItinerariesScreen() {
         <div className="grid gap-5 sm:grid-cols-2">
           {rows.map((p) => (
             <article className="panel" key={p.id}>
-              <p className="eyebrow">HÀNH TRÌNH DEMO</p>
               <h2 className="mt-3 text-xl font-bold">{p.title}</h2>
               <p className="my-4 text-sm text-slate-500">
                 {p.start} · {p.people} người · Ngân sách nhập {money(p.budget)}

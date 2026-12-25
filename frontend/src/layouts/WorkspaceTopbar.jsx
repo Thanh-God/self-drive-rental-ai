@@ -22,7 +22,7 @@ export default function WorkspaceTopbar({ areaLabel, className = "" }) {
       ) : null}
       <Link
         to="/"
-        className="flex items-center gap-3 text-xl font-bold text-teal-800"
+        className="flex items-center gap-3 text-xl font-bold text-brand"
       >
         <Car className="h-7 w-7" />
         KDrive

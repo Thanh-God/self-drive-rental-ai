@@ -31,7 +31,7 @@ export function RefundRow({ item, run, busy, depositMethod = item.depositMethod,
   }
   return <section className="panel space-y-3" aria-label={`Yêu cầu hoàn ${item.id}`}>
     <Link to={`/admin/bookings/${item.bookingId}`}>Đơn {item.bookingId.slice(0, 8)}</Link>
-    <p><strong>{refundLabels[item.status] || 'Cần kiểm tra'}</strong> · {money(item.amount)} · {item.reason}</p>
+    <p className="text-lg"><strong>{refundLabels[item.status] || 'Cần kiểm tra'}</strong> · {money(item.amount)} · {item.reason}</p>
     <p className="text-sm">{item.customerNote ? <>Thông báo cho khách: {item.customerNote}</> : 'Chưa có thông báo cho khách — khách chỉ thấy giải thích theo loại và trạng thái hoàn.'}</p>
     <p>Nguyên nhân: {userRefundKind(item.kind)} ({item.kind || '—'})</p>
     <p>{isQr ? 'Chuyển khoản QR' : 'VNPAY Sandbox'} · Tạo lúc {refundDate(item.createdAt)}</p>
@@ -69,7 +69,7 @@ export function RefundRow({ item, run, busy, depositMethod = item.depositMethod,
         <label className="field">Tham chiếu hoàn<input required maxLength={30} value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })} /></label>
         <label className="field">Thời điểm hoàn (giờ Việt Nam)<input required type="datetime-local" step="1" value={form.transferTime} onChange={e => setForm({ ...form, transferTime: e.target.value })} /></label>
         <button className="btn-secondary" type="button" onClick={() => setForm({ ...form, transferTime: vietnamNowInput() })}>Điền thời điểm hoàn hiện tại (giờ Việt Nam)</button>
-        <label className="block"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> Đã đối chiếu tài khoản, số tiền và chứng từ hoàn</label>
+        <label className="check-line"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> Đã đối chiếu tài khoản, số tiền và chứng từ hoàn</label>
         <button className="btn" type="submit" disabled={!payment}>Xác nhận đã hoàn tiền</button>
       </form>}
     </fieldset>
@@ -175,7 +175,7 @@ export default function ApiPaymentsPage() {
   const filteredPayments = payments.filter(p => matchesPaymentSearch(p, query) && (!paymentStatus || p.status === paymentStatus));
   const filteredRefunds = refunds.filter(r => (matchesPaymentSearch(r, query) || matchesPaymentSearch(refundPayments.find(p => p.id === r.paymentId) || {}, query)) && (refundStatus === 'active' ? activeRefunds.has(r.status) : !refundStatus || r.status === refundStatus));
   const manual = payments.find(p => p.id === manualPayment);
-  return <Page title="Cọc và hoàn tiền · Sandbox" actions={<button className="btn-secondary" disabled={['sending', 'checking', 'confirming'].includes(phase)} onClick={reload}>{phase === 'unknown' ? 'Kiểm tra kết quả thao tác' : 'Tải lại'}</button>}>
+  return <Page title="Cọc và hoàn tiền (Sandbox)" actions={<button className="btn-secondary" disabled={['sending', 'checking', 'confirming'].includes(phase)} onClick={reload}>{phase === 'unknown' ? 'Kiểm tra kết quả thao tác' : 'Tải lại'}</button>}>
     <p className="mb-4">Chuyển khoản QR / VNPAY Sandbox. Duyệt, đang xử lý và đã hoàn là các trạng thái riêng.</p>
     {(error || (!snapshot && request.error)) && <Notice error>{error || request.error}</Notice>}
     {notice && <p role="status" className="mb-4">{notice}</p>}

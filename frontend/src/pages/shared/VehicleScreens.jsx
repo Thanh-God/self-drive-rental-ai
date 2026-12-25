@@ -137,14 +137,14 @@ export function VehicleListScreen() {
         <aside className="panel self-start lg:sticky lg:top-24 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
             <div className="flex items-center gap-2 font-bold text-slate-900">
-              <Filter size={18} className="text-teal-700" />
+              <Filter size={18} className="text-brand" />
               <span>Bộ lọc tìm kiếm</span>
             </div>
             {activeFilters.length > 0 ? (
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+                className="flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand hover:underline"
               >
                 <RotateCcw size={12} />
                 <span>Đặt lại</span>
@@ -262,15 +262,15 @@ export function VehicleListScreen() {
               phải sau thời gian nhận xe.
             </Notice>
           ) : datesOK ? (
-            <div className="rounded-xl border border-teal-200 bg-teal-50/80 p-3.5 text-sm text-teal-900 flex items-center justify-between flex-wrap gap-2">
+            <div className="rounded-xl border border-steel bg-sky/80 p-3.5 text-sm text-brand flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Calendar size={18} className="text-teal-700" />
+                <Calendar size={18} className="text-brand" />
                 <span>
                   Đang lọc xe khả dụng trong <strong>{rentalDays} ngày</strong>.
                   Giá dự kiến đã được tính tự động.
                 </span>
               </div>
-              <span className="text-xs font-medium text-teal-700">
+              <span className="text-xs font-medium text-brand">
                 Chi nhánh KDrive Đà Nẵng
               </span>
             </div>
@@ -286,7 +286,7 @@ export function VehicleListScreen() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-semibold text-slate-800">
                 Tìm thấy{" "}
-                <span className="text-teal-700 font-bold">
+                <span className="text-brand font-bold">
                   {vehicles.length}
                 </span>{" "}
                 xe ({availableCount} sẵn sàng)
@@ -471,11 +471,11 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
         aria-label="Breadcrumb"
         className="mb-4 flex items-center gap-2 text-xs text-slate-500"
       >
-        <Link to="/" className="hover:text-teal-700">
+        <Link to="/" className="hover:text-brand">
           Trang chủ
         </Link>
         <ChevronRight size={13} />
-        <Link to={`/vehicles?${params}`} className="hover:text-teal-700">
+        <Link to={`/vehicles?${params}`} className="hover:text-brand">
           Danh sách xe
         </Link>
         <ChevronRight size={13} />
@@ -506,7 +506,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
                       onClick={() => setActiveImageIndex(index)}
                       className={`group flex items-center gap-2.5 rounded-xl border p-1.5 text-xs font-semibold transition ${
                         isSelected
-                          ? "border-teal-600 bg-teal-50 text-teal-900 shadow-sm ring-2 ring-teal-500/20"
+                          ? "border-steel bg-sky text-brand shadow-sm ring-2 ring-brand/20"
                           : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                       }`}
                     >
@@ -560,9 +560,9 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
                 {vehicle.amenities.map((a) => (
                   <span
                     key={a}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-1.5 text-xs font-semibold text-teal-900"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-steel/80 bg-sky/70 px-3 py-1.5 text-xs font-semibold text-brand"
                   >
-                    <Check size={14} className="text-teal-700" />
+                    <Check size={14} className="text-brand" />
                     {a}
                   </span>
                 ))}
@@ -621,7 +621,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
             {attribution ? (
               <div className="mt-6 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                  <ShieldCheck size={16} className="text-teal-700" />
+                  <ShieldCheck size={16} className="text-brand" />
                   <span>Nguồn & Giấy phép sử dụng hình ảnh</span>
                 </div>
                 <p className="mt-1.5 leading-relaxed">
@@ -636,7 +636,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-teal-700 underline hover:text-teal-800"
+                    className="font-medium text-brand underline hover:text-brand"
                   >
                     {attribution.license || "CC BY-SA 4.0"}
                   </a>
@@ -646,7 +646,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
                       href={attribution.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-teal-700 underline hover:text-teal-800"
+                      className="inline-flex items-center gap-0.5 text-brand underline hover:text-brand"
                     >
                       Trang nguồn gốc <ExternalLink size={11} />
                     </a>
@@ -689,7 +689,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
               Giá thuê tự lái niêm yết
             </p>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-3xl font-bold text-teal-800">
+              <span className="text-3xl font-bold text-brand">
                 {money(vehicle.price)}
               </span>
               <span className="text-sm font-medium text-slate-500">
@@ -705,7 +705,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
           {/* BỘ CHỌN THỜI GIAN NHANH */}
           <div className="space-y-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              <Clock size={14} className="text-teal-700" />
+              <Clock size={14} className="text-brand" />
               <span>Dự tính chi phí theo lịch</span>
             </p>
 
@@ -737,7 +737,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
                   <span>Đơn giá ngày:</span>
                   <span>{money(vehicle.price)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-teal-800 border-t border-slate-200/60 pt-2">
+                <div className="flex justify-between text-sm font-bold text-brand border-t border-slate-200/60 pt-2">
                   <span>Tổng tiền thuê dự kiến:</span>
                   <span>{money(estimatedTotal)}</span>
                 </div>
@@ -747,7 +747,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
 
           {/* ĐỊA ĐIỂM NHẬN TRẢ */}
           <div className="flex items-start gap-2.5 text-xs text-slate-600">
-            <MapPin size={16} className="text-teal-700 shrink-0 mt-0.5" />
+            <MapPin size={16} className="text-brand shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-slate-800">
                 KDrive Đà Nẵng · Chi nhánh demo
@@ -785,7 +785,7 @@ function VehicleDetailContent({ vehicle, vehicleId, params, data, user }) {
           {/* ĐIỀU KHOẢN & DEMO NOTICE */}
           <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500 leading-relaxed border border-slate-100">
             <p className="font-semibold text-slate-700 flex items-center gap-1 mb-1">
-              <Info size={12} className="text-teal-700" />
+              <Info size={12} className="text-brand" />
               Lưu ý quy trình thuê xe:
             </p>
             <ul className="list-disc list-inside space-y-0.5">

@@ -1,7 +1,6 @@
 import { formatVietnamDate } from '../../utils/calendarDate';
-import AdminAreaContext from "../../context/AdminAreaContext";
 import { Link } from "react-router-dom";
-import { cloneElement, useId, useState, useContext, useEffect } from "react";
+import { cloneElement, useId, useState, useEffect } from "react";
 import { useDemo } from "../../context/DemoContext";
 import { DEMO_MODE } from "../../demo/config";
 import EmptyState from "./EmptyState";
@@ -23,12 +22,10 @@ export const toUTC = (value) => new Date(`${value.length === 10 ? value + 'T00:0
 export const dateOnly = formatVietnamDate;
 export const bookingDate = (booking, value) => booking.policyVersion === 'calendar-2026-10-17' ? dateOnly(value) : dateTime(value);
 export function Page({ title, description, children, actions }) {
-  const isAdmin = useContext(AdminAreaContext);
   return (
     <div className="page-shell">
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
-          {isAdmin ? <p className="eyebrow">{`Quản trị / ${title}`}</p> : null}
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
             {title}
           </h1>

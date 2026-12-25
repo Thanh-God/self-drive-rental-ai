@@ -241,7 +241,7 @@ export function ApiAccountsPage() {
             {accounts.length ? (
               <div className="space-y-3">
                 {accounts.map((account) => (
-                  <article className="panel" key={account.id}>
+                  <article className="admin-row" key={account.id}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h2 className="font-semibold">{account.fullName}</h2>
@@ -307,7 +307,7 @@ export function ApiAccountsPage() {
                                     </Badge>
                                     <button
                                       type="button"
-                                      className="px-1 text-sm text-red-700 underline disabled:opacity-50"
+                                      className="text-link min-h-11 px-2 text-sm text-red-700 disabled:opacity-50"
                                       aria-label={`Gỡ ${account.fullName} khỏi ${branchName}`}
                                       disabled={isBusy(account.id)}
                                       onClick={() => unassignBranch(account, branchId)}
@@ -327,7 +327,8 @@ export function ApiAccountsPage() {
                               }
                             >
                               <select
-                                className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm"
+                                aria-label={`Chi nhánh để gán cho ${account.fullName}`}
+                                className="admin-select"
                                 name="branchId"
                                 required
                                 defaultValue=""
@@ -482,7 +483,7 @@ function VehicleAmenityForm({
       </div>
 
       {notice ? (
-        <p className="text-sm font-medium text-teal-700">{notice}</p>
+        <p className="text-sm font-medium text-brand">{notice}</p>
       ) : null}
       {error ? (
         <p className="text-sm font-medium text-red-600">{error}</p>
@@ -503,7 +504,7 @@ function VehicleAmenityForm({
             >
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                className="h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
                 checked={selectedIds.has(a.id)}
                 onChange={() => toggleId(a.id)}
                 disabled={busy}
@@ -890,7 +891,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
         >
           <div className="space-y-3">
             {!fleet ? (
-              <div className="panel space-y-3" aria-label="Bộ lọc quản lý xe">
+              <div className="mb-6" aria-label="Bộ lọc quản lý xe">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Tìm kiếm xe">
                     <input
@@ -937,7 +938,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
 
             {pagedVehicles.map((vehicle) => (
               <article
-                className={fleet ? "fleet-row" : "panel space-y-4"}
+                className="fleet-row"
                 key={vehicle.id}
               >
                 <div className="min-w-0 break-words">
@@ -1045,16 +1046,11 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
           {!fleet ? (
             <div className="space-y-4">
               {form.id ? (
-                <div className="flex flex-wrap border-b border-slate-200 gap-2 pb-2" role="tablist" aria-label="Nhóm biên tập xe">
+                <div className="tab-list tab-list-wrap flex" role="tablist" aria-label="Nhóm biên tập xe">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "info"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                      activeTab === "info"
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
                     onClick={() => setActiveTab("info")}
                   >
                     Thông tin xe
@@ -1063,11 +1059,6 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "images"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                      activeTab === "images"
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
                     onClick={() => setActiveTab("images")}
                   >
                     Hình ảnh
@@ -1076,23 +1067,15 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "amenities"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                      activeTab === "amenities"
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
                     onClick={() => setActiveTab("amenities")}
                   >
                     Tiện nghi
                   </button>
                   <button type="button" role="tab" aria-selected={activeTab === "correction"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "correction" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                     onClick={() => setActiveTab("correction")}>Đính chính</button>
                   <button type="button" role="tab" aria-selected={activeTab === "transfer"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "transfer" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                     onClick={() => setActiveTab("transfer")}>Điều chuyển</button>
                   <button type="button" role="tab" aria-selected={activeTab === "documents"}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "documents" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                     onClick={() => setActiveTab("documents")}>Giấy tờ</button>
                 </div>
               ) : null}
@@ -1240,7 +1223,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       }
                     />
                   </Field>
-                  {!form.id ? <label className="flex items-start gap-2 text-sm">
+                  {!form.id ? <label className="check-line">
                     <input type="checkbox" required checked={registrationChecked} onChange={event => setRegistrationChecked(event.target.checked)} />
                     Đã đối chiếu thông số với giấy đăng ký xe
                   </label> : null}
@@ -1255,7 +1238,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                           className="btn-secondary"
                           onClick={() => setActiveTab("images")}
                         >
-                          Sang Hình ảnh →
+                          Sang Hình ảnh
                         </button>
                         <button
                           type="button"
@@ -1659,7 +1642,7 @@ export function ApiBranchesPage() {
               {!branches.length ? <p>Chưa có chi nhánh.</p> : null}
               {branches.map((branch) => (
                 <article
-                  className="panel space-y-4"
+                  className="admin-row space-y-4"
                   key={branch.id}
                 >
                   <div>
@@ -1773,7 +1756,7 @@ export function ApiBranchesPage() {
                                 Tuyến đã cấu hình
                               </div>
                             </td>
-                            <td>{money(route.fee)}</td>
+                            <td className="whitespace-nowrap">{money(route.fee)}</td>
                             <td>
                               <span className={route.enabled ? "text-emerald-700 font-medium" : "text-slate-500"}>
                                 {route.enabled ? "Đang mở" : "Đã đóng"}
@@ -1845,7 +1828,7 @@ export function ApiBranchesPage() {
                 const r = branches.find((b) => b.id === routeForm.returnBranchId);
                 if (p?.status === "INACTIVE" || r?.status === "INACTIVE") {
                   return (
-                    <div className="p-3 bg-amber-50 rounded-lg text-xs text-amber-800" role="note">
+                    <div className="notice notice-warn" role="note">
                       Lưu ý: {p?.status === "INACTIVE" ? `Chi nhánh nhận (${p.name})` : ""}
                       {p?.status === "INACTIVE" && r?.status === "INACTIVE" ? " và " : ""}
                       {r?.status === "INACTIVE" ? `Chi nhánh trả (${r.name})` : ""} đang ngừng nhận đơn mới. Cấu hình tuyến vẫn có thể lưu nhưng khách hàng chưa thể đặt chuyến qua tuyến này.
@@ -1866,7 +1849,7 @@ export function ApiBranchesPage() {
                   }
                 />
               </Field>
-              <label className="flex gap-3 text-sm">
+              <label className="check-line">
                 <input
                   type="checkbox"
                   checked={routeForm.enabled}
@@ -1947,7 +1930,7 @@ export function ApiReviewsAdminPage() {
       ) : reviews.length ? (
         <div className="space-y-3">
           {reviews.map((review) => (
-            <article className="panel" key={review.id}>
+            <article className="admin-row" key={review.id}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-semibold">

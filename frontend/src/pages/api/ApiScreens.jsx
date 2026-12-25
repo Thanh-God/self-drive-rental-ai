@@ -29,7 +29,7 @@ import AdminBookingTable from "../../components/booking/AdminBookingTable";
 import ScheduleWarnings from "../../components/booking/ScheduleWarnings";
 import { bookingStatusLabels, bookingActionLabels, licenseStatusLabels, licenseSchemeLabels, incidentKindLabels, incidentStatusLabels } from "../../utils/uiLabels";
 import { visibleBookings, workStatusLabels, vietnamDay, bookingSortLabels, adminDateFormat, adminBookingDate } from "../../utils/bookingQueue";
-import { depositPendingLabel, qrReconciliationStageLabel, qrReconciliationStages, qrReconciliationWarnings } from "../../utils/qrReconciliation";
+import { qrReconciliationStageLabel, qrReconciliationStages, qrReconciliationWarnings } from "../../utils/qrReconciliation";
 import BookingIdentity from "../../components/booking/BookingIdentity";
 import BookingProgress from "../../components/booking/BookingProgress";
 import { TripRow, TripTicket, tripGroups } from "../../components/booking/CustomerTrip";
@@ -64,7 +64,6 @@ import {
   money,
   Notice,
   Page,
-  Status,
   dateTime,
   dateOnly,
   bookingDate,
@@ -2005,18 +2004,12 @@ export function ApiBookingDetailPage({ area = "user" }) {
             {isStaff && booking.status === "IN_PROGRESS" ? (
               <p className="mb-4"><Link className="btn-secondary" to="/staff/handover?group=delivered">Xem danh sách Đã bàn giao</Link></p>
             ) : null}
-            {area === "staff" ? <WorkHead booking={booking} /> : null}
-            {isUser ? null : <>
-            {area === "staff" ? null : <div className="mb-5 flex items-center gap-3">
-              <Status status={booking.status} />
-              {booking.status === 'PENDING' && booking.deposit?.required ? <span>{depositPendingLabel(booking, currentUser?.role)}</span> : null}
-            </div>}
-            {booking.status === "PENDING" && booking.expiresAt && !booking.deposit?.required ? (
+            {isUser ? null : <WorkHead booking={booking} role={area === "admin" ? "ADMIN" : "STAFF"} />}
+            {!isUser && booking.status === "PENDING" && booking.expiresAt && !booking.deposit?.required ? (
               <p className="mb-5 text-sm text-amber-800">
                 Yêu cầu giữ lịch đến {area === "admin" ? adminDateFormat(booking.expiresAt, { withTime: true }) : dateTime(booking.expiresAt)}.
               </p>
             ) : null}
-            </>}
             {error ? <Notice error>{error}</Notice> : null}
             <ScheduleWarnings booking={booking} area={area} />
             {area === "user" && contractBlocksHandover ? (
@@ -2190,7 +2183,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                               <dl className="grid gap-3 text-sm">
                                 <div>
                                   <dt className="text-slate-500">Số GPLX</dt>
-                                  <dd className="mt-1 font-semibold font-mono">
+                                  <dd className="mt-1 font-semibold">
                                     {license.licenseNumber}
                                   </dd>
                                 </div>

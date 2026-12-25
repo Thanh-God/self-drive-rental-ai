@@ -143,10 +143,9 @@ export default function ApiLocationsPage() {
 
   return (
     <Page title="Điểm du lịch" description="Quản lý địa điểm, tọa độ và thông tin phục vụ hành trình.">
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Nhóm dữ liệu địa điểm">
+      <div className="tab-list flex" role="tablist" aria-label="Nhóm dữ liệu địa điểm">
         <button
           aria-selected={activeTab === "locations"}
-          className={activeTab === "locations" ? "btn" : "btn-secondary"}
           onClick={() => setActiveTab("locations")}
           role="tab"
           type="button"
@@ -155,7 +154,6 @@ export default function ApiLocationsPage() {
         </button>
         <button
           aria-selected={activeTab === "categories"}
-          className={activeTab === "categories" ? "btn" : "btn-secondary"}
           onClick={() => setActiveTab("categories")}
           role="tab"
           type="button"

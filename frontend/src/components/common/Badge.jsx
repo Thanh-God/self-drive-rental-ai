@@ -7,7 +7,7 @@ export default function Badge({ children, tone = "neutral", className = "" }) {
     info: "bg-blue-100 text-blue-800",
     rental: "bg-violet-100 text-violet-800",
     returned: "bg-slate-200 text-slate-700",
-    brand: "bg-teal-100 text-teal-800",
+    brand: "bg-sky text-brand",
   };
 
   return (
