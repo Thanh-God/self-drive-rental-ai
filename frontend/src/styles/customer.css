@@ -62,7 +62,7 @@
 /* The heading takes the focus after a page change so it is read out; it is not a control, so no ring. */
 .urban-shell h1[tabindex="-1"]:focus-visible { outline: none; }
 /* Date fields move the focus to their inner day, month and year parts, where :focus-visible stops matching. */
-.urban-shell.urban-shell :where(:focus-visible, input[type="date"]:focus, input[type="date"]:focus-within) { outline: 3px solid var(--c-accent); outline-offset: 3px; }
+.urban-shell.urban-shell :where(:focus-visible, input:is([type="date"], [type="time"], [type="datetime-local"]):focus, input:is([type="date"], [type="time"], [type="datetime-local"]):focus-within) { outline: 3px solid var(--c-accent); outline-offset: 3px; }
 .urban-shell :is(h1, h2, h3) { color: var(--c-heading); font-stretch: 125%; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
 .urban-shell .page-shell { max-width: 1280px; padding: 48px 20px 88px; }
 .urban-shell .page-shell > div:first-child h1, .page-title { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.08; }
@@ -333,6 +333,183 @@
   .trip-starter { padding: 24px 18px; }
   .trip-starter-grid { gap: 14px 12px; }
   .trip-starter input[type="date"] { padding-inline: 8px; }
+}
+
+/* Status, tabs and small rows shared by the paperwork pages */
+.urban-shell .badge { padding: 4px 10px; border-radius: 4px; background: var(--color-sky); color: var(--color-night); }
+.urban-shell .badge[data-tone="warning"] { background: var(--color-action-soft); }
+.urban-shell .badge[data-tone="info"] { background: #cfe0ec; color: #123a55; }
+.urban-shell .badge[data-tone="rental"] { background: var(--color-night); color: #ffffff; }
+.urban-shell .badge[data-tone="success"] { background: #d3eadc; color: #14492f; }
+.urban-shell .badge[data-tone="danger"] { background: #ffeceb; color: #8a1325; }
+.urban-shell .night .badge[data-tone="rental"] { background: var(--color-sky); color: var(--color-night); }
+.urban-shell .tab-list { flex-wrap: nowrap; gap: 32px; margin-bottom: 32px; padding: 0; overflow-x: auto; border-bottom: 1px solid var(--c-line); }
+.urban-shell .tab-list [role="tab"] { flex-shrink: 0; min-height: 52px; padding: 12px 0; background: transparent; border: solid transparent; border-width: 3px 0; border-radius: 0; color: var(--c-muted); font-size: 17px; }
+.urban-shell .tab-list [aria-selected="true"] { color: var(--c-heading); border-bottom-color: var(--c-accent); }
+.urban-shell .tab-list [role="tab"]:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .urban-shell .tab-list [role="tab"]:hover { background: transparent; color: var(--c-heading); } }
+.urban-shell [role="tabpanel"]:focus-visible { outline-offset: 8px; }
+.urban-shell .page-shell .text-sm { font-size: 16px; line-height: 1.55; }
+.urban-shell .page-shell :is(.border-t, .border-b, .border-l-2) { border-color: var(--c-line); }
+.urban-shell .page-shell .panel > h2 { font-size: 22px; }
+.urban-shell .page-shell :is(.panel, .plan-form) h3 { font-size: 18px; }
+.urban-shell .page-shell summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.urban-shell .page-shell :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--color-night); }
+.check-line { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; font-size: 16px; line-height: 1.5; cursor: pointer; }
+.receipt > div { display: flex; justify-content: space-between; gap: 4px 24px; padding: 10px 0; border-top: 1px solid var(--c-line); font-size: 16px; }
+.receipt > div:first-child { border-top: 0; }
+.receipt dd { flex: none; max-width: 62%; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.receipt .receipt-total dt { font-weight: 600; }
+.receipt .receipt-total { flex-wrap: wrap; align-items: baseline; border-top: 2px solid var(--c-heading); }
+.receipt .receipt-total dd { max-width: 100%; font-size: 28px; line-height: 1.2; white-space: nowrap; }
+.rental-step { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 12px; border-radius: 50%; background: var(--color-night); color: #ffffff; font-size: 16px; font-stretch: 100%; letter-spacing: 0; vertical-align: 2px; }
+.urban-shell .rental-send-heading { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--c-line); font-size: 22px; }
+.booking-quote-warning, .license-readiness { display: flex; gap: 12px; font-size: 16px; }
+.booking-quote-warning svg { flex: none; margin-top: 2px; }
+.license-readiness { padding-top: 20px; border-top: 1px solid var(--c-line); }
+.license-readiness > svg { flex: none; }
+.license-readiness-success > svg { color: #1f7a4d; }
+.license-readiness-error > :is(svg, div > p:first-child) { color: var(--c-error); }
+
+.urban-shell .page-shell :is(.text-amber-700, .text-amber-800):not(.badge) { color: var(--c-heading); font-weight: 600; }
+.urban-shell .page-shell :is(.bg-slate-50, .bg-emerald-50) { padding: 12px 14px; background: var(--color-sky); border: 0; border-radius: 6px; color: var(--c-heading); }
+.urban-shell .page-shell .field small { font-size: 14px; color: var(--c-muted); }
+.urban-shell .calendar-field button { min-width: 44px; min-height: 44px; }
+
+/* Request a booking */
+.booking-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px 40px; align-items: start; }
+.booking-car { grid-column: 2; grid-row: 1; position: sticky; top: 100px; }
+.booking-layout > div { grid-column: 1; grid-row: 1; min-width: 0; }
+.booking-car .vehicle-visual { height: auto; aspect-ratio: 3 / 2; border-radius: 10px; }
+.booking-car h2 { margin-top: 20px; font-size: 30px; }
+.booking-car p { margin-top: 4px; color: var(--c-muted); }
+.booking-car dl { margin-top: 20px; }
+.booking-car dl > div { display: grid; grid-template-columns: 110px 1fr; padding: 14px 0; border-top: 1px solid var(--c-line); }
+.booking-car dt { color: var(--c-muted); }
+.booking-car dd { overflow-wrap: anywhere; }
+.booking-car dd strong { display: block; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* My bookings */
+.urban-shell .urban-filter { padding: 0; background: none; border: 0; }
+.trip-group { margin-top: 40px; }
+.trip-group > h2 { margin-bottom: 20px; font-size: 26px; }
+.trip-row { display: grid; grid-template-columns: 264px minmax(0, 1fr) auto; gap: 28px; align-items: center; min-height: 0; padding: 24px 0; border-top: 1px solid var(--c-line); }
+.trip-row .vehicle-visual { height: auto; aspect-ratio: 3 / 2; }
+.trip-row-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 16px; }
+.trip-row h3 { margin-top: 12px; font-size: 26px; }
+.trip-row-dates { margin-top: 6px; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trip-row .trip-row-id { margin-top: 8px; font-size: 14px; color: var(--c-muted); overflow-wrap: anywhere; }
+.trip-row-side { display: grid; gap: 10px; min-width: 200px; }
+.trip-row-side strong { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* One booking */
+.trip-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); overflow: hidden; border-radius: 10px; }
+.trip-ticket .vehicle-visual { height: 100%; min-height: 340px; border-radius: 0; }
+.trip-ticket .vehicle-visual img { position: absolute; inset: 0; }
+.trip-ticket .vehicle-visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #17232e00 62%, var(--color-night)); pointer-events: none; }
+.trip-ticket-body { padding: 36px 40px 32px; }
+.trip-ticket-now { margin-top: 18px; color: #ffffff; font-size: 28px; font-stretch: 115%; font-weight: 600; line-height: 1.25; }
+.trip-ticket-next { max-width: 56ch; margin-top: 8px; }
+.trip-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--c-line); }
+.trip-ends dt { color: var(--c-muted); }
+.trip-ends strong { display: block; color: #ffffff; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trip-ends span { display: flex; align-items: flex-start; gap: 6px; }
+.trip-ends svg { flex: none; margin-top: 5px; }
+.urban-shell .booking-identity { margin: 16px 0 28px; font-size: 14px; color: var(--c-muted); }
+.urban-shell .booking-identity .btn-secondary { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+.booking-columns { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+.booking-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.booking-stack:not(:has(> *)) { display: none; }
+.booking-stack > * { margin: 0; }
+.urban-shell .booking-stack .panel .panel { padding: 16px 0 0; background: none; border: solid var(--c-line); border-width: 1px 0 0; border-radius: 0; }
+.urban-shell .panel-ask { border: 2px solid var(--c-heading); }
+.policy-panel > section { margin: 0; }
+@media (min-width: 640px) {
+  .urban-shell .deposit-dates { grid-template-columns: repeat(3, 1fr); padding: 14px 0; border-block: 1px solid var(--c-line); }
+}
+.deposit-dates dt { color: var(--c-muted); }
+.urban-shell .deposit-dates dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.booking-stack .empty-state { align-items: flex-start; padding: 0; background: none; border: 0; text-align: left; }
+.booking-stack .empty-state-icon { display: none; }
+.urban-shell .booking-stack .empty-state h2 { font: inherit; font-size: 16px; font-stretch: 100%; letter-spacing: 0; }
+.booking-stack [aria-label="Lịch thanh toán"] dl > div { flex-wrap: nowrap; }
+.booking-stack [aria-label="Lịch thanh toán"] dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.document-logo { color: var(--c-heading); }
+
+/* Profile */
+.profile-notices { display: grid; gap: 20px; margin-bottom: 32px; }
+.profile-notices:not(:has(.panel)) { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 20px; color: var(--c-muted); }
+.profile-form, .profile-photos > section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 20px 56px; align-items: start; }
+.profile-form > div:first-child > h2, .urban-shell .page-shell .profile-photos h3 { font-size: 24px; }
+.profile-form > div:first-child > p { margin-top: 8px; color: var(--c-muted); }
+.profile-photos { padding-top: 32px; border-top: 1px solid var(--c-line); }
+.profile-photos > section > * { grid-column: 2; margin: 0; }
+.profile-photos > section > h3 { grid-column: 1; grid-row: 1; }
+.profile-photos .btn-secondary { justify-self: start; }
+
+/* Sightseeing plans */
+.plan-layout { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 32px 48px; align-items: start; }
+.plan-form > header { margin-bottom: 24px; }
+.plan-form > header h2 { font-size: 26px; }
+.plan-form > header p { margin-top: 8px; color: var(--c-muted); }
+.plan-form .field small { font-size: 14px; color: var(--c-muted); }
+.plan-form .btn { width: 100%; margin-top: 8px; }
+.plan-more { border-top: 1px solid var(--c-line); }
+.plan-more > :not(summary) { margin-top: 16px; }
+.plan-empty > svg { color: var(--c-muted); }
+.plan-empty h2 { margin-top: 12px; font-size: 26px; }
+.plan-empty p { max-width: 52ch; margin-top: 8px; font-size: 18px; }
+.plan-how { max-width: 72ch; border-block: 1px solid var(--c-line); }
+.plan-how ul { padding-bottom: 20px; }
+.plan-name { flex: 1 1 220px; min-width: 0; min-height: 48px; padding: 0 12px; background: var(--c-field); border: 1px solid var(--c-control); border-radius: 6px; font-size: 16px; }
+.plan-summary { font-size: 24px; }
+.plan-line { margin: 24px 0 0 18px; border-left: 2px solid var(--c-line); }
+.plan-line > li { position: relative; padding: 0 0 20px 36px; }
+.plan-line > li:last-child { padding-bottom: 0; }
+.plan-mark { position: absolute; left: -19px; top: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-night); color: #ffffff; font-size: 16px; font-weight: 600; }
+.plan-mark.is-quiet { background: var(--c-surface); border: 2px solid var(--c-line); color: var(--c-text); }
+.plan-time { color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.urban-shell .page-shell .plan-line :is(h2, h3) { margin: 2px 0 4px; font-size: 21px; }
+.plan-leg { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--c-muted); }
+.plan-leg svg { flex: none; }
+.plan-list > li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 8px 28px; align-items: center; padding: 24px 0; border-top: 1px solid var(--c-line); }
+.plan-list-date { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan-list h2 { font-size: 24px; overflow-wrap: anywhere; }
+.plan-list h2 + p { margin-top: 4px; color: var(--c-muted); }
+.plan-saved { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px 48px; align-items: start; }
+.plan-saved dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--c-line); }
+.plan-saved dt { color: var(--c-muted); }
+.plan-saved dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .booking-layout, .booking-columns, .plan-layout, .plan-saved { grid-template-columns: minmax(0, 1fr); }
+  .booking-layout > :is(div, aside) { grid-column: 1; grid-row: auto; }
+  .booking-car { position: static; display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; align-items: center; }
+  .booking-car h2 { margin-top: 0; font-size: 24px; }
+  .booking-car .vehicle-visual span { display: none; }
+  .booking-car dl { display: none; }
+  .trip-row { grid-template-columns: 200px minmax(0, 1fr); }
+  .trip-row-side { grid-column: 1 / -1; grid-template-columns: 1fr auto auto; align-items: center; }
+  .trip-row-side strong { text-align: left; }
+}
+@media (max-width: 760px) {
+  .trip-ticket { grid-template-columns: minmax(0, 1fr); }
+  .trip-ticket .vehicle-visual { height: 210px; min-height: 0; }
+  .trip-ticket .vehicle-visual::after { background: linear-gradient(#17232e00 55%, var(--color-night)); }
+  .trip-ticket-body { padding: 20px 20px 24px; }
+  .trip-ticket-now { font-size: 24px; }
+  .trip-ends { gap: 16px; }
+  .trip-ends strong { font-size: 20px; }
+  .trip-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .urban-shell .urban-filter { grid-template-columns: 1fr 1fr; }
+  .urban-shell .urban-filter > :first-child { grid-column: 1 / -1; }
+  .trip-row-side { grid-template-columns: 1fr 1fr; }
+  .trip-row-side strong { grid-column: 1 / -1; }
+  .trip-row-side .btn:last-child { grid-column: 1 / -1; }
+  .profile-form, .profile-photos > section { grid-template-columns: minmax(0, 1fr); }
+  .profile-photos > section > :is(*, h3) { grid-column: 1; grid-row: auto; }
+  .plan-list > li { grid-template-columns: minmax(0, 1fr); }
+  .urban-shell .tab-list { gap: 24px; }
 }
 
 /* Sign in, register, verify email */

@@ -87,7 +87,7 @@ test("Urban own booking card retains API status, VND/date/branch and actual deta
   client.defaults.adapter = async (config) => response(config, [{ id: "bk1", vehicleName: "Toyota Vios", status: "CONFIRMED", startAt: "2026-11-01T00:00:00Z", endAt: "2026-11-02T00:00:00Z", pickupName: "Đà Nẵng", returnName: "Hà Nội", total: 650000 }]);
   const { element } = await mount(() => createElement(MemoryRouter, null, createElement(BookingList, { area: "user" })), {});
   assert.ok(element.querySelector(".urban-booking-card"));
-  assert.ok(element.textContent.includes("Toyota Vios")); assert.ok(element.textContent.includes("650.000")); assert.ok(element.textContent.includes("Đà Nẵng → Hà Nội"));
+  assert.ok(element.textContent.includes("Toyota Vios")); assert.ok(element.textContent.includes("650.000")); assert.ok(element.textContent.includes("Nhận tại Đà Nẵng, trả tại Hà Nội"));
   assert.equal(element.querySelector('a').getAttribute("href"), "/user/bookings/bk1");
 });
 test("Staff handover list keeps operational action and does not use customer card selector", async () => {

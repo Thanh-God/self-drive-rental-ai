@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, RotateCcw, Send, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, Minus, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { DEMO_MODE } from '../../demo/config';
 import { useApiData } from '../../hooks/useApiData';
 import { QUALITY_TAGS, sendChat } from '../../api/assistantChat';
@@ -28,28 +28,28 @@ export function cardReasons(card, criteria) {
   const reasons = [];
   if (card.reasonCodes.includes('MODEL_MATCH')) reasons.push('Đúng mẫu bạn hỏi');
   if (card.reasonCodes.includes('SIMILAR_MODEL')) reasons.push('Mẫu đang có tại KDrive');
-  if (card.reasonCodes.includes('DAY_AVAILABLE')) reasons.push('Còn trống ngày nhận · giá thuê 1 ngày');
-  if (card.reasonCodes.includes('GROUP_OPTION')) reasons.push(`Một xe trong phương án thuê nhiều xe · ${card.seats} chỗ`);
+  if (card.reasonCodes.includes('DAY_AVAILABLE')) reasons.push('Còn trống ngày nhận, giá thuê 1 ngày');
+  if (card.reasonCodes.includes('GROUP_OPTION')) reasons.push(`Một xe trong phương án thuê nhiều xe, ${card.seats} chỗ`);
   else if (Number.isInteger(criteria?.passengers) && card.seats >= criteria.passengers) reasons.push(`Đủ chỗ cho ${criteria.passengers} người`);
   if (card.reasonCodes.includes('WITHIN_TOTAL_BUDGET')) reasons.push('Trong tổng ngân sách');
   if (card.reasonCodes.includes('WITHIN_DAILY_BUDGET')) reasons.push('Trong ngân sách mỗi ngày');
   if (card.reasonCodes.includes('TRANSMISSION_MATCH')) reasons.push('Khớp hộp số ưu tiên');
   const quality = qualityMatches(card);
   if (quality.length) reasons.push(`Có: ${quality.join(', ')}`);
-  return reasons.join(' · ');
+  return reasons.join('. ');
 }
 
 /** C-ITIN-CHAT2: a sightseeing answer opens "Lập hành trình" with the branch, day, hours and first stop it read. */
 export function ChatItineraryLink({ itinerary }) {
   return <div className="assistant-options assistant-route-places">
-    <Link to={planTabLink(itinerary)}>Mở Gợi ý lộ trình để chỉnh và xem trước <span aria-hidden="true">↗</span></Link>
+    <Link to={planTabLink(itinerary)}>Mở Gợi ý lộ trình để chỉnh và xem trước <ArrowUpRight size={18} aria-hidden="true" /></Link>
   </div>;
 }
 
 /** P7b: the places along a route are listed in the reply; this opens the trip route tab with both branches filled in. */
 export function ChatRoutePlaces({ routePlaces }) {
   return <div className="assistant-options assistant-route-places">
-    <Link to={routeTabLink(routePlaces)}>Mở lộ trình chuyến đi <span aria-hidden="true">↗</span></Link>
+    <Link to={routeTabLink(routePlaces)}>Mở lộ trình chuyến đi <ArrowUpRight size={18} aria-hidden="true" /></Link>
     {routePlaces.attribution && <p className="assistant-sources">Bản đồ: {routePlaces.attribution}</p>}
   </div>;
 }
@@ -63,12 +63,12 @@ function ChatCards({ cards, criteria }) {
       <h4>{card.vehicleName}</h4>
       <strong>{money(card.dailyPrice ?? card.total)}{card.dailyPrice != null ? '/ngày' : ''}</strong>
       <span className="assistant-total">{card.dailyPrice != null
-        ? criteria?.budgetPeriod === 'DAILY' ? 'Giá tham khảo · trong ngân sách mỗi ngày'
+        ? criteria?.budgetPeriod === 'DAILY' ? 'Giá tham khảo, trong ngân sách mỗi ngày'
           : card.affordableDays != null ? `Ngân sách đủ khoảng ${card.affordableDays} ngày tiền thuê` : 'Giá niêm yết tham khảo'
-        : `Tổng tiền thuê và phí tuyến · ${card.rentalDays} ngày`}</span>
-      {card.dailyPrice != null && <p>Chưa kiểm tra lịch trống · chưa gồm phí tuyến</p>}
+        : `Tổng tiền thuê và phí tuyến, ${card.rentalDays} ngày`}</span>
+      {card.dailyPrice != null && <p>Chưa kiểm tra lịch trống, chưa gồm phí tuyến</p>}
       {cardReasons(card, criteria) && <p>{cardReasons(card, criteria)}</p>}
-      <Link to={`/vehicles/${encodeURIComponent(card.vehicleId)}${suffix}`}>Xem xe <span aria-hidden="true">↗</span></Link>
+      <Link to={`/vehicles/${encodeURIComponent(card.vehicleId)}${suffix}`}>Xem xe <ArrowUpRight size={18} aria-hidden="true" /></Link>
     </article>)}
     <Link className="assistant-all" to={`/vehicles${suffix}`}>Tìm thêm xe theo chuyến đi</Link>
   </div>;
@@ -202,7 +202,7 @@ export default function AssistantChat({ visible }) {
                 {m.cards?.length > 0 && <ChatCards cards={m.cards} criteria={m.criteria} />}
                 {m.routePlaces && <ChatRoutePlaces routePlaces={m.routePlaces} />}
                 {m.itinerary && <ChatItineraryLink itinerary={m.itinerary} />}
-                {m.citations?.length > 0 && <p className="assistant-sources">Nguồn: {m.citations.map(c => c.title).join(' · ')}</p>}
+                {m.citations?.length > 0 && <p className="assistant-sources">Nguồn: {m.citations.map(c => c.title).join('; ')}</p>}
                 {m.options?.length > 0 && <div className="assistant-options" role="group" aria-label={m.intent === 'CLARIFY' ? 'Chọn câu hỏi' : 'Có phải bạn muốn hỏi'}>
                   {m.intent !== 'CLARIFY' && <p>Có phải bạn muốn hỏi:</p>}
                   {m.options.map(o => <button key={o.id} type="button" disabled={busy} onClick={() => send(o.title, false, o.id)}>{o.title}</button>)}

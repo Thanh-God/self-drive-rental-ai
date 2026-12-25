@@ -184,10 +184,10 @@ export default function BookingDeposit({ booking, role, assignedPickup, reload, 
 
   return <section className="panel mb-5">
     <h2 className="mb-3 text-lg font-semibold">
-      Cọc giữ chỗ {isQr ? '· Chuyển khoản QR' : isVnpay ? '· VNPAY Sandbox' : ''}
+      Cọc giữ chỗ {isQr ? '(chuyển khoản QR)' : isVnpay ? '(VNPAY Sandbox)' : ''}
     </h2>
     {isQr && <p className="text-slate-700">Nhân viên chi nhánh nhận đối soát khoản chuyển khoản trước khi xác nhận đơn.</p>}
-    <p>Cọc: <strong>{money(deposit?.amount)}</strong> · Còn lại: {money(booking.total - deposit?.amount)}</p>
+    <p>Cọc: <strong>{money(deposit?.amount)}</strong>, còn lại: {money(booking.total - deposit?.amount)}</p>
     {userQrStatus ? <section className="mt-2" aria-label="Tình trạng cọc của bạn">
       <p className="font-medium" aria-live="polite">Tình trạng cọc: {userQrStatus.label}</p>
       <p className="mt-1 text-sm">{userQrStatus.message}</p>
@@ -200,7 +200,7 @@ export default function BookingDeposit({ booking, role, assignedPickup, reload, 
       </div>}
     </section> : <p>{deposit?.txnRef ? 'Đã ghi nhận cọc cho đơn' : booking.status !== 'PENDING' ? 'Đơn không còn chờ đóng cọc. Xem tình trạng thu/hoàn bên dưới.' :
       reportedAt ? 'Khách đã báo · Chờ đối soát' : depositApproved ? 'Chờ đóng cọc' : 'Chờ kiểm tra hồ sơ'}</p>}
-    <dl className="mt-3 grid gap-2 text-sm" aria-label="Các mốc thời hạn cọc">
+    <dl className="deposit-dates mt-3 grid gap-2 text-sm" aria-label="Các mốc thời hạn cọc">
       {!depositApproved ? <div><dt>Hạn chờ kiểm tra hồ sơ</dt><dd>{date(booking.expiresAt)}</dd></div> : <>
         <div><dt>Hạn đóng cọc</dt><dd>{date(depositDue)}</dd></div>
         <div><dt>Hạn nhân viên đối soát</dt><dd>{date(deposit.reviewDueAt)}</dd></div>
@@ -322,7 +322,7 @@ export default function BookingDeposit({ booking, role, assignedPickup, reload, 
     {request.error ? <Notice error>{request.error}<button className="btn-secondary" onClick={request.reload}>Tải lại</button></Notice> : null}
 
     {data?.payments?.map(p => <div key={p.id} className="mt-2 panel">
-      <p className="font-medium">Giao dịch {p.id.slice(0, 8)} · {money(p.amount)} · {paymentLabels[p.status] || 'Cần kiểm tra'}</p>
+      <p className="font-medium">Giao dịch {p.id.slice(0, 8)}: {money(p.amount)}, {paymentLabels[p.status] || 'Cần kiểm tra'}</p>
       {p.appliedAmount !== undefined && <p className="text-sm">Đã áp dụng: {money(p.appliedAmount)} / {money(p.amount)}</p>}
       {p.providerTransaction && <p className="text-sm">Tham chiếu: {p.providerTransaction}</p>}
       {p.transferTime && <p className="text-sm">Thời điểm chuyển: {date(p.transferTime)}</p>}

@@ -166,7 +166,7 @@ test('TS7 grouped question, budget catalog and grounded no-match reason render t
  await respond(take('/ai/chat'),reply('Giá tham khảo. Chưa kiểm tra lịch trống.',{intent:'SEARCH_VEHICLES',criteria:{budgetVndTotal:3000000,budgetPeriod:'TOTAL',askedField:'pickupDate'},missing:['pickupDate','returnDate','pickupBranchId'],cards:[catalog]}));
  assert.match(c.textContent,/650.000.*\/ngày/);
  assert.match(c.textContent,/Ngân sách đủ khoảng 4 ngày tiền thuê/);
- assert.match(c.textContent,/Chưa kiểm tra lịch trống · chưa gồm phí tuyến/);
+ assert.match(c.textContent,/Chưa kiểm tra lịch trống, chưa gồm phí tuyến/);
  assert.equal(c.querySelector('.assistant-chat-cards article a').getAttribute('href'),'/vehicles/v1');
  await send('Nhận và trả tại Đà Nẵng từ 22/12/2026 đến 26/12/2026');
  const request=take('/ai/chat');assert.equal(JSON.parse(request.config.data).criteria.budgetPeriod,'TOTAL');
@@ -182,7 +182,7 @@ test('DEMO-W6 a question still asking for the trip may carry the cars free on th
  await send('tôi dự định nhận xe ngày 10/12');
  await respond(take('/ai/chat'),reply('Ngày 10/12/2026 còn 1 xe trống ở KDrive Đà Nẵng. Bạn cho mình ngày trả xe nhé?',{intent:'ASK_MISSING',criteria:asked,missing:['returnDate'],cards:[day]}));
  assert.equal(c.querySelector('[role="alert"]'),null);
- assert.match(c.querySelector('.assistant-chat-cards article').textContent,/Còn trống ngày nhận · giá thuê 1 ngày/);
+ assert.match(c.querySelector('.assistant-chat-cards article').textContent,/Còn trống ngày nhận, giá thuê 1 ngày/);
  assert.ok(bubbles().some(b=>b.includes('Bạn cho mình ngày trả xe')));
  const model={...card('x1',850000),vehicleName:'Mitsubishi Xpander',seats:7,rentalDays:1,rentalTotal:850000,total:850000,dailyPrice:850000,affordableDays:null,reasonCodes:['CATALOG_PRICE','MODEL_MATCH']};
  await send('KDrive có Xpander không');
@@ -233,8 +233,8 @@ test('C4.2 vehicle cards show backend totals, reasons and trip links; earlier ca
  assert.equal(articles.length,2);
  assert.match(articles[0].textContent,/Gợi ý đầu tiên/);
  assert.match(articles[0].textContent,/Xe v3/);assert.match(articles[0].textContent,/2\.400\.000/);
- assert.match(articles[0].textContent,/Tổng tiền thuê và phí tuyến · 4 ngày/);
- assert.match(articles[0].textContent,/Đủ chỗ cho 4 người · Trong tổng ngân sách · Khớp hộp số ưu tiên/);
+ assert.match(articles[0].textContent,/Tổng tiền thuê và phí tuyến, 4 ngày/);
+ assert.match(articles[0].textContent,/Đủ chỗ cho 4 người\. Trong tổng ngân sách\. Khớp hộp số ưu tiên/);
  const link=articles[1].querySelector('a').getAttribute('href');
  assert.match(link,/^\/vehicles\/v1\?/);for(const part of ['start=2100-10-22','end=2100-10-26','pickupBranchId=dn','returnBranchId=hn'])assert.match(link,new RegExp(part));
  assert.equal(new URL(link,'http://localhost').searchParams.has('budget'),false,'chat rental budget is not the catalog total including fees');
@@ -251,7 +251,7 @@ test('C4.2 incomplete criteria give plain links; citations show their titles',as
  await mount();await open();
  await send('Có phải đặt cọc không?');
  await respond(take('/ai/chat'),reply('KDrive dùng cọc giữ chỗ 30%.',{citations:[{id:'K-B07',title:'Có phải đặt cọc không?'},{id:'K-E02',title:'Hủy đơn có được hoàn tiền không?'}]}));
- assert.equal(c.querySelector('.assistant-sources').textContent,'Nguồn: Có phải đặt cọc không? · Hủy đơn có được hoàn tiền không?');
+ assert.equal(c.querySelector('.assistant-sources').textContent,'Nguồn: Có phải đặt cọc không?; Hủy đơn có được hoàn tiền không?');
  assert.equal(c.querySelector('.assistant-sources a'),null,'sources are text, not internal links');
  await send('Tìm xe');
  await respond(take('/ai/chat'),found([card('v2',2000000)],{...trip,budgetVndTotal:null}));
@@ -361,7 +361,7 @@ test('RT-CHAT-MODEL-SEATS the model asked for is carried back; model and group-p
  await respond(take('/ai/chat'),found(largest,{...trip,passengers:8,budgetVndTotal:null}));
  const articles=[...c.querySelectorAll('.assistant-chat-cards')].at(-1).querySelectorAll('article');
  assert.equal(articles.length,2);
- assert.match(articles[0].textContent,/Một xe trong phương án thuê nhiều xe · 7 chỗ/);
+ assert.match(articles[0].textContent,/Một xe trong phương án thuê nhiều xe, 7 chỗ/);
  assert.doesNotMatch(articles[0].textContent,/Đủ chỗ cho 8 người/,'a 7-seater is never shown as seating 8');
 });
 

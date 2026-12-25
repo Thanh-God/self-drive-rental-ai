@@ -154,7 +154,7 @@ test('Booking lists omit explanatory hints for every account and retain calendar
   const c=await mount(mode,'/',area);
   assert.doesNotMatch(c.textContent,/Đơn mới tạo được hiển thị trước|Lọc theo|Tất cả không giới hạn ngày/);
   assert.ok([...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách'));
-  await select(selectField(c,'Hàng đợi'),'date');
+  await select(selectField(c,area==='user'?'Ngày tạo đơn':'Hàng đợi'),'date');
   assert.ok(c.querySelector('input[type="date"]'));
   assert.doesNotMatch(c.textContent,/Đây là bộ lọc danh sách/);
  }

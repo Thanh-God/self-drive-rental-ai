@@ -58,12 +58,13 @@ export function ClaimActions({ incident, area, onChange }) {
 
 export function MyCompensationClaims() {
   const request = useApiData("/incidents/my-claims");
-  return <section className="panel mb-5 space-y-3" aria-label="Yêu cầu bồi thường của tôi">
-    <h2 className="text-lg font-semibold">Yêu cầu bồi thường</h2>
+  const empty = !request.loading && !request.error && !request.data?.claims?.length && !(request.data?.debt?.count > 0);
+  return <section className={empty ? "is-empty" : "panel space-y-3"} aria-label="Yêu cầu bồi thường của tôi">
+    <h2 className={empty ? "sr-only" : "text-lg font-semibold"}>Yêu cầu bồi thường</h2>
     {request.loading ? <p role="status">Đang tải yêu cầu bồi thường...</p> : request.error ? <Notice error>{request.error}<button className="btn-secondary" onClick={request.reload}>Thử tải lại bồi thường</button></Notice> : <>
       {request.data?.debt?.count > 0 ? <Notice error>Tài khoản có công nợ: {request.data.debt.count} khoản quá hạn, tổng {money(request.data.debt.total)}. Cần trả hoặc được miễn trước khi đặt đơn mới.</Notice> : null}
-      {request.data?.claims?.length ? request.data.claims.map(({ incident, vehicleName, vehicleId }) => <article key={incident.id} className="rounded-xl border p-4">
-        <p>{vehicleName || vehicleId} · <Link to={`/user/bookings/${encodeURIComponent(incident.bookingId)}`}>Đơn {incident.bookingId}</Link></p>
+      {request.data?.claims?.length ? request.data.claims.map(({ incident, vehicleName, vehicleId }) => <article key={incident.id} className="border-t pt-4">
+        <p>{vehicleName || vehicleId}, <Link className="text-link" to={`/user/bookings/${encodeURIComponent(incident.bookingId)}`}>Đơn {incident.bookingId}</Link></p>
         <p>{incidentStatusLabels[incident.status] || "Chưa xác định"}</p>
         <ClaimDetails incident={incident} />
       </article>) : <p>Chưa có yêu cầu bồi thường.</p>}

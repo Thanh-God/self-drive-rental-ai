@@ -15,7 +15,7 @@ export default function ContractAcceptance({ bookingId, acceptance, canAccept, o
 
   if (acceptance.acceptedAt) {
     return (
-      <p className="mt-5 text-sm font-medium text-teal-800" data-testid="contract-accepted">
+      <p className="mt-5 text-sm font-medium " data-testid="contract-accepted">
         Bên thuê đã đồng ý hợp đồng trên hệ thống lúc {dateTime(acceptance.acceptedAt)}.
       </p>
     );
@@ -47,7 +47,7 @@ export default function ContractAcceptance({ bookingId, acceptance, canAccept, o
   }
 
   return (
-    <form className="mt-6 space-y-3 rounded-md border border-teal-200 bg-teal-50 p-4" aria-label="Đồng ý hợp đồng" onSubmit={submit}>
+    <form className="mt-6 space-y-3 border-t pt-5" aria-label="Đồng ý hợp đồng" onSubmit={submit}>
       <p className="text-sm">Hợp đồng có hiệu lực khi bạn bấm Đồng ý. Nhân viên chỉ bàn giao xe sau bước này.</p>
       <label className="flex gap-3 text-sm">
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />

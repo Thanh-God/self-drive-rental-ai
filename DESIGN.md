@@ -110,6 +110,11 @@ Một họ chữ là Archivo, phục vụ từ `frontend/public/fonts/archivo` (
 Nội dung rộng tối đa 1240px, lề 20px. Ảnh mở đầu trải hết chiều ngang và nằm dưới thanh trên. Dữ liệu dạng bảng dùng
 hàng có đường kẻ, không bọc từng dòng vào thẻ. Dưới 860px chuyển về một cột; trên trang xe, khung đặt chuyến lên trước.
 
+Trang làm việc của khách (đơn thuê, hồ sơ, lịch trình) dùng nền sáng. Trang một đơn mở đầu bằng dải tối `trip-ticket`:
+ảnh xe, tình trạng, việc cần làm, hai đầu chuyến đi. Bên dưới, cột rộng xếp việc đang đến hạn lên trước, cột hẹp giữ tiền
+và giấy tờ. Bảng tiền dùng `receipt`: dòng tổng có vạch đậm và chữ to nhất. Thông báo không có nội dung thu về một dòng.
+Nhãn trạng thái là ô vuông nhỏ theo tông màu; bỏ nhãn khi dòng chữ bên cạnh đã nói cùng điều đó.
+
 ## Elevation & Depth
 
 Phân lớp bằng độ sáng của nền, không dùng bóng. Chỉ trình đơn nổi mới có bóng.

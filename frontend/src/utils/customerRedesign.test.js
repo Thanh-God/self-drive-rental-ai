@@ -6,10 +6,12 @@ import { createElement as h, act } from "react";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { fileURLToPath, URL } from "node:url";
+import { depositPendingLabel } from "./qrReconciliation.js";
 import { onePerModel, priceRows } from "./homeVehicles.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const css = read("../styles/customer.css"), index = read("../index.css");
+let List, Detail, Profile, Route, Routes, tripGroups;
 let dom, vite, createRoot, Router, Location, Auth, Bar, Starter, Navbar, Login, client;
 const roots = [], originals = new Map(), oldMode = process.env.VITE_DATA_MODE;
 
@@ -32,6 +34,9 @@ before(async () => {
   Navbar = await load("/src/components/common/Navbar.jsx");
   Login = await load("/src/pages/guest/LoginPage.jsx");
   client = await load("/src/api/client.js");
+  ({ ApiBookingListPage: List, ApiBookingDetailPage: Detail, ApiProfilePage: Profile } = await vite.ssrLoadModule("/src/pages/api/ApiScreens.jsx"));
+  ({ Route, Routes } = router);
+  ({ tripGroups } = await vite.ssrLoadModule("/src/components/booking/CustomerTrip.jsx"));
 });
 afterEach(async () => { for (const root of roots.splice(0)) await act(async () => root.unmount()); document.body.replaceChildren(); });
 after(async () => {
@@ -132,6 +137,96 @@ const hex = (value) => /^#/.test(value) ? value : index.match(new RegExp(`${valu
 const surface = (selector) => { const block = css.match(new RegExp(`\\n${selector} \\{([^}]*)\\}`))[1]; return (name) => hex(block.match(new RegExp(`--c-${name}: ([^;]+);`))[1]); };
 const light = (color) => { const [r, g, b] = color.slice(1).match(/../g).map((v) => { const n = parseInt(v, 16) / 255; return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString();
+const trip = (id, status, more = {}) => ({ id, status, vehicleId: `car-${id}`, vehicleName: `Xe ${id}`, customerName: "Khách", version: 1, startAt: day(5), endAt: day(7), createdAt: day(-1), pickupBranchId: "dn", returnBranchId: "hn", pickupName: "Đà Nẵng", returnName: "Hà Nội", rentalDays: 2, dailyPrice: 500000, oneWayFee: 0, total: 1000000, ...more });
+const customer = { id: "u1", role: "USER", fullName: "Khách", email: "k@example.test" };
+async function withApi(answers, run) {
+  const adapter = client.defaults.adapter;
+  client.defaults.adapter = async (config) => {
+    const answer = answers[config.url];
+    if (answer instanceof Error) throw answer;
+    return { config, data: answer ?? [], status: 200, statusText: "OK", headers: {} };
+  };
+  try { await run(); } finally { client.defaults.adapter = adapter; }
+}
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+const headings = (c, level = "h2") => [...c.querySelectorAll(level)].map((item) => item.textContent.trim());
+
+test("trips under way come before finished ones and an empty part is left out", () => {
+  const rows = [trip("a", "CANCELLED"), trip("b", "RETURNED"), trip("c", "COMPLETED"), trip("d", "PENDING")];
+  assert.deepEqual(tripGroups(rows).map(([name, list]) => [name, list.map((row) => row.id)]), [["Sắp tới và đang thuê", ["b", "d"]], ["Đã kết thúc", ["a", "c"]]]);
+  assert.deepEqual(tripGroups([trip("a", "EXPIRED")]).map(([name]) => name), ["Đã kết thúc"]);
+  assert.deepEqual(tripGroups([]), []);
+});
+test("my bookings show the car's own photo, and still work when the car list cannot be read", async () => {
+  const waiting = trip("a", "PENDING", { deposit: { required: true, method: "DEMO_QR_MANUAL", amount: 300000 } });
+  const cars = [{ id: "car-a", name: "Xe a", images: [{ id: "i", url: "/media/xe-a.jpg", sortOrder: 0 }], price: 500000, seats: 5 }];
+  await withApi({ "/bookings": [waiting], "/vehicles": cars }, async () => {
+    const c = await mount(h(List, { area: "user" }), "/", customer); await settle();
+    assert.match(c.querySelector("article img").getAttribute("src"), /xe-a\.jpg/);
+    assert.ok(c.querySelector("article").textContent.includes(depositPendingLabel(waiting, "USER")));
+  });
+  await withApi({ "/bookings": [waiting], "/vehicles": new Error("offline") }, async () => {
+    const c = await mount(h(List, { area: "user" }), "/", customer); await settle();
+    assert.match(c.querySelector("article").textContent, /Xe a.*Nhận tại Đà Nẵng, trả tại Hà Nội.*1\.000\.000/);
+    assert.equal(c.querySelector("article a.btn").getAttribute("href"), "/user/bookings/a");
+  });
+});
+test("a customer without bookings is sent to the cars; a filter without matches keeps the filters", async () => {
+  await withApi({ "/bookings": [] }, async () => {
+    const c = await mount(h(List, { area: "user" }), "/", customer); await settle();
+    assert.match(c.textContent, /Bạn chưa có đơn thuê nào/);
+    assert.equal(c.querySelector(".empty-state a").getAttribute("href"), "/vehicles");
+    assert.equal(c.querySelector(".urban-filter"), null);
+  });
+  await withApi({ "/bookings": [trip("a", "PENDING")] }, async () => {
+    const c = await mount(h(List, { area: "user" }), "/", customer); await settle();
+    await change(c.querySelector(".urban-filter input"), "không có xe này");
+    assert.match(c.textContent, /Không có đơn phù hợp/);
+    assert.ok(c.querySelector(".urban-filter"));
+  });
+  await withApi({ "/bookings": new Error("offline") }, async () => {
+    const c = await mount(h(List, { area: "user" }), "/", customer); await settle();
+    assert.doesNotMatch(c.textContent, /chưa có đơn thuê nào/, "an error is not an empty list");
+  });
+});
+const open = async (booking) => {
+  const c = await mount(h(Routes, null, h(Route, { path: "/user/bookings/:bookingId", element: h(Detail, { area: "user" }) })), `/user/bookings/${booking.id}`, customer);
+  await settle(); return c;
+};
+test("a booking page opens with the trip and what to do next, then the step that is due", async () => {
+  const waiting = trip("a", "PENDING", { deposit: { required: true, method: "DEMO_QR_MANUAL", amount: 300000 } });
+  await withApi({ "/bookings/a": { booking: waiting, history: [], records: [] } }, async () => {
+    const c = await open(waiting), ticket = c.querySelector(".trip-ticket");
+    assert.equal(c.querySelector("h1").textContent, "Xe a");
+    assert.equal(ticket.querySelector(".trip-ticket-now").textContent, depositPendingLabel(waiting, "USER"));
+    assert.match(ticket.textContent, /Nhận xe.*Đà Nẵng.*Trả xe.*Hà Nội/);
+    const list = headings(c);
+    assert.match(list[0], /^Cọc giữ chỗ/);
+    for (const name of ["Thông tin thuê", "Lịch thanh toán", "Tiến trình đơn thuê"]) assert.equal(list.filter((item) => item === name).length, 1, name);
+  });
+  const late = trip("b", "CONFIRMED", { startAt: day(-3), endAt: day(1) });
+  await withApi({ "/bookings/b": { booking: late, history: [], records: [] } }, async () => {
+    const c = await open(late);
+    assert.match(c.querySelector(".trip-ticket-next").textContent, /Đã qua ngày nhận xe/);
+    assert.equal(c.querySelector(".trip-ticket .badge"), null, "no badge repeating the line below it");
+  });
+});
+test("profile notices stay one quiet line until there is something to read", async () => {
+  await withApi({ "/me": customer, "/me/license": {}, "/incidents/my-violations": [], "/incidents/my-claims": { claims: [], debt: { count: 0 } } }, async () => {
+    const c = await mount(h(Profile), "/user/profile", customer); await settle();
+    const notices = c.querySelector(".profile-notices");
+    assert.equal(notices.querySelectorAll(".panel").length, 0);
+    assert.match(notices.textContent, /Chưa có thông báo vi phạm.*Chưa có yêu cầu bồi thường/);
+  });
+  await withApi({ "/me": customer, "/incidents/my-violations": new Error("offline"), "/incidents/my-claims": new Error("offline") }, async () => {
+    const c = await mount(h(Profile), "/user/profile", customer); await settle();
+    const notices = c.querySelector(".profile-notices");
+    assert.equal(notices.querySelectorAll(".panel").length, 2, "a failed load is shown, not hidden");
+    assert.doesNotMatch(notices.textContent, /Chưa có thông báo/);
+  });
+});
 test("both surfaces keep text, errors, buttons and control borders readable", () => {
   for (const [name, get] of [["day", surface("\\.urban-shell, \\.day")], ["night", surface("\\.night")]]) {
     for (const ground of ["bg", "surface"]) {
@@ -142,9 +237,10 @@ test("both surfaces keep text, errors, buttons and control borders readable", ()
   }
 });
 test("customer styles use the shared palette: no old teal, no text under 14px, fonts served by the site itself", () => {
-  assert.doesNotMatch(css, /teal|0f766e|0d9488|https?:/);
-  assert.deepEqual([...css.matchAll(/font-size: (\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1])).filter((size) => size < 14), []);
+  const chat = read("../components/ai/AssistantWidget.css");
+  assert.doesNotMatch(css + chat, /teal|0f766e|0d9488|https?:/);
+  assert.deepEqual([...(css + chat).matchAll(/font-size: (\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1])).filter((size) => size < 14), []);
   for (const [, file] of css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) assert.ok(statSync(new URL(`../../public${file}`, import.meta.url)).size > 10000, file);
   assert.match(index, /@media \(prefers-reduced-motion: reduce\)/);
-  for (const page of ["../components/common/Navbar.jsx", "../components/common/Footer.jsx", "../components/common/AuthPage.jsx", "../components/vehicle/VehicleCard.jsx", "../components/vehicle/VehicleGallery.jsx", "../components/vehicle/HomeTripBar.jsx", "../components/vehicle/TripStarter.jsx", "../pages/guest/LoginPage.jsx", "../pages/guest/RegisterPage.jsx", "../pages/user/VerifyEmailPage.jsx"]) assert.doesNotMatch(read(page), /teal-|orange-/, page);
+  for (const page of ["../components/common/Navbar.jsx", "../components/common/Footer.jsx", "../components/common/AuthPage.jsx", "../components/vehicle/VehicleCard.jsx", "../components/vehicle/VehicleGallery.jsx", "../components/vehicle/HomeTripBar.jsx", "../components/vehicle/TripStarter.jsx", "../pages/guest/LoginPage.jsx", "../pages/guest/RegisterPage.jsx", "../pages/user/VerifyEmailPage.jsx", "../components/booking/CustomerTrip.jsx", "../components/booking/ContractDocument.jsx", "../components/booking/ContractAcceptance.jsx", "../components/booking/TripPlanEntry.jsx", "../components/ai/AssistantChat.jsx", "../pages/api/ApiItineraryPlannerPage.jsx", "../pages/api/ApiSavedItinerariesPage.jsx", "../pages/api/ApiItineraryDetailPage.jsx"]) assert.doesNotMatch(read(page), /teal-|orange-/, page);
 });

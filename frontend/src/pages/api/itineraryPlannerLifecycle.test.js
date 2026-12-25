@@ -999,7 +999,7 @@ test("RT-TABS: verified USER switches panels without unmounting the plan form", 
     const form = plan.querySelector("form");
     assert.ok(form);
     assert.equal(form.querySelector('button[type="submit"]').textContent, "Lập lịch");
-    assert.ok(plan.textContent.includes("Nguyên tắc tính toán:"));
+    assert.ok(plan.textContent.includes("Cách tính"));
     // RT-ITIN-P1A: OSRM legs are estimates; the page must not claim exact or real-traffic timing.
     assert.ok(plan.textContent.includes("ước tính lái xe của OSRM"));
     assert.ok(plan.textContent.includes("chưa tính tắc đường"));
@@ -1047,7 +1047,7 @@ for (const user of [
       const form = container.querySelector("form");
       assert.ok(form);
       assert.equal(form.closest("[hidden]"), null);
-      assert.ok(container.textContent.includes("Nguyên tắc tính toán:"));
+      assert.ok(container.textContent.includes("Cách tính"));
       if (user?.emailVerified === false) {
         assert.equal(container.querySelector('a[href="/verify-email"]').textContent, "xác thực email");
         assert.ok(container.textContent.includes("trước khi dùng AI lập hoặc lưu hành trình."));

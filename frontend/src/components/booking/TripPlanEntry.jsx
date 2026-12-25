@@ -8,7 +8,7 @@ export default function TripPlanEntry({ booking, now = new Date() }) {
   const plan = tripPlan(booking, now);
   if (!plan) return null;
   return (
-    <section aria-label="Gợi ý lộ trình cho chuyến thuê" className="rounded-xl border border-teal-100 bg-teal-50/60 p-4">
+    <section aria-label="Gợi ý lộ trình cho chuyến thuê" className="panel">
       <p className="text-sm text-slate-700">
         Gợi ý các điểm tham quan trong một ngày của chuyến thuê ({shortDay(plan.day)}), xuất phát từ chi nhánh nhận xe.
       </p>

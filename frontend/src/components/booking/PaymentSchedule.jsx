@@ -14,15 +14,15 @@ export default function PaymentSchedule({ booking }) {
           <dd className="font-semibold">{money(schedule.total)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2" data-state={schedule.deposit.state}>
-          <dt>1. Cọc giữ chỗ (tính vào tiền thuê) — {schedule.deposit.label}</dt>
+          <dt>1. Cọc giữ chỗ (tính vào tiền thuê): {schedule.deposit.label}</dt>
           <dd>{money(schedule.deposit.amount)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2" data-state={schedule.remainder.state}>
-          <dt>2. Phần còn lại — {schedule.remainder.label}</dt>
+          <dt>2. Phần còn lại: {schedule.remainder.label}</dt>
           <dd>{money(schedule.remainder.amount)}</dd>
         </div>
         {schedule.extension > 0 ? <div className="flex flex-wrap justify-between gap-2" data-testid="schedule-extension">
-          <dt>3. Tiền gia hạn — Nhân viên đã ghi nhận đã thu</dt>
+          <dt>3. Tiền gia hạn: Nhân viên đã ghi nhận đã thu</dt>
           <dd>{money(schedule.extension)}</dd>
         </div> : null}
       </dl>

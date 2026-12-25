@@ -12,7 +12,8 @@ export default function Badge({ children, tone = "neutral", className = "" }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone] ?? tones.neutral} ${className}`}
+      data-tone={tone}
+      className={`badge inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone] ?? tones.neutral} ${className}`}
     >
       {children}
     </span>

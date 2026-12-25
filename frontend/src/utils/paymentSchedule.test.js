@@ -52,8 +52,8 @@ test("component lists total, deposit and remainder, and says the invoice is not 
   const html = renderToStaticMarkup(h(Schedule, { booking: { ...base, deposit: { required: true, amount: 390000, appliedAmount: 390000 }, rentalBalance: balance("DUE", 910000) } }));
   assert.match(html, /aria-label="Lịch thanh toán"/);
   assert.match(html, /Tổng tiền thuê và phí tuyến/);
-  assert.match(html, /1\. Cọc giữ chỗ \(tính vào tiền thuê\) — Đã ghi nhận vào đơn/);
-  assert.match(html, /2\. Phần còn lại — Thanh toán tại chi nhánh nhận trước khi nhận xe/);
+  assert.match(html, /1\. Cọc giữ chỗ \(tính vào tiền thuê\): Đã ghi nhận vào đơn/);
+  assert.match(html, /2\. Phần còn lại: Thanh toán tại chi nhánh nhận trước khi nhận xe/);
   assert.match(html, /910\.000/);
   assert.doesNotMatch(html, /không thu tiền thật|thử nghiệm/);
   assert.match(html, /Hóa đơn phát hành khi hoàn tất không chứng minh đã thanh toán/);

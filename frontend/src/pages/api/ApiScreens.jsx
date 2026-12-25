@@ -32,6 +32,7 @@ import { visibleBookings, workStatusLabels, vietnamDay, bookingSortLabels, admin
 import { depositPendingLabel, qrReconciliationStageLabel, qrReconciliationStages, qrReconciliationWarnings } from "../../utils/qrReconciliation";
 import BookingIdentity from "../../components/booking/BookingIdentity";
 import BookingProgress from "../../components/booking/BookingProgress";
+import { TripRow, TripTicket, tripGroups } from "../../components/booking/CustomerTrip";
 import FavoritesLink, { FavoriteToggle } from "../../components/vehicle/FavoriteControls";
 import VehicleGallery from "../../components/vehicle/VehicleGallery";
 import BrandBar from "../../components/vehicle/BrandBar";
@@ -79,7 +80,7 @@ import {
 } from "../../api/bookingInput";
 import { getBookingActions } from "../../api/bookingActions";
 import apiClient from "../../api/client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 import { eventsForSelectedIncident } from "../../utils/incidentEvents";
 import {
   applyBookingAction,
@@ -1074,6 +1075,7 @@ export function ApiNewBookingPage() {
     error: licenseRequest.error,
     license: licenseRequest.data,
   });
+  const ReadinessIcon = { success: CircleCheck, warning: CircleAlert, error: CircleX }[readiness.tone] || LoaderCircle;
   const profileLink = profilePathWithReturn(bookingReturnPath(params, {
     vehicleId, start, end, pickupBranchId: pickup, returnBranchId: dropoff,
   }));
@@ -1105,8 +1107,24 @@ export function ApiNewBookingPage() {
         {!normalized ? (
           <Missing title="Không tìm thấy xe để đặt" />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <div className="space-y-5">
+          <div className="booking-layout">
+            <aside className="booking-car" aria-label="Xe và chuyến đi">
+              <VehicleVisual vehicle={normalized} />
+              <div>
+                <h2>{normalized.name}</h2>
+                <p>{normalized.seats} chỗ, {normalized.transmission.toLocaleLowerCase("vi")}. {money(normalized.price)} một ngày.</p>
+              </div>
+              <dl>
+                {[["Nhận xe", start, pickup], ["Trả xe", end, dropoff]].map(([label, day, branchId]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd><strong>{day ? dateOnly(day) : "Chưa chọn ngày"}</strong>{branches.find((branch) => branch.id === branchId)?.name || "Chưa chọn chi nhánh"}</dd>
+                  </div>
+                ))}
+                {quote ? <div><dt>Tổng báo giá</dt><dd><strong>{money(quote.total)}</strong>{quote.rentalDays} ngày thuê</dd></div> : null}
+              </dl>
+            </aside>
+            <div className="space-y-6">
               <form className="panel space-y-5" aria-label="Chuyến đi thuê xe" onSubmit={checkQuote}>
                 <h2 className="text-lg font-semibold"><span className="rental-step">1</span>Chuyến đi</h2>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -1156,7 +1174,7 @@ export function ApiNewBookingPage() {
                       <option value="">Chọn chi nhánh nhận xe</option>
                       {branches.map((branch) => (
                         <option key={branch.id} value={branch.id}>
-                          {branch.name} · {branch.address}
+                          {branch.name}, {branch.address}
                         </option>
                       ))}
                     </select>
@@ -1181,7 +1199,7 @@ export function ApiNewBookingPage() {
                         );
                         return branch ? (
                           <option key={route.id} value={route.returnBranchId}>
-                            {branch.name} · phí tuyến {money(route.fee)}
+                            {branch.name}, phí tuyến {money(route.fee)}
                           </option>
                         ) : null;
                       })}
@@ -1192,11 +1210,13 @@ export function ApiNewBookingPage() {
                   <Notice>Chưa có điểm trả hợp lệ được chọn. Vui lòng chủ động chọn chi nhánh trả; hệ thống không tự chọn tuyến có phí.</Notice>
                 ) : null}
                 <section
-                  className={`license-readiness license-readiness-${readiness.tone} rounded-lg border p-3 text-sm`}
+                  className={`license-readiness license-readiness-${readiness.tone}`}
                   aria-label="Điều kiện GPLX"
                   role="status"
                   data-state={readiness.state}
                 >
+                  <ReadinessIcon size={24} aria-hidden="true" />
+                  <div>
                   <p className="font-semibold">{readiness.title}</p>
                   {readiness.detail ? <p className="mt-1">{readiness.detail}</p> : null}
                   <p className="mt-1 text-muted">GPLX cần phù hợp với xe và còn hạn đến hết chuyến; báo giá kiểm tra điều này.</p>
@@ -1205,8 +1225,9 @@ export function ApiNewBookingPage() {
                   ) : readiness.action ? (
                     <Link className="btn-secondary mt-2 inline-flex" to={profileLink}>{readiness.action}</Link>
                   ) : readiness.state !== "LOADING" ? (
-                    <Link className="mt-2 inline-block underline" to={profileLink}>Xem hồ sơ GPLX</Link>
+                    <Link className="text-link inline-block py-2" to={profileLink}>Xem hồ sơ GPLX</Link>
                   ) : null}
+                  </div>
                 </section>
                 {!routes.length ? (
                   <Notice error>
@@ -1227,50 +1248,36 @@ export function ApiNewBookingPage() {
               {quote ? (
                 <section className="panel space-y-4" aria-label="Báo giá chuyến đi">
                   <h2 className="text-lg font-semibold"><span className="rental-step">2</span>Báo giá chuyến đi</h2>
-                  <dl className="space-y-2 text-sm">
-                    <div className="flex justify-between gap-4">
-                      <dt>
-                        {quote.rentalDays} ngày × {money(quote.dailyPrice)}
-                      </dt>
-                      <dd>{money(quote.rentalTotal)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt>Phí tuyến một chiều</dt>
-                      <dd>{money(quote.oneWayFee)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4 border-t pt-3 text-base font-bold">
-                      <dt>Tổng báo giá</dt>
-                      <dd>{money(quote.total)}</dd>
-                    </div>
+                  <dl className="receipt">
+                    <div><dt>{quote.rentalDays} ngày × {money(quote.dailyPrice)}</dt><dd>{money(quote.rentalTotal)}</dd></div>
+                    <div><dt>Phí tuyến một chiều</dt><dd>{money(quote.oneWayFee)}</dd></div>
+                    <div className="receipt-total"><dt>Tổng báo giá</dt><dd>{money(quote.total)}</dd></div>
                   </dl>
                   {quote.deposit?.required ? (
-                    <div className="space-y-2 text-sm" aria-label="Cọc giữ chỗ dự kiến">
-                      <dl className="space-y-2">
-                        <div className="flex justify-between gap-4"><dt>Cọc giữ chỗ dự kiến (đã gồm trong tổng)</dt><dd>{money(quote.deposit.amount)}</dd></div>
-                        <div className="flex justify-between gap-4"><dt>Còn lại sau khi đóng cọc</dt><dd>{money(Math.max(0, quote.total - quote.deposit.amount))}</dd></div>
+                    <div className="space-y-3" aria-label="Cọc giữ chỗ dự kiến">
+                      <dl className="receipt">
+                        <div><dt>Cọc giữ chỗ dự kiến (đã gồm trong tổng)</dt><dd>{money(quote.deposit.amount)}</dd></div>
+                        <div><dt>Còn lại sau khi đóng cọc</dt><dd>{money(Math.max(0, quote.total - quote.deposit.amount))}</dd></div>
                       </dl>
-                      <p>Cọc được tính vào tiền thuê xe, không phải cọc bảo đảm hư hỏng. Chỉ đóng cọc sau khi nhân viên kiểm tra hồ sơ và mở yêu cầu thanh toán.</p>
-                      {quote.deposit.method === "DEMO_QR_MANUAL" ? <p className="booking-quote-warning">Đặt cọc bằng chuyển khoản QR sau khi hồ sơ được duyệt.</p> : <p>Thanh toán cọc qua VNPAY Sandbox · Chỉ thử nghiệm.</p>}
+                      <p className="text-sm">Cọc được tính vào tiền thuê xe, không phải cọc bảo đảm hư hỏng. Chỉ đóng cọc sau khi nhân viên kiểm tra hồ sơ và mở yêu cầu thanh toán.</p>
+                      {quote.deposit.method === "DEMO_QR_MANUAL" ? <p className="text-sm">Đặt cọc bằng chuyển khoản QR sau khi hồ sơ được duyệt.</p> : <p className="text-sm">Thanh toán cọc qua VNPAY Sandbox, chỉ để thử nghiệm.</p>}
                     </div>
                   ) : <p className="text-sm font-medium">Báo giá này không yêu cầu cọc giữ chỗ.</p>}
                   <p className="text-sm" data-testid="quote-remainder">{quoteRemainderSentence(quote, money)}</p>
-                  <p className="text-sm text-slate-600">
-                    {quote.pickupName} → {quote.returnName}. Giá và khả dụng
-                    được kiểm tra lại khi gửi; yêu cầu chỉ được tạo nếu báo giá
-                    còn khớp.
-                  </p>
                   <p className="booking-quote-warning">
-                    {quote.deposit?.required
+                    <CircleAlert size={20} aria-hidden="true" />
+                    <span>{quote.deposit?.required
                       ? "Báo giá không giữ chỗ và không xác nhận đã thanh toán. Giá, lịch xe và số cọc được kiểm tra lại khi gửi yêu cầu."
                       : "Báo giá không giữ chỗ và không xác nhận đã thanh toán. Giá và lịch xe được kiểm tra lại khi gửi yêu cầu."}
+                    {" "}Yêu cầu chỉ được tạo nếu báo giá còn khớp.</span>
                   </p>
                   <ReturnPolicySummary policy={quote.returnPolicy} />
-                  {quote.returnPolicy && <label className="flex items-start gap-3 text-sm">
+                  {quote.returnPolicy && <label className="check-line">
                     <input type="checkbox" checked={returnPolicyAccepted} onChange={event => setReturnPolicyAccepted(event.target.checked)} />
                     Tôi đã đọc chính sách trả xe sớm/muộn.
                   </label>}
                   <h2 className="rental-send-heading text-lg font-semibold"><span className="rental-step">3</span>Gửi yêu cầu</h2>
-                  <label className="flex items-start gap-3 text-sm">
+                  <label className="check-line">
                     <input
                       type="checkbox"
                       checked={accepted}
@@ -1295,13 +1302,6 @@ export function ApiNewBookingPage() {
                 </section>
               ) : <p role="status" className="text-sm text-muted">Báo giá sẽ hiển thị sau khi kiểm tra lịch và tuyến nhận/trả.</p>}
             </div>
-            <aside className="panel h-fit">
-              <VehicleVisual vehicle={normalized} />
-              <h2 className="mt-4 text-xl font-bold">{normalized.name}</h2>
-              <p className="mt-2 text-sm text-slate-500">
-                {normalized.seats} chỗ · {normalized.transmission}
-              </p>
-            </aside>
           </div>
         )}
       </RequestState>
@@ -1314,6 +1314,9 @@ const TRIP_ROUTE_STATUSES = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
 
 export function ApiBookingListPage({ area = "user", mode = "all" }) {
   const request = useApiData("/bookings");
+  const isUser = area === "user";
+  // The list of bookings has no photos; the public car list does. Without it a drawing stands in.
+  const carsRequest = useApiData("/vehicles", isUser);
   const [params] = useSearchParams();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(
@@ -1362,6 +1365,8 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
     ? rows.slice((activePage - 1) * pageSize, activePage * pageSize)
     : rows;
 
+  const cars = new Map((isUser && Array.isArray(carsRequest.data) ? carsRequest.data : []).map((car) => [car.id, normalizeVehicle(car)]));
+  const noTripYet = isUser && !request.loading && !request.error && !(request.data || []).length;
   const statusLabels = workStatusLabels[mode] || bookingStatusLabels;
   const title =
     area === "user"
@@ -1396,8 +1401,9 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
       title={title}
       actions={<button type="button" className="btn-secondary" disabled={request.loading} onClick={request.reload}>Tải lại danh sách</button>}
     >
+      {noTripYet ? null : <>
       <div className={`urban-filter mb-6 grid gap-4 sm:grid-cols-2 ${isFilterActive ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        <Field label="Tìm mã đơn, xe hoặc khách hàng">
+        <Field label={isUser ? "Tìm mã đơn hoặc xe" : "Tìm mã đơn, xe hoặc khách hàng"}>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -1424,13 +1430,13 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
           </select>
         </Field> : null}
         <div className="space-y-3">
-        <Field label="Hàng đợi">
+        <Field label={isUser ? "Ngày tạo đơn" : "Hàng đợi"}>
           <select value={queue} onChange={event => setQueue(event.target.value)}>
             <option value="all">Tất cả</option><option value="today">Hôm nay</option><option value="date">Chọn ngày</option>
           </select>
         </Field>
         {queue === "date" ? (
-          <Field label="Ngày trong hàng đợi">
+          <Field label={isUser ? "Tạo trong ngày" : "Ngày trong hàng đợi"}>
             <input type="date" value={queueDate} onChange={event => setQueueDate(event.target.value)} />
           </Field>
         ) : null}
@@ -1454,7 +1460,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
           </Field>
         ) : null}
       </div>
-      {queue === "date" && !queueDate ? <p className="mb-4 text-sm text-muted" role="status">Vui lòng chọn ngày để xem đơn trong hàng đợi.</p> : null}
+      {queue === "date" && !queueDate ? <p className="mb-4 text-sm text-muted" role="status">{isUser ? "Chọn một ngày để xem đơn tạo trong ngày đó." : "Vui lòng chọn ngày để xem đơn trong hàng đợi."}</p> : null}
       <p className="mb-4 text-sm text-muted" aria-live="polite">
         {request.loading
           ? "Đang tải đơn…"
@@ -1462,18 +1468,24 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
             ? "Chưa tải được danh sách"
             : isFilterActive
               ? `Hiển thị ${pagedRows.length}/${rows.length} đơn · Trang ${activePage}/${totalPages} · ${bookingSortLabels[sort] || "Mới tạo trước"}`
-                : `${rows.length} đơn phù hợp · Mới tạo trước`}
+                : isUser ? `${rows.length} đơn, mới tạo trước` : `${rows.length} đơn phù hợp · Mới tạo trước`}
       </p>
+      </>}
       <RequestState
         loading={request.loading}
         error={request.error}
         onRetry={request.reload}
       >
-        {rows.length ? (
+        {isUser && rows.length ? tripGroups(rows).map(([name, trips]) => (
+          <section className="trip-group" key={name}>
+            <h2>{name}</h2>
+            {trips.map((booking) => <TripRow key={booking.id} booking={booking} vehicle={cars.get(booking.vehicleId)} hasRoute={TRIP_ROUTE_STATUSES.includes(booking.status)} />)}
+          </section>
+        )) : rows.length ? (
           <div className="space-y-4">
             {area === "admin" ? <AdminBookingTable bookings={pagedRows} onCopy={handleCopyId} copyFeedback={copyFeedback} manualCopyId={manualCopyId} /> : <>{pagedRows.map((booking) => (
               <article
-                className={`panel flex flex-wrap items-center justify-between gap-4 ${area === "user" ? "urban-booking-card" : ""}`}
+                className="panel flex flex-wrap items-center justify-between gap-4"
                 key={booking.id}
               >
                 <div>
@@ -1518,7 +1530,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
                       </span>
                     )}
                     <Status status={booking.status} />
-                    {booking.status === 'PENDING' && booking.deposit?.required && !(area === 'staff' && mode === 'all' && booking.qrReconciliation) ? <span className="text-sm">{depositPendingLabel(booking, area === 'user' ? 'USER' : area.toUpperCase())}</span> : null}
+                    {booking.status === 'PENDING' && booking.deposit?.required && !(area === 'staff' && mode === 'all' && booking.qrReconciliation) ? <span className="text-sm">{depositPendingLabel(booking, area.toUpperCase())}</span> : null}
                   </div>
                   {area === "admin" ? (
                     <div className="mb-1">
@@ -1530,11 +1542,9 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
                   ) : (
                     <>
                       <h2 className="font-semibold">{booking.vehicleName}</h2>
-                      {area !== "user" ? (
-                        <p className="mt-1 text-sm text-slate-500">
-                          {booking.customerName}
-                        </p>
-                      ) : null}
+                      <p className="mt-1 text-sm text-slate-500">
+                        {booking.customerName}
+                      </p>
                     </>
                   )}
                   <p className="mt-1 text-sm text-slate-600">
@@ -1569,12 +1579,6 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
                   >
                     Chi tiết
                   </Link>
-                  {/* RT-ROUTE-BTN: a shortcut to the route tab; the list itself never calls OSRM. */}
-                  {area === "user" && TRIP_ROUTE_STATUSES.includes(booking.status) ? (
-                    <Link className="btn-secondary" to={`/user/bookings/${booking.id}?tab=route`}>
-                      Lộ trình chuyến đi
-                    </Link>
-                  ) : null}
                 </div>
               </article>
             ))}</>}
@@ -1605,10 +1609,17 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
               </nav>
             ) : null}
           </div>
+        ) : noTripYet ? (
+          <EmptyState
+            icon={CalendarDays}
+            title="Bạn chưa có đơn thuê nào"
+            description="Chọn xe, ngày nhận và ngày trả rồi gửi yêu cầu. Đơn của bạn sẽ hiện ở đây cùng việc cần làm tiếp theo."
+            action={<Link className="btn" to="/vehicles">Tìm xe</Link>}
+          />
         ) : (
           <EmptyState
             title="Không có đơn phù hợp"
-            description="Thử thay đổi từ khóa, trạng thái hoặc chọn hàng đợi Tất cả."
+            description={isUser ? "Thử đổi từ khóa, trạng thái hoặc ngày tạo đơn." : "Thử thay đổi từ khóa, trạng thái hoặc chọn hàng đợi Tất cả."}
           />
         )}
       </RequestState>
@@ -1657,7 +1668,7 @@ export function BookingReviewSection({
     return (
       <section className="panel space-y-2">
         <h2 className="text-lg font-semibold">Đánh giá của bạn</h2>
-        <p className="font-semibold text-amber-600">
+        <p className="font-semibold">
           {bookingReviewRequest.data.rating}/5 sao
         </p>
         <p className="whitespace-pre-line text-sm leading-6 text-slate-700">
@@ -1665,7 +1676,7 @@ export function BookingReviewSection({
         </p>
         <p className="text-xs text-slate-500">
           {dateTime(bookingReviewRequest.data.created_at)}
-          {bookingReviewRequest.data.hidden ? " • (Đang ẩn bởi kiểm duyệt)" : ""}
+          {bookingReviewRequest.data.hidden ? " (đang ẩn bởi kiểm duyệt)" : ""}
         </p>
       </section>
     );
@@ -1702,6 +1713,34 @@ export function BookingReviewSection({
   );
 }
 
+/** What was written down when the car was handed over and when it came back. */
+function HandoverRecords({ records, area }) {
+  if (!records?.length) return null;
+  const when = (value) => (area === "admin" ? adminDateFormat(value, { withTime: true }) : dateTime(value));
+  const comparison = readingsComparison(records);
+  return (
+    <section className="panel">
+      <h2 className="mb-4 text-lg font-semibold">Biên bản giao nhận</h2>
+      <div className="space-y-4">
+        {records.map((record, index) => (
+          <article className="border-t border-slate-100 pt-4" key={`${record.kind}-${index}`}>
+            <h3 className="font-semibold">{record.kind === "HANDOVER" ? "Giao xe" : "Nhận trả xe"}</h3>
+            <p className="mt-1 text-sm text-slate-500">{when(record.occurred_at)}</p>
+            <p className="mt-2 text-sm leading-6">{record.condition_note}</p>
+            {record.odometer_km !== null && record.odometer_km !== undefined ? (
+              <p className="mt-1 text-sm" data-testid={`readings-${record.kind}`}>
+                Nhiên liệu {fuelLabel(record.fuel_level)} · đồng hồ {kmLabel(record.odometer_km)}
+                {record.kind === "RETURN" && comparison ? ` · ${comparison}` : ""}
+              </p>
+            ) : null}
+            {record.maintenance ? <p className="mt-2 text-sm font-semibold">Đã chuyển tình trạng xe sang bảo trì.</p> : null}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function ApiBookingDetailPage({ area = "user" }) {
   const { bookingId } = useParams();
   const request = useApiData(`/bookings/${encodeURIComponent(bookingId)}`);
@@ -1710,6 +1749,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
     area === "user",
   );
   const { user: currentUser } = useAuth();
+  const isUser = area === "user";
+  const carsRequest = useApiData("/vehicles", isUser);
   const isStaff = currentUser?.role === "STAFF";
   const branchAssignmentsRequest = useApiData("/me/branches", isStaff);
   // L8: a confirmed booking's contract tells whether the customer has accepted it (handover waits for it).
@@ -2025,10 +2066,17 @@ export function ApiBookingDetailPage({ area = "user" }) {
     </div>
   ) : null;
 
+  const car = isUser && booking && Array.isArray(carsRequest.data) ? carsRequest.data.find((item) => item.id === booking.vehicleId) : null;
+  const waiting = booking?.status === "PENDING", confirmed = booking?.status === "CONFIRMED";
+  const conditionPanel = booking ? <BookingConditionPanel key={`condition-${booking.id}`} booking={booking} role={currentUser?.role} onChanged={request.reload} /> : null;
+  const depositPanel = !booking ? null : booking.deposit?.required ? <BookingDeposit key={`deposit-${booking.id}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} reload={request.reload} now={now} recorded={depositRecorded} onRecorded={setDepositRecorded} /> : (
+    <NoShowForm key={`no-show-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} now={now} onDone={request.reload} standalone />
+  );
+
   return (
     <Page
-      title={booking ? `Đơn thuê · ${booking.id.slice(0, 8)}` : "Chi tiết đơn thuê"}
-      description={booking?.vehicleName}
+      title={!booking ? "Chi tiết đơn thuê" : isUser ? booking.vehicleName : `Đơn thuê · ${booking.id.slice(0, 8)}`}
+      description={isUser ? undefined : booking?.vehicleName}
       actions={
         <div className="flex flex-wrap gap-3"><button type="button" className="btn-secondary" onClick={request.reload} disabled={request.loading}>Tải lại đơn</button>
         <Link className="btn-secondary" to={`/${area}/bookings`}>
@@ -2045,11 +2093,13 @@ export function ApiBookingDetailPage({ area = "user" }) {
           <Missing title="Không tìm thấy đơn" back={`/${area}/bookings`} />
         ) : (
           <>
+            {isUser ? <TripTicket booking={booking} vehicle={car ? normalizeVehicle(car) : null} now={now} /> : null}
             <BookingIdentity key={`identity-${booking.id}`} id={booking.id} />
             {notice ? <Notice>{notice}</Notice> : null}
             {isStaff && booking.status === "IN_PROGRESS" ? (
               <p className="mb-4"><Link className="btn-secondary" to="/staff/handover?group=delivered">Xem danh sách Đã bàn giao</Link></p>
             ) : null}
+            {isUser ? null : <>
             <div className="mb-5 flex items-center gap-3">
               <Status status={booking.status} />
               {booking.status === 'PENDING' && booking.deposit?.required ? <span>{depositPendingLabel(booking, currentUser?.role)}</span> : null}
@@ -2060,6 +2110,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                 Yêu cầu giữ lịch đến {area === "admin" ? adminDateFormat(booking.expiresAt, { withTime: true }) : dateTime(booking.expiresAt)}.
               </p>
             ) : null}
+            </>}
             {error ? <Notice error>{error}</Notice> : null}
             <ScheduleWarnings booking={booking} area={area} />
             {area === "user" && contractBlocksHandover ? (
@@ -2070,8 +2121,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
                 </Notice>
               </div>
             ) : null}
-            <BookingConditionPanel key={`condition-${booking.id}`} booking={booking} role={currentUser?.role} onChanged={request.reload} />
-            {area === "user" ? (
+            {isUser ? null : conditionPanel}
+            {isUser ? (
               <Tabs
                 label="Phần của đơn thuê"
                 value={detailTab}
@@ -2081,111 +2132,50 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     id: "info",
                     label: "Thông tin đơn thuê",
                     content: (
-                      <>
-                        <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
-                        <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
-                        <ReturnPolicySummary policy={booking.returnPolicy} />
-                        <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
-                        <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
-                        <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
-                        <PaymentSchedule booking={booking} />
-                        <RentalBalance key={`rental-balance-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
-                        {booking.deposit?.required ? <BookingDeposit key={`deposit-${booking.id}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} reload={request.reload} now={now} recorded={depositRecorded} onRecorded={setDepositRecorded} /> : (
-                          <NoShowForm key={`no-show-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} now={now} onDone={request.reload} standalone />
-                        )}
-                        <div className="grid gap-6 lg:grid-cols-[1fr_330px]">
-                          <div className="space-y-5">
-                            <section className="panel">
-                              <h2 className="mb-4 text-lg font-semibold">Thông tin thuê</h2>
-                              <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                                {[
-                                  ["Khách hàng", booking.customerName],
-                                  ["Xe", booking.vehicleName],
-                                  [booking.policyVersion === 'calendar-2026-10-17' ? "Ngày nhận" : "Thời gian nhận", area === "admin" ? adminBookingDate(booking, booking.startAt) : bookingDate(booking, booking.startAt)],
-                                  [booking.policyVersion === 'calendar-2026-10-17' ? "Ngày trả" : "Thời gian trả", area === "admin" ? adminBookingDate(booking, booking.endAt) : bookingDate(booking, booking.endAt)],
-                                  ["Chi nhánh nhận", booking.pickupName],
-                                  [
-                                    "Chi nhánh trả",
-                                    booking.actualReturnBranchId
-                                      ? `${booking.returnName} · đã nhận`
-                                      : booking.returnName,
-                                  ],
-                                  [
-                                    "Giá thuê",
-                                    `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}`,
-                                  ],
-                                  ["Phí tuyến", money(booking.oneWayFee)],
-                                  [booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt", money(booking.total)],
-                                ].map(([label, value]) => (
-                                  <div key={label}>
-                                    <dt className="text-slate-500">{label}</dt>
-                                    <dd className="mt-1 font-semibold">{value || "—"}</dd>
-                                  </div>
-                                ))}
-                              </dl>
-                              <p className="mt-4 text-xs text-slate-500">
-                                Tổng tiền không xác nhận đã thanh toán.
-                              </p>
-                            </section>
-                            <BookingProgress booking={booking} history={detail.history} role={currentUser?.role} actions={availableActions} area={area} now={now} />
-                            {detail.records?.length ? (
-                              <section className="panel">
-                                <h2 className="mb-4 text-lg font-semibold">
-                                  Biên bản giao nhận
-                                </h2>
-                                <div className="space-y-4">
-                                  {detail.records.map((record, index) => (
-                                    <article
-                                      className="border-t border-slate-100 pt-4"
-                                      key={`${record.kind}-${index}`}
-                                    >
-                                      <h3 className="font-semibold">
-                                        {record.kind === "HANDOVER"
-                                          ? "Giao xe"
-                                          : "Nhận trả xe"}
-                                      </h3>
-                                      <p className="mt-1 text-sm text-slate-500">
-                                        {area === "admin" ? adminDateFormat(record.occurred_at, { withTime: true }) : dateTime(record.occurred_at)}
-                                      </p>
-                                      <p className="mt-2 text-sm leading-6">
-                                        {record.condition_note}
-                                      </p>
-                                      {record.odometer_km !== null && record.odometer_km !== undefined ? (
-                                        <p className="mt-1 text-sm" data-testid={`readings-${record.kind}`}>
-                                          Nhiên liệu {fuelLabel(record.fuel_level)} · đồng hồ {kmLabel(record.odometer_km)}
-                                          {record.kind === "RETURN" && readingsComparison(detail.records) ? ` · ${readingsComparison(detail.records)}` : ""}
-                                        </p>
-                                      ) : null}
-                                      {record.maintenance ? (
-                                        <p className="mt-2 text-sm text-amber-800">
-                                          Đã chuyển tình trạng xe sang bảo trì.
-                                        </p>
-                                      ) : null}
-                                    </article>
-                                  ))}
-                                </div>
-                              </section>
-                            ) : null}
-                            <BookingReviewSection
-                              booking={booking}
-                              area={area}
-                              bookingReviewRequest={bookingReviewRequest}
-                              submitReview={submitReview}
-                              rating={rating}
-                              setRating={setRating}
-                              review={review}
-                              setReview={setReview}
-                              reviewBusy={reviewBusy}
-                            />
-                            <IncidentSection
-                              booking={booking}
-                              records={detail.records || []}
-                              area={area}
-                            />
-                          </div>
+                      <div className="booking-columns">
+                        {/* What the customer must act on now comes first; records of finished steps follow. */}
+                        <div className="booking-stack">
+                          <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
+                          {waiting ? depositPanel : null}
+                          {confirmed ? conditionPanel : null}
+                          <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
+                          <BookingReviewSection
+                            booking={booking}
+                            area={area}
+                            bookingReviewRequest={bookingReviewRequest}
+                            submitReview={submitReview}
+                            rating={rating}
+                            setRating={setRating}
+                            review={review}
+                            setReview={setReview}
+                            reviewBusy={reviewBusy}
+                          />
+                          <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
+                          <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
+                          <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
+                          <RentalBalance key={`rental-balance-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
+                          {waiting ? null : depositPanel}
+                          {confirmed ? null : conditionPanel}
+                          <HandoverRecords records={detail.records} area={area} />
+                          <IncidentSection booking={booking} records={detail.records || []} area={area} />
+                        </div>
+                        <div className="booking-stack">
+                          <section className="panel">
+                            <h2 className="mb-3 text-lg font-semibold">Thông tin thuê</h2>
+                            <dl className="receipt">
+                              <div><dt>Người thuê</dt><dd>{booking.customerName || "—"}</dd></div>
+                              <div><dt>{booking.rentalDays} ngày × {money(booking.dailyPrice)}</dt><dd>{money(booking.rentalTotal ?? booking.rentalDays * booking.dailyPrice)}</dd></div>
+                              <div><dt>Phí tuyến</dt><dd>{money(booking.oneWayFee)}</dd></div>
+                              <div className="receipt-total"><dt>{booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt"}</dt><dd>{money(booking.total)}</dd></div>
+                            </dl>
+                            <p className="mt-3 text-sm text-muted">Tổng tiền không xác nhận đã thanh toán.</p>
+                          </section>
+                          <PaymentSchedule booking={booking} />
+                          <BookingProgress booking={booking} history={detail.history} role={currentUser?.role} actions={availableActions} area={area} now={now} compact />
+                          {booking.returnPolicy ? <div className="panel policy-panel"><ReturnPolicySummary policy={booking.returnPolicy} /></div> : null}
                           {actionColumn}
                         </div>
-                      </>
+                      </div>
                     ),
                   },
                   {
@@ -2274,9 +2264,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <PaymentSchedule booking={booking} />
                           <RentalBalance key={`rental-balance-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
-                          {booking.deposit?.required ? <BookingDeposit key={`deposit-${booking.id}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} reload={request.reload} now={now} recorded={depositRecorded} onRecorded={setDepositRecorded} /> : (
-                            <NoShowForm key={`no-show-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} now={now} onDone={request.reload} standalone />
-                          )}
+                          {depositPanel}
                         </>
                       ),
                     },
@@ -2332,44 +2320,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           {isStaff && license && assignedBranchIds.has(booking.pickupBranchId) && ["PENDING", "CONFIRMED"].includes(booking.status) ? (
                             <div className="panel"><LicensePhotos key={`${booking.id}-${license.version}`} license={license} bookingId={booking.id} onSaved={request.reload} /></div>
                           ) : null}
-                          {detail.records?.length ? (
-                            <section className="panel">
-                              <h2 className="mb-4 text-lg font-semibold">
-                                Biên bản giao nhận
-                              </h2>
-                              <div className="space-y-4">
-                                {detail.records.map((record, index) => (
-                                  <article
-                                    className="border-t border-slate-100 pt-4"
-                                    key={`${record.kind}-${index}`}
-                                  >
-                                    <h3 className="font-semibold">
-                                      {record.kind === "HANDOVER"
-                                        ? "Giao xe"
-                                        : "Nhận trả xe"}
-                                    </h3>
-                                    <p className="mt-1 text-sm text-slate-500">
-                                      {area === "admin" ? adminDateFormat(record.occurred_at, { withTime: true }) : dateTime(record.occurred_at)}
-                                    </p>
-                                    <p className="mt-2 text-sm leading-6">
-                                      {record.condition_note}
-                                    </p>
-                                    {record.odometer_km !== null && record.odometer_km !== undefined ? (
-                                      <p className="mt-1 text-sm" data-testid={`readings-${record.kind}`}>
-                                        Nhiên liệu {fuelLabel(record.fuel_level)} · đồng hồ {kmLabel(record.odometer_km)}
-                                        {record.kind === "RETURN" && readingsComparison(detail.records) ? ` · ${readingsComparison(detail.records)}` : ""}
-                                      </p>
-                                    ) : null}
-                                    {record.maintenance ? (
-                                      <p className="mt-2 text-sm text-amber-800">
-                                        Đã chuyển tình trạng xe sang bảo trì.
-                                      </p>
-                                    ) : null}
-                                  </article>
-                                ))}
-                              </div>
-                            </section>
-                          ) : null}
+                          <HandoverRecords records={detail.records} area={area} />
                         </div>
                       ),
                     },
@@ -2524,7 +2475,7 @@ export function ApiDocumentPage({ kind, area }) {
           ) : (
           <section className="panel mx-auto max-w-3xl">
             <div className="mb-5 flex flex-wrap justify-between gap-3 border-b pb-4">
-              <strong className="text-2xl text-teal-800">KDrive</strong>
+              <strong className="site-logo document-logo">KDrive</strong>
               <div className="text-right">
                 <span className="font-semibold">{doc.id}</span>
                 {kind === "invoice" && invoiceSummary(doc).issuedAt != null ? (
@@ -2572,7 +2523,7 @@ export function ApiDocumentPage({ kind, area }) {
                 {invoiceSummary(doc).total != null ? (
                   <div className="flex justify-between gap-3 border-t pt-3 text-base" data-testid="invoice-total">
                     <span className="font-semibold">Tổng cộng</span>
-                    <strong className="text-teal-800">{money(invoiceSummary(doc).total)}</strong>
+                    <strong>{money(invoiceSummary(doc).total)}</strong>
                   </div>
                 ) : null}
               </div>
@@ -2747,8 +2698,10 @@ export function ApiProfilePage() {
       title="Thông tin cá nhân"
       description="Quản lý hồ sơ và bằng lái phục vụ xác minh trước khi giao xe."
     >
-      <MyViolationNotices />
-      <MyCompensationClaims />
+      <div className="profile-notices">
+        <MyViolationNotices />
+        <MyCompensationClaims />
+      </div>
       <RequestState
         loading={loading}
         error={loadError}
@@ -2779,9 +2732,12 @@ export function ApiProfilePage() {
               id: "profile",
               label: "Hồ sơ",
               content: (
-                <div className="max-w-2xl">
-                <form className="panel space-y-4" onSubmit={update}>
-                  <h2 className="text-lg font-semibold">Hồ sơ</h2>
+                <form className="profile-form" onSubmit={update}>
+                  <div>
+                    <h2>Hồ sơ</h2>
+                    <p>Tên và số điện thoại chi nhánh dùng để liên hệ với bạn.</p>
+                  </div>
+                  <div className="panel space-y-5">
                   <Field label="Họ và tên">
                     <input
                       name="fullName"
@@ -2812,25 +2768,28 @@ export function ApiProfilePage() {
                   <button className="btn" disabled={busy}>
                     Lưu hồ sơ
                   </button>
+                  </div>
                 </form>
-                </div>
               ),
             },
             {
               id: "license",
               label: "GPLX",
               content: (
-                <div className="space-y-5">
+                <div className="space-y-8">
                 <form
-                  className="panel space-y-4"
+                  className="profile-form"
                   onSubmit={updateLicense}
                 >
-                  <h2 className="text-lg font-semibold">
+                  <div>
+                  <h2>
                     Thông tin giấy phép lái xe
                   </h2>
-                  <p className="text-sm text-slate-600">
+                  <p>
                     Khai báo thông tin và tải hai mặt GPLX bên dưới trước khi gửi yêu cầu thuê. Nhân viên vẫn đối chiếu bản gốc khi giao xe.
                   </p>
+                  </div>
+                  <div className="panel space-y-5">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Số giấy phép">
                       <input
@@ -2878,7 +2837,7 @@ export function ApiProfilePage() {
                       />
                     </Field>
                   </div>
-                  <label className="flex gap-3 text-sm">
+                  <label className="check-line">
                     <input
                       name="automaticOnly"
                       type="checkbox"
@@ -2895,8 +2854,9 @@ export function ApiProfilePage() {
                   <button className="btn" disabled={busy}>
                     Lưu thông tin GPLX
                   </button>
+                  </div>
                 </form>
-                <div className="panel"><LicensePhotos key={license?.version ?? "new"} license={license} onSaved={licenseRequest.reload} /></div>
+                <div className="profile-photos"><LicensePhotos key={license?.version ?? "new"} license={license} onSaved={licenseRequest.reload} /></div>
                 </div>
               ),
             },
@@ -2904,21 +2864,23 @@ export function ApiProfilePage() {
               id: "security",
               label: "Đổi mật khẩu",
               content: (
-                <div className="max-w-2xl">
-                <form className="panel space-y-4" onSubmit={changePassword}>
-                  <h2 className="text-lg font-semibold">Đổi mật khẩu</h2>
+                <form className="profile-form" onSubmit={changePassword}>
+                  <div>
+                  <h2>Đổi mật khẩu</h2>
+                  <p>
+                    Đổi thành công sẽ đăng xuất thiết bị này và thu hồi các phiên trên thiết bị khác. Bạn cần đăng nhập lại.
+                  </p>
+                  </div>
+                  <div className="panel space-y-5">
                   <PasswordField label="Mật khẩu hiện tại" name="current" required maxLength={72} autoComplete="current-password" />
                   <PasswordField label="Mật khẩu mới" name="next" required minLength={8} maxLength={72} autoComplete="new-password" />
                   <p className="text-sm text-slate-600">{passwordHint}</p>
                   <PasswordField label="Nhập lại mật khẩu mới" name="confirmation" required autoComplete="new-password" />
-                  <p className="text-sm text-slate-600">
-                    Đổi thành công sẽ đăng xuất thiết bị này và thu hồi các phiên trên thiết bị khác. Bạn cần đăng nhập lại.
-                  </p>
-                  <button className="btn-secondary" disabled={busy}>
+                  <button className="btn" disabled={busy}>
                     Đổi mật khẩu
                   </button>
+                  </div>
                 </form>
-                </div>
               ),
             },
           ]}

@@ -62,10 +62,10 @@ test('a new contract shows its number, both parties, the vehicle, both branch ad
   assert.ok(container.querySelector('[data-testid="contract-document"]'));
   assert.equal(container.querySelector('[data-testid="contract-number"]').textContent, 'HĐ-20261023-55670EF2');
   const parties = section('Các bên').textContent;
-  for (const text of ['Bên cho thuê', 'chưa đăng ký pháp nhân', '10008888 (số minh họa)', 'Bên thuê', 'Khách fixture', '0900000007', 'fixture@example.test', 'SYN-LICENSE · hạng B'])
+  for (const text of ['Bên cho thuê', 'chưa đăng ký pháp nhân', '10008888 (số minh họa)', 'Bên thuê', 'Khách fixture', '0900000007', 'fixture@example.test', 'SYN-LICENSE, hạng B'])
     assert.ok(parties.includes(text), text);
   const trip = section('Xe, thời gian và địa điểm').textContent;
-  for (const text of ['43A-000.01', '5 chỗ · Số tự động', '2 ngày', 'KDrive Đà Nẵng — 01 Fixture', 'KDrive Hà Nội — 02 Fixture'])
+  for (const text of ['43A-000.01', '5 chỗ, Số tự động', '2 ngày', 'KDrive Đà Nẵng — 01 Fixture', 'KDrive Hà Nội — 02 Fixture'])
     assert.ok(trip.includes(text), text);
   const price = section('Giá thuê và thanh toán').textContent;
   assert.match(price, /Phí trả khác chi nhánh/);

@@ -80,10 +80,10 @@ export function RouteSketch({ plan, selected }) {
   const osm = `https://www.openstreetmap.org/#map=10/${midLat.toFixed(4)}/${((Math.min(...lons) + Math.max(...lons)) / 2).toFixed(4)}`;
   return <figure className="space-y-1">
     <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Sơ đồ tuyến đường" className="w-full max-w-sm rounded border border-slate-200 bg-slate-50">
-      {line && <polyline points={line} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinejoin="round" />}
-      {plan.candidates.map((c) => { const [x, y] = xy(c); return <circle key={c.locationId} cx={x} cy={y} r={selected.has(c.locationId) ? 6 : 4} fill={selected.has(c.locationId) ? '#f59e0b' : '#94a3b8'}><title>{c.name}</title></circle>; })}
-      <circle cx={ax} cy={ay} r="7" fill="#16a34a"><title>{`Nhận xe: ${plan.pickup.name}`}</title></circle>
-      <circle cx={bx} cy={by} r="7" fill="#dc2626"><title>{`Trả xe: ${plan.destination.name}`}</title></circle>
+      {line && <polyline points={line} fill="none" stroke="#5f7686" strokeWidth="3" strokeLinejoin="round" />}
+      {plan.candidates.map((c) => { const [x, y] = xy(c); return <circle key={c.locationId} cx={x} cy={y} r={selected.has(c.locationId) ? 6 : 4} fill={selected.has(c.locationId) ? '#d97706' : '#8fa5b3'}><title>{c.name}</title></circle>; })}
+      <circle cx={ax} cy={ay} r="7" fill="#1f7a4d"><title>{`Nhận xe: ${plan.pickup.name}`}</title></circle>
+      <circle cx={bx} cy={by} r="7" fill="#a3182b"><title>{`Trả xe: ${plan.destination.name}`}</title></circle>
     </svg>
     <figcaption className="text-xs text-slate-500">Xanh lá: nhận xe · Đỏ: trả xe · Cam: điểm đã chọn. Sơ đồ theo tuyến OSRM, không phải bản đồ nền. <a href={osm} target="_blank" rel="noopener noreferrer">Xem khu vực trên OpenStreetMap</a></figcaption>
   </figure>;
@@ -114,7 +114,7 @@ export function TripRouteResult({ plan, selected, onToggle, onRecalculate, busy,
     {plan.candidates.length === 0 ? <p>Chưa có địa điểm trong danh mục nằm gần tuyến này.</p> :
       <fieldset className="space-y-2"><legend>Điểm ghé gợi ý (tối đa {MAX_TRIP_STOPS})</legend>
         {plan.candidates.map((c) => <div key={c.locationId} data-location-id={c.locationId}>
-          <label className="flex items-start gap-2">
+          <label className="check-line">
             <input type="checkbox" checked={selected.has(c.locationId)} disabled={busy || c.detourStatus !== 'VERIFIED' || (!selected.has(c.locationId) && selected.size >= MAX_TRIP_STOPS)} onChange={() => onToggle(c.locationId)} />
             <span><strong>{c.name}</strong>{c.categoryName ? ` · ${c.categoryName}` : ''}<br />
               <small>{detourText(c, loop)} · {hoursText(c.hoursOnDate)}{c.hoursOnDate?.state === 'CLOSED' ? ' — cân nhắc trước khi chọn' : ''} · {visitText(c.visitMinutes)}</small>
@@ -129,7 +129,7 @@ export function TripRouteResult({ plan, selected, onToggle, onRecalculate, busy,
     {plan.path.length > 1 && <RouteSketch plan={plan} selected={selected} />}
     {plan.googleMapsUrl ? <p><a className="btn" href={plan.googleMapsUrl} target="_blank" rel="noopener noreferrer">Mở trên Google Maps</a></p>
       : loop && <p className="text-sm">Chọn ít nhất một điểm để mở tuyến vòng trên Google Maps.</p>}
-    {plan.googleMapsUrl && plan.stopIds.length > MOBILE_LINK_WAYPOINTS && <p className="text-sm text-amber-800">Trình duyệt trên điện thoại chỉ nhận tối đa {MOBILE_LINK_WAYPOINTS} điểm ghé qua liên kết Google Maps; mở trên máy tính để xem đủ {plan.stopIds.length} điểm.</p>}
+    {plan.googleMapsUrl && plan.stopIds.length > MOBILE_LINK_WAYPOINTS && <p className="text-sm font-medium">Trình duyệt trên điện thoại chỉ nhận tối đa {MOBILE_LINK_WAYPOINTS} điểm ghé qua liên kết Google Maps; mở trên máy tính để xem đủ {plan.stopIds.length} điểm.</p>}
     <small>{plan.attribution}</small>
   </div>;
 }
@@ -160,8 +160,8 @@ export default function TripRoutePanel({ bookingId = null, initialPickupBranchId
   function toggle(id) { setSelected((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
   const ordered = plan ? plan.candidates.map((c) => c.locationId).filter((id) => selected.has(id)) : [];
 
-  return <section className="panel space-y-3" aria-label="Gợi ý lộ trình">
-    <h2 className="font-semibold">Gợi ý lộ trình</h2>
+  return <section className="panel space-y-5" aria-label="Gợi ý lộ trình">
+    <h2 className="text-lg font-semibold">Gợi ý lộ trình</h2>
     <p className="text-sm text-slate-600">Tuyến ô tô giữa chi nhánh nhận và trả, kèm điểm tham quan trong danh mục nằm gần tuyến, giờ mở cửa cả tuần và giờ đến dự kiến. Phạm vi đồ thị hiện có: Đà Nẵng, Hội An, Huế.</p>
     {manual && (branchesRequest.loading ? <p role="status">Đang tải chi nhánh…</p> : branchesRequest.error ? <p role="alert">{branchesRequest.error}</p> :
       <form className="grid gap-4 sm:grid-cols-3" aria-label="Chọn chuyến" onSubmit={(event) => { event.preventDefault(); run([]); }}>
@@ -175,7 +175,7 @@ export default function TripRoutePanel({ bookingId = null, initialPickupBranchId
       <Field label="Giờ khởi hành ngày nhận xe (không bắt buộc, để xem giờ đến từng điểm)"><input type="time" value={form.departureTime} onChange={(e) => change('departureTime', e.target.value)} /></Field>
       {!plan && <button type="button" className="btn" disabled={busy} onClick={() => run([])}>{busy ? 'Đang gợi ý…' : 'Xem gợi ý lộ trình cho chuyến này'}</button>}
     </div>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" className="notice notice-error">{error}</p>}
     <div aria-live="polite">{plan && <TripRouteResult plan={plan} selected={selected} busy={busy} embedKey={googleEmbedKey()} onToggle={toggle} onRecalculate={() => run(ordered)} />}</div>
   </section>;
 }

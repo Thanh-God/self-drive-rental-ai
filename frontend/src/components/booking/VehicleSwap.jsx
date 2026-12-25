@@ -53,7 +53,7 @@ function CustomerAnswer({ booking, swap, onSaved }) {
     }
   }
   return (
-    <section className="panel space-y-3 border-amber-300 bg-amber-50" aria-label="Đề xuất đổi xe">
+    <section className="panel space-y-3 panel-ask" aria-label="Đề xuất đổi xe">
       <h2 className="text-lg font-semibold">Chi nhánh đề xuất đổi xe</h2>
       <p className="text-sm">Xe bạn đặt đang bảo trì. Bạn có thể nhận xe thay thế với giá thuê, tiền cọc và tổng tiền giữ nguyên. Nếu đồng ý, hợp đồng được phát hành lại và bạn cần bấm Đồng ý hợp đồng mới trước khi nhận xe. Nếu không đồng ý, chi nhánh sẽ liên hệ và hủy đơn do nguyên nhân từ phía cửa hàng.</p>
       <ProposalFacts swap={swap} />

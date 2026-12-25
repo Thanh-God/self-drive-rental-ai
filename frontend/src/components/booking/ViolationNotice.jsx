@@ -64,12 +64,13 @@ export function FineActions({ incident, area, onChange }) {
 
 export function MyViolationNotices() {
   const request = useApiData("/incidents/my-violations");
-  return <section className="panel mb-5 space-y-3" aria-label="Thông báo vi phạm của tôi">
-    <h2 className="text-lg font-semibold">Thông báo vi phạm</h2>
+  const empty = !request.loading && !request.error && !request.data?.length;
+  return <section className={empty ? "is-empty" : "panel space-y-3"} aria-label="Thông báo vi phạm của tôi">
+    <h2 className={empty ? "sr-only" : "text-lg font-semibold"}>Thông báo vi phạm</h2>
     {request.loading ? <p role="status">Đang tải thông báo...</p> : request.error ? <Notice error>{request.error}<button className="btn-secondary" onClick={request.reload}>Thử tải lại thông báo</button></Notice> : request.data?.length ? request.data.map(({incident,vehicleName,vehicleId}) =>
-      <article className="rounded-xl border p-4" key={incident.id}>
-        <p>{vehicleName || vehicleId} · <Link to={`/user/bookings/${encodeURIComponent(incident.bookingId)}`}>Đơn {incident.bookingId}</Link></p>
-        <p>{dateTime(incident.occurredAt)} · {incident.description}</p>
+      <article className="border-t pt-4" key={incident.id}>
+        <p>{vehicleName || vehicleId}, <Link className="text-link" to={`/user/bookings/${encodeURIComponent(incident.bookingId)}`}>Đơn {incident.bookingId}</Link></p>
+        <p>{dateTime(incident.occurredAt)}: {incident.description}</p>
         <FineDetails incident={incident} />
       </article>) : <p>Chưa có thông báo vi phạm.</p>}
   </section>;

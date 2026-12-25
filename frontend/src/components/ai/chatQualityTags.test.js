@@ -30,7 +30,7 @@ test('criteria carry approved quality tags only, without repeats', () => {
 test('a car carrying a wished tag shows it as a reason; other codes and unknown tags do not', () => {
   const tagged = card(['WITHIN_TOTAL_BUDGET', 'QUALITY_MATCH:Tiết kiệm nhiên liệu', 'QUALITY_MATCH:Ghế êm, rộng', 'QUALITY_MATCH:Lừa đảo']);
   assert.deepEqual(qualityMatches(tagged), ['Tiết kiệm nhiên liệu', 'Ghế êm, rộng']);
-  assert.equal(cardReasons(tagged, {}), 'Trong tổng ngân sách · Có: Tiết kiệm nhiên liệu, Ghế êm, rộng');
+  assert.equal(cardReasons(tagged, {}), 'Trong tổng ngân sách. Có: Tiết kiệm nhiên liệu, Ghế êm, rộng');
   const plain = card(['WITHIN_TOTAL_BUDGET']);
   assert.deepEqual(qualityMatches(plain), []);
   assert.equal(cardReasons(plain, {}), 'Trong tổng ngân sách');

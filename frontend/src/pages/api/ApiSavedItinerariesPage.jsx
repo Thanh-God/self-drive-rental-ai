@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Map as MapIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listSavedItineraries } from "../../api/itineraries";
 import { Page } from "../../components/common/PageKit";
+import LoadingSkeleton from "../../components/common/LoadingSkeleton";
 import EmptyState from "../../components/common/EmptyState";
 
 export default function ApiSavedItinerariesPage() {
@@ -40,41 +42,30 @@ export default function ApiSavedItinerariesPage() {
       }
     >
       {loading ? (
-        <div className="panel text-center py-8 text-slate-500">Đang tải danh sách hành trình...</div>
+        <div role="status"><p className="sr-only">Đang tải danh sách hành trình...</p><LoadingSkeleton rows={3} /></div>
       ) : error ? (
-        <div className="panel rounded bg-rose-50 p-4 text-rose-600">{error}</div>
+        <div className="notice notice-error" role="alert">{error}</div>
       ) : items.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <ul className="plan-list">
           {items.map((item) => (
-            <article className="panel space-y-3" key={item.id}>
-              <div className="flex items-center justify-between">
-                <span className="inline-block rounded bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
-                  {item.tripDate?.split("-").reverse().join("/")}
-                </span>
-                <span className="text-xs text-slate-400">
-                  {item.locationCount} điểm tham quan
-                </span>
+            <li key={item.id}>
+              <p className="plan-list-date">{item.tripDate?.split("-").reverse().join("/")}</p>
+              <div>
+                <h2>{item.title}</h2>
+                <p>
+                  {item.locationCount} điểm, tham quan khoảng {item.totalDwellMinutes} phút, lái xe khoảng {item.totalTravelMinutes} phút,{" "}
+                  {(item.totalDistanceMeters / 1000).toFixed(1)} km.
+                </p>
               </div>
-              <h2 className="text-lg font-bold text-slate-900">{item.title}</h2>
-              <div className="flex gap-4 text-xs text-slate-500">
-                <span>Tham quan: ~{item.totalDwellMinutes}p</span>
-                <span>·</span>
-                <span>Di chuyển: ~{item.totalTravelMinutes}p</span>
-                <span>·</span>
-                <span>Quãng đường: {(item.totalDistanceMeters / 1000).toFixed(1)} km</span>
-              </div>
-              <div className="pt-2">
-                <Link className="btn-secondary text-sm" to={`/user/itineraries/${item.id}`}>
-                  Xem chi tiết hành trình →
-                </Link>
-              </div>
-            </article>
+              <Link className="btn-secondary" to={`/user/itineraries/${item.id}`}>Xem chi tiết hành trình</Link>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         <EmptyState
           title="Chưa có hành trình nào được lưu"
-          description="Hãy tạo một lịch trình 1 ngày bằng công cụ AI và OSRM để lưu vào tài khoản."
+          icon={MapIcon}
+          description="Chọn ngày và khung giờ, hệ thống xếp lịch tham quan trong ngày để bạn lưu lại đây."
           action={
             <Link className="btn" to="/ai/itinerary">
               Lập kế hoạch ngay

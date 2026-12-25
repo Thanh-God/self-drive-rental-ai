@@ -16,10 +16,8 @@ const explanations = {
   REJECTED: "Yêu cầu đã bị từ chối. Xem lý do trong lịch sử trước khi chọn chuyến khác.",
   EXPIRED: "Thời hạn giữ lịch đã hết theo phản hồi hệ thống. Tìm và báo giá lại nếu vẫn cần thuê xe.",
 };
-export default function BookingProgress({ booking, history = [], role, actions = [], area = "user", now = null }) {
-  const events = Array.isArray(history) ? history : [];
-  const contract = ["CONFIRMED", "IN_PROGRESS", "RETURNED", "COMPLETED"].includes(booking.status) || events.some(event => event.next_status === "CONFIRMED");
-  const invoice = booking.status === "COMPLETED" || events.some(event => event.next_status === "COMPLETED");
+/** Where the booking stands and what the reader should do about it. */
+export function bookingGuide(booking, role, now = null) {
   const label = status => bookingStageLabels[status] || "Trạng thái chưa xác định";
   const depositPending = booking.status === 'PENDING' && booking.deposit?.required;
   const userQr = depositPending && role === "USER" ? userQrDepositStatus(booking) : null;
@@ -28,17 +26,29 @@ export default function BookingProgress({ booking, history = [], role, actions =
   const overdueExplanation = `Đã qua ngày nhận xe (${pickupDayLabel(booking)}) nhưng hệ thống chưa ghi nhận bàn giao xe. Liên hệ chi nhánh nhận${booking.pickupName ? ` ${booking.pickupName}` : ""} để biết cách xử lý; hệ thống không tự hủy đơn.`;
   const currentLabel = depositPending ? depositPendingLabel(booking, role) : label(booking.status);
   const explanation = userQr?.stage ? userQr.message : depositPending ? (booking.deposit.reportedAt ? 'Khách đã báo chuyển khoản. Đơn vẫn chờ xử lý; chỉ xác nhận sau khi nhân viên đối soát đủ cọc. Xem hạn đối soát trong phần cọc giữ chỗ.' : booking.deposit.approvedAt ? 'Hồ sơ đã được duyệt. Thanh toán cọc trong thời hạn hiển thị; hệ thống xác nhận đơn sau khi xác minh khoản cọc.' : 'Nhân viên chi nhánh nhận kiểm tra hồ sơ trước khi mở bước đóng cọc.') : overdueForUser ? overdueExplanation : explanations[booking.status];
+  return { label: currentLabel, explanation, overdueForUser };
+}
+
+/** `compact`: the customer page already shows the current step above, so only the history and documents are listed. */
+export default function BookingProgress({ booking, history = [], role, actions = [], area = "user", now = null, compact = false }) {
+  const events = Array.isArray(history) ? history : [];
+  const contract = ["CONFIRMED", "IN_PROGRESS", "RETURNED", "COMPLETED"].includes(booking.status) || events.some(event => event.next_status === "CONFIRMED");
+  const invoice = booking.status === "COMPLETED" || events.some(event => event.next_status === "COMPLETED");
+  const label = status => bookingStageLabels[status] || "Trạng thái chưa xác định";
+  const { label: currentLabel, explanation, overdueForUser } = bookingGuide(booking, role, now);
   return <section className="panel" aria-label="Tiến trình đơn thuê">
     <h2 className="text-lg font-semibold">Tiến trình đơn thuê</h2>
+    {compact ? null : <>
     <p className="mt-3 font-semibold" aria-live="polite">Hiện tại: {currentLabel}</p>
     <p className="mt-2 text-sm leading-6">{explanation || "Tải lại đơn để kiểm tra trạng thái hiện tại."}</p>
+    </>}
     {role === "STAFF" ? <p className="mt-2 text-sm">Nhận/xác nhận và giao xe thuộc chi nhánh nhận; nhận trả và hoàn tất thuộc chi nhánh trả. {actions.length ? "Chỉ sử dụng các thao tác được phép bên dưới." : "Hiện không có thao tác khả dụng theo phân công, trạng thái hoặc thời gian thuê."}</p> : null}
     {role === "ADMIN" ? <p className="mt-2 text-sm">Quản trị viên không thực hiện giao hoặc nhận trả xe. Theo dõi đơn và các thao tác được phép bên dưới.</p> : null}
     {role === "USER" && ["PENDING", "CONFIRMED"].includes(booking.status) && !overdueForUser ? <p className="mt-2 text-sm">{actions.includes("CANCELLED") ? "Có thể yêu cầu hủy tại phần thao tác bên dưới, kèm lý do." : "Nếu cần hủy sát giờ nhận, hãy liên hệ nhân viên chi nhánh nhận."} <Link className="underline" to="/user/profile?tab=license">Kiểm tra GPLX</Link></p> : null}
-    <p className="mt-3 text-xs text-muted">Giờ Việt Nam · Dùng nút Tải lại đơn để kiểm tra cập nhật mới nhất.</p>
+    <p className="mt-3 text-xs text-muted">Theo giờ Việt Nam. Dùng nút Tải lại đơn để kiểm tra cập nhật mới nhất.</p>
     <details className="booking-history mt-5">
     <summary>Lịch sử trạng thái</summary>
-    {events.length ? <ol className="mt-3 space-y-3">{events.map((event, index) => <li className="border-l-2 border-teal-200 pl-4 text-sm" key={`${event.occurred_at}-${index}`}>
+    {events.length ? <ol className="mt-3 space-y-3">{events.map((event, index) => <li className="border-l-2 border-(--c-line,var(--color-surface-border)) pl-4 text-sm" key={`${event.occurred_at}-${index}`}>
       <p className="font-semibold">{event.previous_status ? label(event.previous_status) : "Tạo yêu cầu"} → {label(event.next_status)}</p>
       <p className="mt-1 text-muted">{area === "admin" ? adminDateFormat(event.occurred_at, { withTime: true }) : dateTime(event.occurred_at)}</p>
       {event.reason ? <p className="mt-1 whitespace-pre-wrap break-words">{event.reason}</p> : null}

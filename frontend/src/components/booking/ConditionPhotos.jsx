@@ -133,7 +133,7 @@ export function FleetConditionUpload({ vehicle, onSaved }) {
       <button type="button" className="btn-secondary" aria-expanded={open} onClick={() => { setOpen(!open); setSaved(false); }}>
         {open ? "Đóng chụp ảnh" : "Chụp ảnh hiện trạng"}
       </button>
-      {saved ? <p className="mt-2 text-sm text-teal-800" role="status">Đã lưu ảnh hiện trạng của {vehicle.name}.</p> : null}
+      {saved ? <p className="mt-2 text-sm " role="status">Đã lưu ảnh hiện trạng của {vehicle.name}.</p> : null}
       {open ? (
         <div className="mt-3">
           <ConditionPhotoUpload
@@ -168,7 +168,7 @@ function ConditionAnswer({ bookingId, revision, onAnswered }) {
     } finally { inFlight.current = false; setBusy(false); }
   }
   return (
-    <form className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4" onSubmit={submit} aria-label="Xác nhận hiện trạng xe">
+    <form className="space-y-3 border-t pt-5" onSubmit={submit} aria-label="Xác nhận hiện trạng xe">
       <p className="font-semibold">Xem kỹ 6 ảnh và xác nhận hiện trạng xe. Chi nhánh chỉ giao xe sau khi bạn phản hồi.</p>
       <label className="flex gap-2 text-sm"><input type="radio" name="answer" value="yes" checked={agreed === "yes"} onChange={() => setAgreed("yes")} disabled={busy} /> Đúng hiện trạng xe</label>
       <label className="flex gap-2 text-sm"><input type="radio" name="answer" value="no" checked={agreed === "no"} onChange={() => setAgreed("no")} disabled={busy} /> Có điểm khác biệt</label>
@@ -217,9 +217,9 @@ export function BookingConditionPanel({ booking, role, onChanged, branchName }) 
         <>
           <ConditionPhotoSet title={pendingTitle} set={pending} photoUrl={(slot) => `${path}/pending/${slot}`} branchName={branchName} />
           {pending.kind === "HANDOVER" ? (
-            pending.response ? <p className="text-sm font-medium text-teal-800" data-testid="condition-response">{responseText(pending.response)}</p>
+            pending.response ? <p className="text-sm font-medium " data-testid="condition-response">{responseText(pending.response)}</p>
               : role === "USER" && data.awaitingResponse ? <ConditionAnswer bookingId={booking.id} revision={pending.revision} onAnswered={reload} />
-                : <p className="text-sm text-amber-800" data-testid="condition-awaiting">Khách chưa xác nhận lần chụp này. Chưa giao được xe.</p>
+                : <p className="text-sm font-semibold" data-testid="condition-awaiting">Khách chưa xác nhận lần chụp này. Chưa giao được xe.</p>
           ) : null}
           {pending.previous?.length ? (
             <details className="text-sm"><summary>Phản hồi các lần chụp trước ({pending.previous.length})</summary>

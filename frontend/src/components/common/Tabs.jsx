@@ -40,7 +40,7 @@ export default function Tabs({ label, tabs, value, defaultValue, onChange, class
     <div className={className}>
       <div
         aria-label={label}
-        className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3"
+        className="tab-list mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3"
         onKeyDown={onKeyDown}
         role="tablist"
       >

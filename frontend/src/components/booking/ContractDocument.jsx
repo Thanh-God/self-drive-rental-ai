@@ -39,11 +39,11 @@ export default function ContractDocument({ doc, formatDate, children }) {
   return (
     <div data-testid="contract-document">
       <header className="pb-2 text-center">
-        <p className="text-sm font-semibold text-teal-800">KDrive</p>
-        <h2 className="mt-1 text-xl font-bold uppercase">Hợp đồng thuê xe tự lái</h2>
+        <p className="site-logo document-logo">KDrive</p>
+        <h2 className="mt-1 text-xl font-bold">Hợp đồng thuê xe tự lái</h2>
         <p className="mt-2 text-sm text-slate-600">
           Số: <strong data-testid="contract-number">{doc.contractNumber}</strong>
-          {doc.issuedAt ? <> · Lập lúc {dateTime(doc.issuedAt)}</> : null}
+          {doc.issuedAt ? <>, lập lúc {dateTime(doc.issuedAt)}</> : null}
         </p>
       </header>
 
@@ -61,7 +61,7 @@ export default function ContractDocument({ doc, formatDate, children }) {
             <Row label="Họ tên">{doc.customer}</Row>
             <Row label="Điện thoại">{doc.customerPhone}</Row>
             <Row label="Email">{doc.customerEmail}</Row>
-            <Row label="Giấy phép lái xe">{license?.number ? `${license.number}${license.licenseClass ? ` · hạng ${license.licenseClass}` : ""}` : null}</Row>
+            <Row label="Giấy phép lái xe">{license?.number ? `${license.number}${license.licenseClass ? `, hạng ${license.licenseClass}` : ""}` : null}</Row>
           </dl>
         </div>
       </Section>
@@ -70,7 +70,7 @@ export default function ContractDocument({ doc, formatDate, children }) {
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <Row label="Xe">{doc.vehicle}</Row>
           <Row label="Biển số">{doc.vehiclePlate}</Row>
-          <Row label="Số chỗ · hộp số">{doc.vehicleSeats ? `${doc.vehicleSeats} chỗ · ${transmissionLabel(doc.vehicleTransmission)}` : null}</Row>
+          <Row label="Số chỗ và hộp số">{doc.vehicleSeats ? `${doc.vehicleSeats} chỗ, ${transmissionLabel(doc.vehicleTransmission)}` : null}</Row>
           <Row label="Số ngày thuê">{doc.rentalDays ? `${doc.rentalDays} ngày` : null}</Row>
           <Row label="Nhận xe">{place(doc.pickup, doc.pickupAddress)}</Row>
           <Row label="Trả xe">{place(doc.return, doc.returnAddress)}</Row>
