@@ -13,6 +13,7 @@ Chạy tại thư mục gốc dự án.
 | Bật để tự xem | `python scripts/verify/run.py --serve` (chạy nền) | `SẴN SÀNG: http://127.0.0.1:5300` |
 | Tắt bản tự xem | `python scripts/verify/run.py --stop` | `Đã tắt.` |
 | Test backend | `./mvnw -o verify` tại `backend/`, JDK 21 | `BUILD SUCCESS` (khoảng 12 phút, chạy nền) |
+| Test cần MySQL thật | `python scripts/verify/mysql_tests.py` (cần Docker; tự tạo và xóa MySQL tạm) | dòng cuối `ĐẠT` |
 | Test giao diện | `npm test`, `npm run lint` tại `frontend/` | `fail 0`, lint không báo gì |
 
 - **Dữ liệu thử:** cơ sở dữ liệu H2 mới tinh cho mỗi lần chạy, có 4 tài khoản mẫu và 3 xe. Khi `--serve`, tài khoản nằm ở `.runtime/verify/<giờ chạy>/accounts.txt`.
@@ -53,11 +54,11 @@ Thêm chức năng thì thêm bước vào luồng core hoặc một dòng vào 
 |---|---|---|
 | `EndpointAuthorizationMatrixTest` | API mới quên khai báo quyền | Máy chặn |
 | Flyway + Hibernate `validate` | bảng lệch với code | Máy chặn |
-| `scripts/verify/test_run.py` | bộ kiểm lỡ dùng dữ liệu hoặc khóa thật | Máy chặn |
-| `.github/workflows/tests.yml` | mỗi lần push: test backend, test giao diện, luồng `core` và `pages` | Máy chặn |
+| `scripts/verify/test_run.py`, `test_mysql_tests.py` | bộ kiểm lỡ dùng dữ liệu hoặc khóa thật; test cần MySQL bị bỏ quên | Máy chặn |
+| `.github/workflows/tests.yml` | mỗi lần push: test backend, test trên MySQL, test giao diện, luồng `core` và `pages` | Máy chặn |
 | Hook commit/push local | nội dung commit sai quy định | Máy chặn |
 
 ## Chưa kiểm được
 
-- H2 không chứng minh khóa, giao dịch đồng thời và migration trên MySQL; phần này cần pool MySQL test ([hướng dẫn](../scripts/operations/README.md)).
+- `mvnw verify` dùng H2 nên không chứng minh khóa, giao dịch đồng thời và migration trên MySQL; phần này do `mysql_tests.py` kiểm. Các test nghiệp vụ còn lại chỉ chạy trên H2.
 - Chưa có trong luồng: cọc QR, ảnh hiện trạng xe (đang tắt yêu cầu), trả muộn, hủy và hoàn tiền, đổi xe, sự cố, gửi email thật, trợ lý chat với nhà cung cấp thật, tính đường OSRM.

@@ -41,7 +41,11 @@ class CancelBoundaryFlywayHistoryTest {
                 Function.identity()
             ));
 
-        assertEquals(Set.of("1", "2", "3"), applied.keySet(), "Expected final V1, V2 and V3 migration records.");
+        Set<String> resources = Arrays.stream(flyway.info().all())
+            .filter(migration -> migration.getVersion() != null)
+            .map(migration -> migration.getVersion().getVersion())
+            .collect(Collectors.toSet());
+        assertEquals(resources, applied.keySet(), "Every migration file must be applied, and nothing else.");
         assertMigration(applied.get("1"), "rental schema");
         assertMigration(applied.get("2"), "incident audit and review vehicle");
         assertMigration(applied.get("3"), "vehicle creation time");
