@@ -648,7 +648,8 @@
 .admin-copy { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .admin-booking-table summary { min-height: 32px; padding: 4px 0; }
 .admin-full-id { width: 100%; padding: 8px; background: var(--c-field); border: 1px solid var(--c-control); border-radius: 6px; font-size: 14px; }
-.admin-toast { position: fixed; z-index: 60; right: 24px; bottom: 24px; max-width: min(440px, 100vw - 32px); }
+/* Below the dialog (50): a notice must never cover its buttons. Above the header (46) and the chat button (45). */
+.admin-toast { position: fixed; z-index: 48; right: 24px; bottom: 24px; max-width: min(440px, 100vw - 32px); }
 .workspace .admin-toast { margin: 0; padding: 16px 56px 16px 20px; box-shadow: 0 18px 40px -12px rgb(10 18 25 / 55%); }
 .admin-toast > button { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 6px; font-size: 24px; }
 @media (max-width: 1200px) { .admin-report-grid { grid-template-columns: minmax(0, 1fr); } .admin-report-empty { grid-row: auto; } }

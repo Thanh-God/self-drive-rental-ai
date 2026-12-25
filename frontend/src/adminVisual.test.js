@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {before,after,test} from "node:test";
 import process from "node:process";
 import {fileURLToPath, URL} from "node:url";
@@ -84,4 +85,14 @@ test("Vehicle create form waits for explicit brand/category and edit keeps exist
 test("A newer Admin toast replaces the previous toast instead of overlapping",async()=>{
  const page=await mount(h("div",null,h(Notice,{toast:true},"Đã lưu hãng xe"),h(Notice,{toast:true,error:true},"Không thể lưu loại xe")));
  assert.equal(page.host.querySelectorAll(".admin-toast").length,1);assert.match(page.host.querySelector(".admin-toast").textContent,/Không thể lưu loại xe/);await page.close();
+});
+
+test("An open Admin notice stays under the confirmation dialog, above the header and chat button",()=>{
+ const source=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+ const layer=(css,selector)=>{const found=[...css.matchAll(new RegExp(`^\\${selector} \\{[^}]*z-index: (\\d+)`,"gm"))];assert.equal(found.length,1,selector);return Number(found[0][1]);};
+ const css=source("./styles/customer.css"),toast=layer(css,".admin-toast");
+ const dialog=Number(source("./components/common/Modal.jsx").match(/fixed inset-0 z-(\d+)/)[1]);
+ assert.ok(toast<dialog,`notice ${toast}, dialog ${dialog}`);
+ assert.ok(toast>layer(css,".site-header"));
+ assert.ok(toast>layer(source("./components/ai/AssistantWidget.css"),".kdrive-assistant"));
 });
