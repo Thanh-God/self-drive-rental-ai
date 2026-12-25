@@ -1,6 +1,6 @@
 // Core rental flow, clicked through the real screens: licence -> booking -> approval -> contract -> rent -> handover ->
 // extension -> return -> completion -> invoice. The API is used only to read back what the screens claim.
-const { web, check, day, vn, dong, call, run, shot, savePdf, mailbox } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, open, login, run, shot, savePdf, mailbox } = require('./lib.cjs');
 const { start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
 const DAILY = 650000, CAR = 'v1'; // Toyota Vios of the sample data
 
@@ -11,9 +11,21 @@ run('core', async browser => {
   // 1. The customer declares a licence and its two photos.
   await licence(s); const mails = mailbox();
 
-  // 2. Quote and request: today, two days.
+  // Admin enters the child seats of the branch; none are offered before that.
+  const admin = await open(browser); await login(admin, 'admin'); await admin.goto(`${web}/admin/branches`);
+  const stock = admin.getByRole('form', { name: /^Ghế trẻ em Đà Nẵng/ }); await stock.getByLabel('Ghế có đai').fill('1'); await stock.getByLabel('Đệm nâng').fill('1');
+  await stock.getByRole('button', { name: 'Lưu số ghế' }).click(); await admin.getByText(/Đã lưu số ghế trẻ em/).waitFor(); await shot(admin, 'so-ghe-tre-em');
+
+  // 2. Quote and request: today, two days, with one of each child seat.
   check('xe rảnh trước khi đặt', await free(day(1), day(3)), true);
-  id = await request(s, CAR, day(0), day(2), async quote => check('báo giá 2 ngày đúng tiền', (await quote.innerText()).includes(dong(2 * DAILY)), true));
+  id = await request(s, CAR, day(0), day(2), async quote => {
+    check('báo giá 2 ngày đúng tiền', (await quote.innerText()).includes(dong(2 * DAILY)), true);
+    const trip = user.getByRole('form', { name: 'Chuyến đi thuê xe' });
+    for (const kind of [/Ghế có đai/, /Đệm nâng/]) await trip.getByLabel(kind).selectOption('1');
+    await trip.getByRole('button', { name: 'Kiểm tra lịch & báo giá' }).click(); await quote.getByText(/1 ghế có đai, 1 đệm nâng/).waitFor();
+    check('ghế trẻ em miễn phí', (await quote.innerText()).includes(dong(2 * DAILY)), true);
+    await shot(user, 'chon-ghe-tre-em'); await user.setViewportSize({ width: 390, height: 844 }); await shot(user, 'chon-ghe-tre-em-dien-thoai'); await user.setViewportSize({ width: 1440, height: 1000 });
+  });
   check('đơn mới chờ xác nhận', (await booking()).status, 'PENDING'); check('xe đã được giữ lịch', await free(day(1), day(3)), false);
   check('chi nhánh khác và người lạ không xem được đơn', [(await call(otherStaff, `/bookings/${id}`)).status >= 403, (await call(null, `/bookings/${id}`)).status], [true, 401]);
 
@@ -39,6 +51,7 @@ run('core', async browser => {
   check('bản sao GPLX: người chưa đăng nhập, chi nhánh khác và quản trị không mở được', await Promise.all([null, otherStaff, adminToken].map(async token => (await call(token, copyUrl)).status)), [401, 404, 403]);
   await acceptContract(s, id); await payRent(s);
   check('đã ghi nhận tiền thuê', (await booking()).rentalBalance.status, 'RECORDED');
+  await staff.reload(); await staff.getByText('Ghế trẻ em', { exact: true }).waitFor(); await actOn(s, 'IN_PROGRESS'); await staff.getByText(/Đã giao ghế trẻ em: 1 ghế có đai, 1 đệm nâng/).waitFor(); await shot(staff, 'giao-xe-co-ghe');
   await handOver(s, 12000);
   await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).waitFor(); check('đang thuê', (await booking()).status, 'IN_PROGRESS');
 
@@ -57,13 +70,17 @@ run('core', async browser => {
   let now = await booking(); check('gia hạn đổi ngày trả và tổng tiền', [now.endAt.slice(0, 10), now.rentalDays, now.total], [day(3), 3, 3 * DAILY]); await mails.arrived('Đã gia hạn thuê xe');
 
   // 6. Return, completion, invoice.
+  const seats = staff.getByRole('group', { name: 'Ghế trẻ em nhận lại' }); await seats.getByLabel('Số ghế có đai nhận lại').selectOption('1'); await seats.getByLabel('Số đệm nâng nhận lại').selectOption('0');
+  await seats.getByText(/Thiếu ghế/).waitFor(); await shot(staff, 'nhan-lai-thieu-ghe');
   const back = await previewReturn(s, 12150); await back.getByRole('button', { name: 'Xác nhận đã nhận xe' }).click();
   await staff.locator('select option[value=COMPLETED]').waitFor({ state: 'attached' });
+  const records = (await call(userToken, `/bookings/${id}`)).body.records.map(r => `${r.kind} ${r.child_seats}+${r.booster_seats}`).sort();
+  check('biên bản ghi đủ số ghế giao và nhận lại', records, ['HANDOVER 1+1', 'RETURN 1+0']);
   form = await actOn(s, 'COMPLETED'); await form.getByRole('button', { name: 'Hoàn tất đơn thuê' }).click(); await form.waitFor({ state: 'detached' });
   now = await booking(); check('đơn hoàn tất', now.status, 'COMPLETED'); check('xe rảnh lại sau khi hoàn tất', await free(day(4), day(5)), true);
   await user.goto(`${web}/user/bookings/${id}/invoice`); await user.getByRole('heading', { level: 1, name: 'Hóa đơn thuê xe' }).waitFor(); await user.waitForLoadState('networkidle');
   check('hóa đơn đủ tiền 3 ngày', (await user.locator('main').innerText()).includes(dong(3 * DAILY)), true); await shot(user, 'hoa-don');
   check('quản trị thấy đúng một đơn', (await call(adminToken, '/bookings')).body.filter(b => b.id === id).length, 1);
   check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn thuê đã được xác nhận', 'Yêu cầu gia hạn đã được duyệt', 'Đã gia hạn thuê xe']);
-  check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems], []);
+  check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems, ...admin.problems], []);
 });

@@ -25,13 +25,13 @@ after(async()=>{
   for(const[key,value]of globals){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}dom?.window.close();
 });
 
-async function mount(custom){
+async function mount(custom,extra={}){
   if(root)await act(async()=>root.unmount());document.body.replaceChildren();requests=[];refreshes=0;
   handler=custom||(c=>c.url.endsWith('/return-preview')?{version:3,assessment}:c.method==='post'?{}:{booking:{...booking,status:'RETURNED',returnAssessment:assessment}});
   client.defaults.adapter=async config=>{const body=typeof config.data==='string'?JSON.parse(config.data):config.data;requests.push({...config,body});return {config,data:await handler({...config,body}),status:200,statusText:'OK',headers:{}};};
   container=document.createElement('div');document.body.append(container);root=createRoot(container);
   maintenanceCalls=0;
-  await act(async()=>root.render(createElement(Form,{booking,onSaved:()=>{refreshes++;},onMaintenance:()=>{maintenanceCalls++;}})));
+  await act(async()=>root.render(createElement(Form,{booking:{...booking,...extra},onSaved:()=>{refreshes++;},onMaintenance:()=>{maintenanceCalls++;}})));
 }
 const button=name=>[...container.querySelectorAll('button')].find(e=>e.textContent.trim()===name);
 async function note(text='Xe đã nhận thực tế trong fixture'){
@@ -47,6 +47,14 @@ test('preview is read-only and explicit confirmation sends backend version/date/
   await click('Xác nhận đã nhận xe');const posts=requests.filter(r=>r.method==='post');assert.equal(posts.length,1);
   assert.deepEqual(posts[0].body,{next:'RETURNED',version:3,condition:'Xe đã nhận thực tế trong fixture',maintenance:false,returnPreviewDate:'2026-10-31',expectedLateAmount:1950000});
   assert.equal(refreshes,1);assert.equal(button('Xác nhận đã nhận xe'),undefined);
+});
+test('child seats must be counted back before the preview, and a shortage is said out loud',async()=>{
+  await mount(undefined,{childSeats:{seats:1,boosters:1,label:'1 ghế có đai, 1 đệm nâng'}});await note();await click('Xem trước nhận trả');
+  assert.equal(requests.length,0,'nothing is previewed while a count is missing');assert.equal(button('Xác nhận đã nhận xe'),undefined);
+  const pick=async(at,value)=>act(async()=>{const e=container.querySelectorAll('fieldset[aria-label="Ghế trẻ em nhận lại"] select')[at];Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype,'value').set.call(e,value);e.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
+  await pick(0,'1');assert.doesNotMatch(container.textContent,/Thiếu ghế/);await pick(1,'0');assert.match(container.textContent,/Thiếu ghế/);
+  await click('Xem trước nhận trả');await click('Xác nhận đã nhận xe');const sent=requests.find(r=>r.method==='post').body;
+  assert.deepEqual([sent.childSeatsReturned,sent.boosterSeatsReturned],[1,0]);
 });
 test('changing note or maintenance invalidates preview; GET error never reuses old preview',async()=>{
   await mount();await note();await click('Xem trước nhận trả');await note('Đã chỉnh biên bản');assert.equal(button('Xác nhận đã nhận xe'),undefined);

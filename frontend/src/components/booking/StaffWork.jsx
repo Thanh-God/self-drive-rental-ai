@@ -29,6 +29,7 @@ export function WorkRow({ booking, mode, children }) {
         <p className="work-row-dates">{bookingDate(booking, booking.startAt)} đến {bookingDate(booking, booking.endAt)}</p>
         {appointmentLabel(booking) ? <p>Nhận: <strong>{appointmentLabel(booking)}</strong>. Trả: <strong>{appointmentLabel(booking, "return")}</strong></p> : null}
         <p>{places(booking)}</p>
+        {booking.childSeats ? <p>Ghế trẻ em: <strong>{booking.childSeats.label}</strong></p> : null}
         {booking.createdAt ? <p className="work-row-small">Tạo lúc {dateTime(booking.createdAt)}</p> : null}
       </div>
       <div>
@@ -59,6 +60,7 @@ export function WorkHead({ booking, role = "STAFF" }) {
         <div><dt>Nhận xe</dt><dd>{date(booking, booking.startAt)}<span>{appointmentLabel(booking)}</span><span>{booking.pickupName}</span></dd></div>
         <div><dt>Trả xe</dt><dd>{date(booking, booking.endAt)}<span>{appointmentLabel(booking, "return")}</span><span>{booking.returnName}</span></dd></div>
         <div><dt>Tổng tiền</dt><dd>{money(booking.total)}</dd></div>
+        {booking.childSeats ? <div><dt>Ghế trẻ em</dt><dd>{booking.childSeats.label}</dd></div> : null}
       </dl>
     </section>
   );

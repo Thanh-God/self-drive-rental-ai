@@ -64,3 +64,10 @@ test("staff buttons and fields keep a 44px target and staff rules hold no raw te
   assert.match(css, /\.workspace aside nav a \{ min-height: 48px;/);
   assert.doesNotMatch(css, /teal|#0f766e|#0d9488/i);
 });
+
+test("child seats to prepare are shown in the list and at the top of the booking, only when there are any", () => {
+  const childSeats = { seats: 1, boosters: 0, label: "1 ghế có đai" };
+  assert.match(row({ childSeats }), /Ghế trẻ em: <strong>1 ghế có đai/);
+  assert.match(renderToStaticMarkup(h(WorkHead, { booking: { ...base, childSeats } })), /Ghế trẻ em<\/dt><dd>1 ghế có đai/);
+  assert.doesNotMatch(row({}) + renderToStaticMarkup(h(WorkHead, { booking: base })), /Ghế trẻ em/);
+});

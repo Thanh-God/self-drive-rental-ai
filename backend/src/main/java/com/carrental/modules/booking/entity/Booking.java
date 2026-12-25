@@ -25,6 +25,9 @@ public class Booking {
     /** PRICE-1 (V34): discount list of the day the booking was made (LongRentalDiscounts.save), null for older ones, and the percent in rentalTotal. */
     public String longRentalDiscounts;
     public int discountPercent;
+    /** CHILD-1 (V35): free child seats with a harness and booster cushions to give with the car. */
+    public int childSeats;
+    public int boosterSeats;
     public long oneWayFee;
     public long total;
     public String customerName;

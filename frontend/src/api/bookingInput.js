@@ -6,6 +6,8 @@ const BOOKING_INPUT_FIELDS = [
   "endAt",
   "pickupDate",
   "returnDate",
+  "childSeats",
+  "boosterSeats",
 ];
 
 export function sameBookingInput(left, right) {

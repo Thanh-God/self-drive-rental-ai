@@ -41,6 +41,8 @@ import BookingIdentity from "../../components/booking/BookingIdentity";
 import BookingProgress from "../../components/booking/BookingProgress";
 import { TripRow, TripTicket, tripGroups } from "../../components/booking/CustomerTrip";
 import TripIncident from "../../components/booking/TripIncident";
+import { ChildSeatPicker, ChildSeatsReturned } from "../../components/booking/ChildSeats";
+import { NO_SEATS, NOT_COUNTED, seatInput, seatRecord, seatsReturned } from "../../utils/childSeats";
 import HandoverChecklist from "../../components/booking/HandoverChecklist";
 import { incidentPayloadKind } from "../../utils/incidentGuide";
 import { WorkHead, WorkRow } from "../../components/booking/StaffWork";
@@ -934,6 +936,7 @@ export function ApiNewBookingPage() {
   const [dropoffChoice, setDropoff] = useState(() => params.get("returnBranchId"));
   const [pickupTime, setPickupTime] = useState("");
   const [returnTime, setReturnTime] = useState("");
+  const [childSeats, setChildSeats] = useState(NO_SEATS);
   const [now] = useState(() => Date.now());
   const [quoteValue, setQuote] = useState(null);
   const [quoteInput, setQuoteInput] = useState(null);
@@ -960,9 +963,11 @@ export function ApiNewBookingPage() {
   );
   const requestedDropoff = dropoffChoice ?? pickup;
   const dropoff = routes.some((route) => route.returnBranchId === requestedDropoff) ? requestedDropoff : "";
+  const seatStock = branches.find((branch) => branch.id === pickup), oneWay = Boolean(dropoff) && dropoff !== pickup;
+  const seats = seatInput(childSeats, seatStock, oneWay);
   useLayoutEffect(() => {
     quoteRequestGeneration.invalidate();
-  }, [quoteRequestGeneration, vehicleId, pickup, dropoff, start, end]);
+  }, [quoteRequestGeneration, vehicleId, pickup, dropoff, start, end, seats.childSeats, seats.boosterSeats]);
 
   function getCurrentInput() {
     return {
@@ -971,6 +976,7 @@ export function ApiNewBookingPage() {
       returnBranchId: dropoff,
       pickupDate: start,
       returnDate: end,
+      ...seats,
     };
   }
 
@@ -1247,6 +1253,8 @@ export function ApiNewBookingPage() {
                     </select>
                   </Field>
                 </div>
+                <ChildSeatPicker stock={seatStock} oneWay={oneWay} value={{ seats: seats.childSeats || 0, boosters: seats.boosterSeats || 0 }} disabled={submitting}
+                  onChange={(value) => updateQuoteField("childSeats", setChildSeats, value)} />
                 <p className="text-sm text-muted">Giờ nhận và trả là giờ dự kiến để chi nhánh chuẩn bị, không làm thay đổi tiền thuê. Bạn đổi được trước ngày nhận xe.{pickupSlots.length ? "" : " Hôm nay đã hết khung giờ hẹn, hãy liên hệ chi nhánh trước khi đến."}</p>
                 {pickup && !dropoff && routes.length ? (
                   <Notice>Chưa có điểm trả hợp lệ được chọn. Vui lòng chủ động chọn chi nhánh trả; hệ thống không tự chọn tuyến có phí.</Notice>
@@ -1294,6 +1302,7 @@ export function ApiNewBookingPage() {
                     <div><dt>{quote.rentalDays} ngày × {money(quote.dailyPrice)}</dt><dd>{money(quote.rentalTotal + (quote.longRental?.amount || 0))}</dd></div>
                     <DiscountRow {...quote.longRental} />
                     <div><dt>Phí tuyến một chiều</dt><dd>{money(quote.oneWayFee)}</dd></div>
+                    {quote.childSeats ? <div><dt>Ghế trẻ em: {quote.childSeats.label}</dt><dd>Miễn phí</dd></div> : null}
                     <div className="receipt-total"><dt>Tổng báo giá</dt><dd>{money(quote.total)}</dd></div>
                   </dl>
                   <NextDiscount discounts={quote.longRental?.discounts} days={quote.rentalDays} daily={quote.dailyPrice} />
@@ -1687,6 +1696,7 @@ function HandoverRecords({ records, area }) {
             ) : null}
             {record.license_points_checked ? <p className="mt-1 text-sm">Nhân viên đã xem GPLX còn điểm.</p> : null}
             {record.handover_checklist ? <ul className="mt-1 list-disc pl-5 text-sm" aria-label="Đã làm khi giao xe">{HANDOVER_CHECKLIST.filter(([code]) => record.handover_checklist.split(",").includes(code)).map(([code, label]) => <li key={code}>{label}</li>)}</ul> : null}
+            {seatRecord(record, records) ? <p className="mt-1 text-sm">{seatRecord(record, records)}</p> : null}
             {record.maintenance ? <p className="mt-2 text-sm font-semibold">Đã chuyển tình trạng xe sang bảo trì.</p> : null}
           </article>
         ))}
@@ -1737,6 +1747,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [licensePointsChecked, setLicensePointsChecked] = useState(false);
   const [checklist, setChecklist] = useState([]);
+  const [seatsBack, setSeatsBack] = useState(NOT_COUNTED);
   const [incidentReports, setIncidentReports] = useState(0); // reloads the case list after the trip's report button
   const [maintenance, setMaintenance] = useState(false);
   // NV5: a return flagged for maintenance locks the car at once; the trips it cannot serve are listed here.
@@ -1780,6 +1791,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
     setLicenseChecked(false);
     setLicensePointsChecked(false);
     setChecklist([]);
+    setSeatsBack(NOT_COUNTED);
     setMaintenance(false);
     setError("");
     setNotice("");
@@ -1804,6 +1816,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
       ? readingsInput({ fuel: fuelLevel, odometer: odometerKm, required: next === "IN_PROGRESS" || Boolean(baseline), baseline })
       : { ok: true, payload: { fuelLevel: null, odometerKm: null } };
     if (!readings.ok) { setError(readings.error); return; }
+    const back = next === "RETURNED" ? seatsReturned(booking, seatsBack) : { error: "", payload: {} };
+    if (back.error) { setError(back.error); return; }
     const staffCancel = next === 'CANCELLED' && area !== 'user';
     const reportCancel = staffCancel && cancellationKind === 'LATE_CUSTOMER' && customerReportNeeded(booking, now, currentUser?.role);
     setBusy(true);
@@ -1821,6 +1835,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         customerContacted: staffCancel && cancellationKind === 'BUSINESS' ? customerContacted : false,
         ...(reportCancel ? { customerReportedAt: toUTC(customerReportedAt), reportChannel } : {}),
         ...(needsReadings && readings.payload.odometerKm !== null ? readings.payload : {}),
+        ...back.payload,
       });
       setNotice(next === "IN_PROGRESS" ? "Đã bàn giao xe thành công — đơn chuyển sang Đang thuê." : "Đã cập nhật trạng thái đơn.");
       if (next === "RETURNED" && maintenance) showReturnImpact();
@@ -2008,7 +2023,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
             />{" "}
             Đã xem GPLX của khách còn điểm (khách mở VNeTraffic hoặc VNeID).
           </label>
-          <HandoverChecklist value={checklist} onChange={setChecklist} disabled={busy} />
+          <HandoverChecklist value={checklist} onChange={setChecklist} disabled={busy} childSeats={booking.childSeats?.label} />
         </>) : null}
         {next === "IN_PROGRESS" && contractBlocksHandover ? (
           <div data-testid="handover-contract-block">
@@ -2019,6 +2034,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         {next === "IN_PROGRESS" && rentalBalanceBlocksHandover(booking) ? (
           <Notice error>{`Chưa giao xe được: cần ghi nhận phần tiền thuê còn lại (${money(booking.rentalBalance.dueAmount)}) ở khối "Phần tiền thuê còn lại" (tab Thanh toán) trước.`}</Notice>
         ) : null}
+        {next === "RETURNED" ? <ChildSeatsReturned booking={booking} value={seatsBack} onChange={setSeatsBack} disabled={busy} /> : null}
         {next === "RETURNED" ? (
           <label className="check-line">
             <input

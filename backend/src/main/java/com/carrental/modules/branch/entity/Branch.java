@@ -15,4 +15,7 @@ public class Branch {
     /** V20: optional pickup/return point used for driving routes; set by Admin, both or neither. */
     public java.math.BigDecimal latitude;
     public java.math.BigDecimal longitude;
+    /** CHILD-1 (V35): seats with a harness and booster cushions this branch owns; set by Admin. */
+    public int childSeats;
+    public int boosterSeats;
 }

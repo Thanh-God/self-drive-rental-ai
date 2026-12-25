@@ -5,6 +5,8 @@ import { Field, Notice, dateOnly, dateTime, money } from '../common/PageKit';
 import HandoverReadingsFields from './HandoverReadingsFields';
 import { handoverBaseline, readingsInput } from '../../utils/handoverReadings';
 import { priceList } from '../../utils/surcharges';
+import { NOT_COUNTED, seatsReturned } from '../../utils/childSeats';
+import { ChildSeatsReturned } from './ChildSeats';
 
 export function ReturnAssessmentSummary({ assessment, preview = false, settlement }) {
   if (!assessment) return null;
@@ -28,6 +30,7 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
   const [fuel, setFuel] = useState('');
   const [odometer, setOdometer] = useState('');
   const baseline = handoverBaseline(records);
+  const [seats, setSeats] = useState(NOT_COUNTED);
   const [maintenance, setMaintenance] = useState(false);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -56,6 +59,8 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
     setPreview(null);
     const check = readingsInput({ fuel, odometer, required: Boolean(baseline), baseline });
     if (!check.ok) { setError(check.error); return; }
+    const back = seatsReturned(booking, seats);
+    if (back.error) { setError(back.error); return; }
     run(async () => setPreview(await previewBookingReturn(booking.id)));
   }}>
     <h2 className="text-lg font-semibold">Ghi nhận trả xe</h2>
@@ -63,6 +68,7 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
     <Field label="Tình trạng xe / ghi chú nhận trả"><textarea required maxLength={2000} value={condition} disabled={busy || sent} onChange={e => edit(setCondition, e.target.value)} /></Field>
     <HandoverReadingsFields kind="RETURN" fuel={fuel} odometer={odometer} onFuel={v => edit(setFuel, v)} onOdometer={v => edit(setOdometer, v)}
       required={Boolean(baseline)} baseline={baseline} disabled={busy || sent} rates={priceList(booking)} />
+    <ChildSeatsReturned booking={booking} value={seats} onChange={v => edit(setSeats, v)} disabled={busy || sent} />
     <label className="check-line"><input type="checkbox" checked={maintenance} disabled={busy || sent} onChange={e => edit(setMaintenance, e.target.checked)} />Xe cần bảo trì sau khi nhận.</label>
     {!sent && <button className="btn-secondary" disabled={busy || !condition.trim()}>Xem trước nhận trả</button>}
     {preview && <>
@@ -72,7 +78,7 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
         if (!readings.ok) { setError(readings.error); return; }
         try {
           await applyBookingAction(booking.id, { next: 'RETURNED', version: preview.version, condition, maintenance,
-            returnPreviewDate: preview.assessment.actualReturnDate, expectedLateAmount: preview.assessment.amountVnd, ...(readings.payload.odometerKm === null ? {} : readings.payload) });
+            returnPreviewDate: preview.assessment.actualReturnDate, expectedLateAmount: preview.assessment.amountVnd, ...(readings.payload.odometerKm === null ? {} : readings.payload), ...seatsReturned(booking, seats).payload });
         } catch (e) {
           setPreview(null);
           if (e.response?.status >= 400 && e.response?.status < 500) throw e;

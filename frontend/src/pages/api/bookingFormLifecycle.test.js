@@ -115,6 +115,23 @@ test('the chosen hours are sent, keep the quote, and are asked for before sendin
  const sent = JSON.parse(requests.find(c => c.url === '/bookings').data); assert.deepEqual([sent.pickupTime, sent.returnTime], ['10:30', '17:00']);
  assert.equal('pickupTime' in JSON.parse(requests.find(c => c.url === '/bookings/quote').data), false);
 });
+test('child seats of the pickup branch are sent with quote and request, change the quote and disappear one-way', async () => {
+ const stocked = branches.map(b => b.id === 'dn' ? { ...b, childSeats: 1, boosterSeats: 2 } : b);
+ await mount('', c => c.url === '/branches' ? stocked : c.url === '/bookings/quote' && JSON.parse(c.data).childSeats ? { ...quote, childSeats: { seats: 1, boosters: 1, label: '1 ghế có đai, 1 đệm nâng' } } : defaults(c));
+ const options = text => [...field(text).options].map(o => o.value);
+ assert.deepEqual(options('Ghế có đai, cho trẻ nhỏ'), ['0', '1']); assert.deepEqual(options('Đệm nâng, cho trẻ lớn hơn'), ['0', '1', '2']);
+ await getQuote(); assert.equal('childSeats' in JSON.parse(requests.find(c => c.url === '/bookings/quote').data), false);
+ await act(async () => checkbox('Tôi xác nhận thời gian').click());
+ await change('Ghế có đai, cho trẻ nhỏ', '1'); assert.equal(button('Gửi yêu cầu thuê'), undefined, 'the old quote no longer matches');
+ assert.deepEqual(options('Đệm nâng, cho trẻ lớn hơn'), ['0', '1'], 'two seats in total');
+ await change('Đệm nâng, cho trẻ lớn hơn', '1'); await getQuote(); assert.match(container.textContent, /Ghế trẻ em: 1 ghế có đai, 1 đệm nângMiễn phí/);
+ await act(async () => checkbox('Tôi xác nhận thời gian').click()); await act(async () => button('Gửi yêu cầu thuê').click());
+ const sent = JSON.parse(requests.find(c => c.url === '/bookings').data); assert.deepEqual([sent.childSeats, sent.boosterSeats], [1, 1]);
+ await mount('', c => c.url === '/branches' ? stocked : defaults(c)); await change('Ghế có đai, cho trẻ nhỏ', '1'); await change('Chi nhánh trả xe', 'hn');
+ assert.match(container.textContent, /Chỉ có khi nhận và trả xe tại cùng một chi nhánh/); await getQuote();
+ assert.equal('childSeats' in JSON.parse(requests.filter(c => c.url === '/bookings/quote').at(-1).data), false);
+ await mount(); assert.match(container.textContent, /Chi nhánh nhận chưa có ghế trẻ em/);
+});
 test('policy refusal clears consent and requires a new quote without demo fallback', async () => {
  await mount('', c => { if(c.url === '/bookings/quote') return { ...quote, returnPolicy }; if(c.url === '/bookings') throw { response: { status: 409, data: { message: 'Chính sách đã thay đổi' } } }; return defaults(c); });
  await getQuote(); await act(async () => { checkbox('Tôi đã đọc chính sách').click(); checkbox('Tôi xác nhận thời gian').click(); }); await act(async () => button('Gửi yêu cầu thuê').click());

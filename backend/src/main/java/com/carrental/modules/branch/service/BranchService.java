@@ -11,12 +11,15 @@ import java.util.*;
 @Service public class BranchService {
  private final BranchRepository branches;private final BranchRouteRepository routes;private final JdbcTemplate jdbc;private final AccountService accounts;
  public BranchService(BranchRepository b,BranchRouteRepository r,JdbcTemplate j,AccountService a){branches=b;routes=r;jdbc=j;accounts=a;}
- public record BranchView(String id,String name,String address,String status,long version){}
+ public record BranchView(String id,String name,String address,String status,long version,int childSeats,int boosterSeats){
+  public BranchView(String id,String name,String address,String status,long version){this(id,name,address,status,version,0,0);}
+  static BranchView of(Branch b){return new BranchView(b.id,b.name,b.address,b.status,b.version,b.childSeats,b.boosterSeats);}
+ }
  public record RouteView(String id,String pickupBranchId,String returnBranchId,long fee,boolean enabled,long version){}
- public List<BranchView> list(){return branches.findAll().stream().map(b->new BranchView(b.id,b.name,b.address,b.status,b.version)).toList();}
+ public List<BranchView> list(){return branches.findAll().stream().map(BranchView::of).toList();}
  public List<RouteView> routes(){return routes.findAll().stream().map(r->new RouteView(r.id,r.pickupBranchId,r.returnBranchId,r.fee,r.enabled,r.version)).toList();}
  /** One branch by id, whatever its status (contracts copy the address of a branch that may be closed later). */
- public BranchView view(String id){var b=branches.findById(id).orElseThrow(DomainException::missing);return new BranchView(b.id,b.name,b.address,b.status,b.version);}
+ public BranchView view(String id){var b=branches.findById(id).orElseThrow(DomainException::missing);return BranchView.of(b);}
  /** NV6: lock an active branch inside the caller's transaction (a concurrent closure waits or wins first). */
  @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
  public void lockActive(String id){
@@ -48,7 +51,7 @@ import java.util.*;
  @Transactional public BranchView save(Actor actor,String id,String name,String address,long version){
   actor.require("ADMIN");Branch b=id==null?new Branch():branches.lock(id).orElseThrow(DomainException::missing);
   if(id!=null&&b.version!=version)throw DomainException.conflict("Chi nhánh đã thay đổi.");
-  b.name=name.strip();b.address=address.strip();if(id==null)b.status="ACTIVE";branches.saveAndFlush(b);return new BranchView(b.id,b.name,b.address,b.status,b.version);
+  b.name=name.strip();b.address=address.strip();if(id==null)b.status="ACTIVE";branches.saveAndFlush(b);return BranchView.of(b);
  }
  /** Branch point for driving routes; null coordinates mean the Admin has not entered them yet. */
  public record Coordinates(String branchId,String name,String status,java.math.BigDecimal latitude,java.math.BigDecimal longitude,long version){
@@ -74,12 +77,23 @@ import java.util.*;
   b.latitude=latitude;b.longitude=longitude;branches.saveAndFlush(b);
   return new Coordinates(b.id,b.name,b.status,b.latitude,b.longitude,b.version);
  }
+ /** CHILD-1: stock of the two kinds. The row lock makes bookings that ask for the last seat of a branch wait for each other. */
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public BranchView lockSeats(String id){return BranchView.of(branches.lock(id).orElseThrow(DomainException::missing));}
+ /** Seats already promised to bookings are not taken back by a lower stock; only new requests see the new number. */
+ @Transactional public BranchView seats(Actor actor,String id,int childSeats,int boosterSeats,long expectedVersion){
+  actor.require("ADMIN");
+  if(childSeats<0||boosterSeats<0||childSeats>99||boosterSeats>99)throw DomainException.bad("Số ghế trẻ em mỗi loại phải từ 0 đến 99.");
+  var b=branches.lock(id).orElseThrow(DomainException::missing);
+  if(b.version!=expectedVersion)throw DomainException.conflict("Chi nhánh đã thay đổi. Vui lòng tải lại trước khi lưu.");
+  b.childSeats=childSeats;b.boosterSeats=boosterSeats;branches.saveAndFlush(b);return BranchView.of(b);
+ }
  @Transactional public BranchView changeStatus(Actor actor,String id,String status,long expectedVersion){
   actor.require("ADMIN");
   if((!"ACTIVE".equals(status)&&!"INACTIVE".equals(status))||expectedVersion<0)throw DomainException.bad("Trạng thái phải là ACTIVE/INACTIVE và expectedVersion không âm.");
   var b=branches.lock(id).orElseThrow(DomainException::missing);
   if(b.version!=expectedVersion)throw DomainException.conflict("Chi nhánh đã thay đổi. Vui lòng tải lại trước khi lưu.");
-  b.status=status;branches.saveAndFlush(b);return new BranchView(b.id,b.name,b.address,b.status,b.version);
+  b.status=status;branches.saveAndFlush(b);return BranchView.of(b);
  }
  @Transactional public void delete(Actor actor,String id,long expectedVersion){
   actor.require("ADMIN");

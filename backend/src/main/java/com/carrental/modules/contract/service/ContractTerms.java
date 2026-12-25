@@ -32,7 +32,12 @@ public final class ContractTerms {
 
     public record Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
                         boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired,
-                        List<String> surchargeClauses) {
+                        List<String> surchargeClauses, String childSeats) {
+        /** CHILD-1: childSeats names the seats given with the car, null without any. */
+        public Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
+                     boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired, List<String> surchargeClauses) {
+            this(depositRequired, depositAmount, depositPolicy, remainingRent, rentalBalancePolicy, returnPolicy, hotline, acceptanceRequired, surchargeClauses, null);
+        }
         public Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
                      boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired) {
             this(depositRequired, depositAmount, depositPolicy, remainingRent, rentalBalancePolicy, returnPolicy, hotline, acceptanceRequired, List.of());
@@ -71,12 +76,12 @@ public final class ContractTerms {
             "Xe được nhận tại chi nhánh nhận và trả tại chi nhánh trả ghi trên hợp đồng; điểm trả không tự thay đổi trong chuyến.");
         add(list, PAYMENT_TITLE, payment(f));
         add(list, "Hủy đơn và hoàn cọc", cancellation(f));
-        add(list, "Giao và nhận xe",
+        add(list, "Giao và nhận xe", with(childSeats(f), new String[] {
             "Bản sao hai mặt giấy phép lái xe (GPLX) của Bên thuê được lưu kèm hợp đồng.",
             "Trước khi giao xe, nhân viên chi nhánh nhận đối chiếu bản gốc GPLX với bản sao, kiểm tra GPLX còn hiệu lực và còn điểm; không đủ điều kiện thì không giao xe.",
             "Xe được giao kèm: " + String.join("; ", PAPERS).toLowerCase(Locale.forLanguageTag("vi-VN")) + ". Bên thuê giữ các giấy tờ này trong chuyến và trả lại cùng xe.",
             "Hai bên cùng xem xe, ghi lại vết trầy xước có sẵn, mức nhiên liệu hoặc pin và số km. Biên bản bàn giao, biên bản nhận trả và ảnh kèm theo (nếu có) là một phần của hợp đồng và là căn cứ xác định trách nhiệm.",
-            "Thời gian giữ xe thực tế tính từ lúc bàn giao đến lúc chi nhánh trả ghi nhận đã nhận lại xe.");
+            "Thời gian giữ xe thực tế tính từ lúc bàn giao đến lúc chi nhánh trả ghi nhận đã nhận lại xe." }));
         add(list, "Người lái và sử dụng xe",
             "Chỉ Bên thuê — người có bản sao GPLX kèm hợp đồng, GPLX phù hợp với xe và còn hiệu lực đến hết thời gian thuê — được điều khiển xe.",
             "Không dùng xe để chở khách hoặc chở hàng lấy tiền, kể cả qua ứng dụng gọi xe, giao hàng.",
@@ -204,6 +209,11 @@ public final class ContractTerms {
         return c.toArray(String[]::new);
     }
 
+    /** CHILD-1: only in the contract of a booking that has child seats. */
+    private static List<String> childSeats(Facts f) {
+        return f.childSeats() == null ? List.of() : List.of("Xe được giao kèm ghế trẻ em, không tính tiền: " + f.childSeats()
+            + ". Bên thuê chọn ghế phù hợp với trẻ, lắp và dùng đúng hướng dẫn, trả lại đủ ghế cùng xe; ghế mất hoặc hỏng do lỗi của Bên thuê được xử lý như hư hỏng xe (Điều 9, Điều 10).");
+    }
     private static String[] with(List<String> more, String[] clauses) {
         var all = new ArrayList<>(List.of(clauses));
         all.addAll(more);

@@ -108,7 +108,13 @@ public class BookingService {
     public void storeConditionSet(Booking b, String json) { b.conditionSet = json; repo.flush(); }
 
     public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
-                        String pickupTime, String returnTime, com.carrental.modules.vehicle.service.SurchargeRates surcharges) {
+                        String pickupTime, String returnTime, com.carrental.modules.vehicle.service.SurchargeRates surcharges,
+                        Integer childSeats, Integer boosterSeats) {
+        /** CHILD-1: childSeats and boosterSeats are absent when the customer needs none. */
+        public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
+                     String pickupTime, String returnTime, com.carrental.modules.vehicle.service.SurchargeRates surcharges) {
+            this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, returnPolicyVersion, returnPolicyAccepted, pickupTime, returnTime, surcharges, null, null);
+        }
         public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
                      String pickupTime, String returnTime) {
             this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, returnPolicyVersion, returnPolicyAccepted, pickupTime, returnTime, null);
@@ -147,7 +153,17 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        List<Map<String, Object>> reschedules,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       LongRental longRental) {}
+                       LongRental longRental,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       ChildSeats childSeats) {}
+
+    /** CHILD-1: free seats of this booking; absent without any. label is the wording contracts and pages show. */
+    public record ChildSeats(int seats, int boosters, String label) {
+        static ChildSeats of(Booking b) {
+            String label = ChildSeatPolicy.label(b);
+            return label == null ? null : new ChildSeats(b.childSeats, b.boosterSeats, label);
+        }
+    }
 
     /** PRICE-1: percent and amount already taken off rentalTotal, and the list kept with the booking. */
     public record LongRental(int percent, long amount, LongRentalDiscounts discounts) {
@@ -205,7 +221,7 @@ public class BookingService {
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), shared(returnPolicies.assessment(b.returnAssessment)), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
-            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b)
+            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b), ChildSeats.of(b)
         );
     }
 
@@ -315,7 +331,7 @@ public class BookingService {
         var now = clock.instant();
         result.put("booking", view(b, scheduleWarnings(a, List.of(b), now).get(b.id), qrSummaries(List.of(b), now).get(b.id), now, a.is("STAFF") || a.is("ADMIN")));
         result.put("history", jdbc.queryForList("select previous_status,next_status,occurred_at,reason from booking_status_history where booking_id=? order by occurred_at", id));
-        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km,license_points_checked,handover_checklist from vehicle_handover_records where booking_id=? order by occurred_at", id));
+        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km,license_points_checked,handover_checklist,child_seats,booster_seats from vehicle_handover_records where booking_id=? order by occurred_at", id));
         result.put("hotline", Map.of("number", hotline, "sample", hotlineSample));
         if (a.is("STAFF")) result.put("license", licenses.forBooking(b.userId));
         return result;
@@ -363,6 +379,23 @@ public class BookingService {
         SchedulePolicy.validate(v.currentBranchId, rows, now);
     }
 
+    /**
+     * CHILD-1: the pickup branch must have the booking's seats free for the whole period, this booking aside. Locks the branch, so two
+     * requests for the last seat are counted one after the other. A car that is late keeps its seats; a missed pickup frees them.
+     */
+    void requireChildSeats(Booking b, Instant start, Instant end, Instant now) {
+        if (b.childSeats + b.boosterSeats == 0) return;
+        var stock = branches.lockSeats(b.pickupBranchId);
+        var uses = new ArrayList<ChildSeatPolicy.Use>();
+        for (Booking other : repo.findWithChildSeats(b.pickupBranchId, now)) {
+            if (other.id.equals(b.id) || SchedulePolicy.pickupMissed(slot(other), now)) continue;
+            uses.add(new ChildSeatPolicy.Use(other.startAt, SchedulePolicy.isOverdue(slot(other), now) ? null : ExtensionPolicy.reservedEnd(other, now),
+                other.childSeats, other.boosterSeats));
+        }
+        ChildSeatPolicy.requireFree(stock.name(), "ghế có đai", b.childSeats, stock.childSeats(), ChildSeatPolicy.peak(uses, start, end, ChildSeatPolicy.Use::seats));
+        ChildSeatPolicy.requireFree(stock.name(), "đệm nâng", b.boosterSeats, stock.boosterSeats(), ChildSeatPolicy.peak(uses, start, end, ChildSeatPolicy.Use::boosters));
+    }
+
     private Booking prepare(Actor a, Input i, Vehicle v, boolean quote) {
         a.require("USER");
         Instant now = clock.instant();
@@ -391,6 +424,10 @@ public class BookingService {
         b.endAt = end;
         b.createdAt = now;
         b.expiresAt = calendar ? period.holdUntil() : RentalTerms.holdUntil(b.startAt, now);
+        b.childSeats = i.childSeats() == null ? 0 : i.childSeats();
+        b.boosterSeats = i.boosterSeats() == null ? 0 : i.boosterSeats();
+        ChildSeatPolicy.requireValid(b.childSeats, b.boosterSeats, !b.pickupBranchId.equals(b.returnBranchId));
+        requireChildSeats(b, b.startAt, b.endAt, now);
         b.rentalDays = rentalDays;
         b.dailyPrice = v.dailyPrice;
         var discounts = vehicles.longRentalDiscounts(v);
@@ -473,9 +510,20 @@ public class BookingService {
      */
     public record Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                          LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
-                         Instant customerReportedAt, String reportChannel, boolean licensePointsChecked, List<String> handoverChecklist) {
+                         Instant customerReportedAt, String reportChannel, boolean licensePointsChecked, List<String> handoverChecklist,
+                         Integer childSeatsReturned, Integer boosterSeatsReturned) {
+        /** CHILD-1: seats counted at return are only sent for a booking that has them. */
+        public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
+                      LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
+                      Instant customerReportedAt, String reportChannel, boolean licensePointsChecked, List<String> handoverChecklist) {
+            this(next, version, reason, condition, licenseChecked, maintenance, cancellationKind, returnPreviewDate, expectedLateAmount, fuelLevel, odometerKm, customerContacted, customerReportedAt, reportChannel, licensePointsChecked, handoverChecklist, null, null);
+        }
         /** INCIDENT-1: the short list Staff goes through with the customer before giving the keys. */
         public static final List<String> CHECKLIST = List.of("PAPERS", "SPARE_TIRE", "INTRODUCTION");
+        /** CHILD-1: one more line when the booking has child seats. */
+        public static List<String> checklist(Booking b) {
+            return ChildSeatPolicy.label(b) == null ? CHECKLIST : java.util.stream.Stream.concat(CHECKLIST.stream(), java.util.stream.Stream.of("CHILD_SEATS")).toList();
+        }
         /** CONTRACT-1: licensePointsChecked — Staff saw at handover that the licence still has points. */
         public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                       LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
@@ -603,8 +651,9 @@ public class BookingService {
                     throw DomainException.bad("Cần ghi nhận phần tiền thuê còn lại (" + rentalBalances.due(b) + " đ) trước khi giao xe.");
                 if (!action.licenseChecked()) throw DomainException.bad("Staff phải kiểm tra GPLX thực tế trước giao.");
                 if (!action.licensePointsChecked()) throw DomainException.bad("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.");
-                if (action.handoverChecklist() == null || !Set.copyOf(action.handoverChecklist().stream().map(String::valueOf).toList()).equals(Set.copyOf(Action.CHECKLIST)))
-                    throw DomainException.bad("Cần đánh dấu đủ danh sách khi giao xe: giấy tờ xe, lốp dự phòng hoặc bộ vá, đã hướng dẫn khách làm quen xe.");
+                if (action.handoverChecklist() == null || !Set.copyOf(action.handoverChecklist().stream().map(String::valueOf).toList()).equals(Set.copyOf(Action.checklist(b))))
+                    throw DomainException.bad("Cần đánh dấu đủ danh sách khi giao xe: giấy tờ xe, lốp dự phòng hoặc bộ vá, đã hướng dẫn khách làm quen xe"
+                        + (ChildSeatPolicy.label(b) == null ? "." : ", đã giao ghế trẻ em (" + ChildSeatPolicy.label(b) + ")."));
                 readings(action, true);
                 reason(action.condition());
                 licenses.verify(b.userId, a, vehicle.transmission, vehicle.seats, b.endAt);
@@ -619,6 +668,7 @@ public class BookingService {
                     if (action.odometerKm() < handoverReading)
                         throw DomainException.bad("Số km lúc trả (" + action.odometerKm() + ") nhỏ hơn lúc giao (" + handoverReading + "). Kiểm tra lại đồng hồ.");
                 } else readings(action, false);
+                ChildSeatPolicy.requireReturned(b, action.childSeatsReturned(), action.boosterSeatsReturned());
                 if (b.returnPolicyVersion != null) {
                     var assessment = assessReturn(b);
                     if (!assessment.actualReturnDate().equals(action.returnPreviewDate()) || action.expectedLateAmount() == null

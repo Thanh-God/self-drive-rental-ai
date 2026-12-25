@@ -85,6 +85,7 @@ export function TripTicket({ booking, vehicle, now }) {
             </div>
           ))}
         </dl>
+        {booking.childSeats ? <p className="trip-ticket-next">Kèm ghế trẻ em, miễn phí: {booking.childSeats.label}.</p> : null}
       </div>
     </section>
   );

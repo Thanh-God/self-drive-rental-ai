@@ -236,6 +236,8 @@ public class ExtensionService {
                 throw DomainException.bad("GPLX không phù hợp xe hoặc không còn hiệu lực đến hết ngày trả mới.");
         }
         bookings.ensureNoActiveUserOverlap(b.userId, b.startAt, end, b.id, now, customerFacing);
+        // CHILD-1: only the extra days are new; the seats are already with the customer until the current return day.
+        bookings.requireChildSeats(b, ExtensionPolicy.dayEnd(ExtensionPolicy.returnDate(b)), end, now);
         var rows = new ArrayList<SchedulePolicy.Slot>();
         for (Booking other : locked ? repo.lockScheduleByVehicleId(v.id) : repo.findByVehicleIdOrderByStartAtAsc(v.id)) {
             var slot = bookings.slot(other);

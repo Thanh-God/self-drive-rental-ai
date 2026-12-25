@@ -9,6 +9,7 @@ import VehicleImageEditor from "../../components/vehicle/VehicleImageEditor";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import apiClient from "../../api/client";
 import { changeBranchStatus } from "../../api/branches";
+import BranchSeatsEditor from "../../components/branch/BranchSeatsEditor";
 import BranchCoordinatesEditor from "../../components/branch/BranchCoordinatesEditor";
 import { useAuth } from "../../context/AuthContext";
 import { useApiData } from "../../hooks/useApiData";
@@ -1663,6 +1664,12 @@ export function ApiBranchesPage() {
                   </button>
                   <button type="button" className={branch.status === "ACTIVE" ? "btn-danger" : "btn-secondary"} disabled={busy || conflict} onClick={() => toggleBranch(branch)} aria-label={`${branch.status === "ACTIVE" ? "Ngừng" : "Mở"} nhận đơn mới: ${branch.name}`}>{busy ? "Đang xử lý..." : branch.status === "ACTIVE" ? "Ngừng nhận đơn mới" : "Mở nhận đơn mới"}</button>
                   <button type="button" className="btn-secondary text-red-700" disabled={busy || conflict} onClick={() => deleteBranch(branch)} aria-label={`Xóa chi nhánh ${branch.name}`}>Xóa chi nhánh</button></div>
+                  <BranchSeatsEditor
+                    key={`seats-${branch.id}-${branch.version}`}
+                    branch={branch}
+                    version={Math.max(branch.version ?? 0, coordinatesById.get(branch.id)?.version ?? 0)}
+                    onSaved={() => { setNotice(`Đã lưu số ghế trẻ em của ${branch.name}.`); branchesRequest.reload(); coordinatesRequest.reload(); }}
+                  />
                   <BranchCoordinatesEditor
                     key={`${branch.id}-${coordinatesById.get(branch.id)?.version ?? "none"}`}
                     coordinates={coordinatesById.get(branch.id)}

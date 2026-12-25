@@ -135,6 +135,7 @@ public class RescheduleService {
                 throw DomainException.bad("GPLX không phù hợp xe hoặc không còn hiệu lực đến hết ngày trả mới.");
         }
         bookings.ensureNoActiveUserOverlap(b.userId, start, end, b.id, now, true);
+        bookings.requireChildSeats(b, start, end, now);
         var rows = new ArrayList<SchedulePolicy.Slot>();
         var own = bookings.slot(b);
         var moved = new SchedulePolicy.Slot(own.id(), own.pickup(), own.destination(), start, end, own.status(), own.expires(), own.calendar(), own.userId());

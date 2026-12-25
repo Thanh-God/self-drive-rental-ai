@@ -185,6 +185,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-008", "PUT", "/admin/branches/{id}", "/admin/branches/{t}", "fresh branch; rename", ADMIN_ONLY + "200"),
         r("API-009", "PUT", "/admin/branches/{id}/status", "/admin/branches/{t}/status", "fresh branch; INACTIVE", ADMIN_ONLY + "200"),
         r("TS8-LOCATE", "PUT", "/admin/branches/{id}/coordinates", "/admin/branches/{t}/coordinates", "fresh branch; coordinates", ADMIN_ONLY + "200"),
+        r("CHILD-SEATS", "PUT", "/admin/branches/{id}/child-seats", "/admin/branches/{t}/child-seats", "fresh branch; seat counts", ADMIN_ONLY + "200"),
         r("API-011", "POST", "/admin/location-categories", "/admin/location-categories", "unique category name", ADMIN_ONLY + "201"),
         r("API-012", "PUT", "/admin/location-categories/{id}", "/admin/location-categories/{t}", "fresh category; current revision", ADMIN_ONLY + "200"),
         r("API-014", "POST", "/admin/locations", "/admin/locations", "new ACTIVE location", ADMIN_ONLY + "201"),
@@ -447,12 +448,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(156, actual.size()); assertEquals(156, declared.size());
+        assertEquals(157, actual.size()); assertEquals(157, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(58, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
+        assertEquals(58, B1.size()); assertEquals(28, B2.size()); assertEquals(37, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(2, B9.size()); assertEquals(6, B10.size()); assertEquals(156, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(6, B10.size()); assertEquals(157, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -1144,6 +1145,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-008" -> { target = branch(String.valueOf(n)); body.put("name", "Matrix renamed " + n); body.put("address", "Synthetic new address"); body.put("version", 0); }
             case "API-009" -> { target = branch(String.valueOf(n)); body.put("status", "INACTIVE"); body.put("expectedVersion", 0); }
             case "TS8-LOCATE" -> { target = branch(String.valueOf(n)); body.put("latitude", new java.math.BigDecimal("16.0544000")); body.put("longitude", new java.math.BigDecimal("108.2022000")); body.put("expectedVersion", 0); }
+            case "CHILD-SEATS" -> { target = branch(String.valueOf(n)); body.put("childSeats", 2); body.put("boosterSeats", 1); body.put("expectedVersion", 0); }
             case "API-011" -> body.put("name", "Matrix category " + n);
             case "API-012" -> {
                 target = UUID.randomUUID().toString();
@@ -1314,6 +1316,7 @@ class EndpointAuthorizationMatrixTest {
             case "API-007" -> assertEquals(0, count("select count(*) from branches where id=?", target));
             case "API-008" -> { var row = jdbc.queryForMap("select name,version from branches where id=?", target); assertEquals(body.get("name"), row.get("name")); assertEquals(1L, ((Number) row.get("version")).longValue()); }
             case "API-009" -> assertEquals("INACTIVE", jdbc.queryForObject("select status from branches where id=?", String.class, target));
+            case "CHILD-SEATS" -> assertEquals(3, jdbc.queryForObject("select child_seats+booster_seats from branches where id=?", Integer.class, target));
             case "TS8-LOCATE" -> {
                 var row = jdbc.queryForMap("select latitude,longitude,version from branches where id=?", target);
                 assertEquals(0, new java.math.BigDecimal("16.0544000").compareTo((java.math.BigDecimal) row.get("latitude")));

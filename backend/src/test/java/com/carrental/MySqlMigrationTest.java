@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="KDRIVE_MIGRATION_MYSQL_URL", matches="jdbc:mysql:.*")
 class MySqlMigrationTest {
  /** Newest migration; raise it with every new one and strip its columns in data(). */
- static final int LATEST=34;
+ static final int LATEST=35;
  private final String base=System.getenv("KDRIVE_MIGRATION_MYSQL_URL");
  private final String user=System.getenv("KDRIVE_MIGRATION_MYSQL_USER");
  private final String password=System.getenv("KDRIVE_MIGRATION_MYSQL_PASSWORD");
@@ -49,6 +49,9 @@ class MySqlMigrationTest {
   if("users".equals(table) && row.containsKey("password_reset_attempts")){assertEquals(0,((Number)row.remove("password_reset_attempts")).intValue());for(String c:List.of("password_reset_hash","password_reset_expires_at","password_reset_sent_at"))assertNull(row.remove(c),c);}
   if("bookings".equals(table))for(String c:List.of("mail_log","pickup_time","return_time","reschedule_log","long_rental_discounts"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("bookings".equals(table) && row.containsKey("discount_percent"))assertEquals(0,((Number)row.remove("discount_percent")).intValue());
+  // CHILD-1 (V35): no seats anywhere until an Admin enters them.
+  if(List.of("branches","bookings").contains(table))for(String c:List.of("child_seats","booster_seats"))if(row.containsKey(c))assertEquals(0,((Number)row.remove(c)).intValue(),c);
+  if("vehicle_handover_records".equals(table))for(String c:List.of("child_seats","booster_seats"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("vehicles".equals(table))for(String c:List.of("chassis_number","engine_number"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("contracts".equals(table))for(String c:List.of("license_front_copy","license_back_copy"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("vehicle_handover_records".equals(table))for(String c:List.of("license_points_checked","handover_checklist"))if(row.containsKey(c))assertNull(row.remove(c),c);

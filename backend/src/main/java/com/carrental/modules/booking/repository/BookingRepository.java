@@ -21,6 +21,11 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     @Query("select e from Booking e where e.userId = :userId and (e.status in ('CONFIRMED','IN_PROGRESS') or (e.status = 'PENDING' and e.expiresAt > :now)) order by e.startAt asc, e.id asc")
     java.util.List<Booking> findActiveByUserId(@Param("userId") String userId, @Param("now") java.time.Instant now);
 
+    /** CHILD-1: live bookings that take child seats of this branch. */
+    @Query("select e from Booking e where e.pickupBranchId = :branch and (e.childSeats > 0 or e.boosterSeats > 0)"
+        + " and (e.status in ('CONFIRMED','IN_PROGRESS') or (e.status = 'PENDING' and e.expiresAt > :now))")
+    java.util.List<Booking> findWithChildSeats(@Param("branch") String branch, @Param("now") java.time.Instant now);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Booking e where e.vehicleId = :vehicleId order by e.startAt asc")
     java.util.List<Booking> lockScheduleByVehicleId(@Param("vehicleId") String vehicleId);

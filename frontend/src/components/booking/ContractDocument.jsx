@@ -109,6 +109,7 @@ export default function ContractDocument({ doc, formatDate, licenseCopy = null, 
             <Row label="Hạn bảo hiểm bắt buộc">{day(doc.vehicleInsuranceExpiresOn)}</Row>
             <Row label="Giấy tờ giao kèm xe">{doc.vehiclePapers.join("; ")}</Row>
           </> : null}
+          <Row label="Ghế trẻ em kèm xe">{doc.childSeats}</Row>
           <Row label="Số ngày thuê">{doc.rentalDays ? `${doc.rentalDays} ngày` : null}</Row>
           <Row label="Nhận xe">{place(doc.pickup, doc.pickupAddress)}</Row>
           <Row label="Trả xe">{place(doc.return, doc.returnAddress)}</Row>
