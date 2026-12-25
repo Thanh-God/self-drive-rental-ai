@@ -8,7 +8,7 @@ export default function LoadingSkeleton({ rows = 4, className = "" }) {
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="overflow-hidden rounded-xl border border-slate-200 bg-white p-4"
+          className="skeleton-row overflow-hidden rounded-xl border border-slate-200 bg-white p-4"
         >
           <div className="h-4 w-1/3 rounded bg-slate-200" />
           <div className="mt-3 h-3 w-full rounded bg-slate-100" />

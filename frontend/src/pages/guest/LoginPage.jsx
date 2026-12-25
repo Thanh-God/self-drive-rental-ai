@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import AuthPage from "../../components/common/AuthPage";
+import { Field } from "../../components/common/PageKit";
+import PasswordField from "../../components/common/PasswordField";
 import { useAuth } from "../../context/AuthContext";
 import {
   destinationForRole,
@@ -46,64 +49,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-2xl font-bold text-slate-900">Đăng nhập</h1>
+    <AuthPage title="Đăng nhập" description="Sử dụng tài khoản đã đăng ký trên hệ thống.">
       {location.state?.registered ? (
-        <p role="status" className="notice mt-4">
-          Đã đăng ký tài khoản. Vui lòng đăng nhập.
-        </p>
+        <p role="status" className="notice mt-4">Đã đăng ký tài khoản. Vui lòng đăng nhập.</p>
       ) : null}
-      <p className="mt-2 text-sm text-slate-500">
-        Sử dụng tài khoản đã đăng ký trên hệ thống.
-      </p>
-      <form
-        onSubmit={onSubmit}
-        className="mt-8 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-      >
-        {error ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
-          </p>
-        ) : null}
-        <label className="block text-sm font-medium text-slate-700">
-          Email
-          <input
-            name="email"
-            type="email"
-            required
-            value={form.email}
-            onChange={onChange}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-          />
-        </label>
-        <label className="block text-sm font-medium text-slate-700">
-          Mật khẩu
-          <input
-            name="password"
-            type="password"
-            required
-            value={form.password}
-            onChange={onChange}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-        >
+      <form onSubmit={onSubmit}>
+        {error ? <p role="alert" className="notice notice-error">{error}</p> : null}
+        <Field label="Email">
+          <input name="email" type="email" autoComplete="email" required value={form.email} onChange={onChange} />
+        </Field>
+        <PasswordField label="Mật khẩu" name="password" required autoComplete="current-password" value={form.password} onChange={onChange} />
+        <button type="submit" className="btn" disabled={submitting}>
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-600">
-        Chưa có tài khoản?{" "}
-        <Link
-          to="/register"
-          className="font-semibold text-teal-700 hover:underline"
-        >
-          Đăng ký
-        </Link>
-      </p>
-    </div>
+      <p>Chưa có tài khoản? <Link to="/register" className="text-link">Đăng ký</Link></p>
+    </AuthPage>
   );
 }

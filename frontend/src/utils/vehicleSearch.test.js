@@ -89,22 +89,22 @@ test("one form defaults empty regardless of storage; reset clears unsubmitted dr
  const c=await mount("/vehicles?brand=a");
  assert.equal(c.querySelectorAll("form").length,1);assert.equal(input(c,"seats").value,"");assert.equal(input(c,"budget").value,"");
  assert.equal(c.textContent.includes("Trạng thái xe"),false);assert.equal(c.querySelector("form").contains(c.querySelector("#vehicle-result-sort")),false);
- assert.equal(button(c,"Bộ lọc nâng cao ▾").getAttribute("aria-expanded"),"false");
- await act(async()=>button(c,"Bộ lọc nâng cao ▾").click());await change(input(c,"budget"),"3000000");assert.equal(input(c,"budget").value,"3.000.000");
+ assert.equal(button(c,"Bộ lọc nâng cao ").getAttribute("aria-expanded"),"false");
+ await act(async()=>button(c,"Bộ lọc nâng cao ").click());await change(input(c,"budget"),"3000000");assert.equal(input(c,"budget").value,"3.000.000");
  await change(input(c,"start"),"2026-11-20");await act(async()=>button(c,"Xóa bộ lọc").click());
- assert.equal(input(c,"start").value,"");assert.equal(input(c,"budget").value,"");assert.equal(input(c,"seats").value,"");assert.ok(button(c,"Bộ lọc nâng cao ▾"));
+ assert.equal(input(c,"start").value,"");assert.equal(input(c,"budget").value,"");assert.equal(input(c,"seats").value,"");assert.equal(button(c,"Bộ lọc nâng cao ").getAttribute("aria-expanded"),"false");
  assert.equal([...c.querySelectorAll("nav a")].find(a=>a.textContent==="Alpha").getAttribute("aria-current"),"true");
  localStorage.clear();
 });
 test("presets toggle and manual changes clear explicit selected state; restored seven/two are intentional URL values",async()=>{
  const c=await mount("/vehicles?brand=a&seats=7&budget=2");
- assert.equal(input(c,"seats").value,"7");assert.equal(input(c,"budget").value,"2");assert.ok(button(c,"Bộ lọc nâng cao ▴"));
+ assert.equal(input(c,"seats").value,"7");assert.equal(input(c,"budget").value,"2");assert.equal(button(c,"Bộ lọc nâng cao ").getAttribute("aria-expanded"),"true");
  assert.equal(c.querySelectorAll('[aria-pressed="true"]').length,0);
- await act(async()=>button(c,"Gia đình · từ 5 chỗ").click());assert.equal(input(c,"seats").value,"5");assert.equal(button(c,"Gia đình · từ 5 chỗ").getAttribute("aria-pressed"),"true");
- await act(async()=>button(c,"Gia đình · từ 5 chỗ").click());assert.equal(input(c,"seats").value,"");
- await act(async()=>button(c,"Đi nhóm · từ 7 chỗ").click());await change(input(c,"seats"),"5");assert.equal(c.querySelectorAll('[aria-pressed="true"]').length,0);
- await act(async()=>button(c,"Đi phố · xe gọn").click());assert.equal(input(c,"category").value,"compact");
- await change(input(c,"category"),"sedan");assert.equal(button(c,"Đi phố · xe gọn").getAttribute("aria-pressed"),"false");
+ await act(async()=>button(c,"Gia đình, từ 5 chỗ").click());assert.equal(input(c,"seats").value,"5");assert.equal(button(c,"Gia đình, từ 5 chỗ").getAttribute("aria-pressed"),"true");
+ await act(async()=>button(c,"Gia đình, từ 5 chỗ").click());assert.equal(input(c,"seats").value,"");
+ await act(async()=>button(c,"Đi nhóm, từ 7 chỗ").click());await change(input(c,"seats"),"5");assert.equal(c.querySelectorAll('[aria-pressed="true"]').length,0);
+ await act(async()=>button(c,"Đi phố, xe gọn").click());assert.equal(input(c,"category").value,"compact");
+ await change(input(c,"category"),"sedan");assert.equal(button(c,"Đi phố, xe gọn").getAttribute("aria-pressed"),"false");
 });
 const vietnamDay=offset=>new Date(Date.now()+7*3600000+offset*86400000).toISOString().slice(0,10);
 test("draft trip is submitted only on search; same-branch default, different return and field errors",async()=>{

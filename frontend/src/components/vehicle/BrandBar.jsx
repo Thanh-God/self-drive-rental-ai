@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { vehicleBrandOptions } from "../../utils/vehicleBrands";
 import { searchParams, searchSuffix } from "../../utils/vehicleSearch";
@@ -22,7 +23,7 @@ export default function BrandBar({ vehicles, catalog, loading = false, error = f
       <div className="brand-bar-scroll">
         <Link to={`/vehicles${searchSuffix(searchParams(params, {brand: ""}))}`} aria-current={!selected?"true":undefined} onClick={()=>setOpen(false)}>Tất cả xe</Link>
         {primary.map(item)}
-        {rest.length ? <button type="button" ref={trigger} aria-expanded={open} aria-controls={id} aria-current={rest.some(b=>b.id===selected)?"true":undefined} onClick={()=>setOpen(value=>!value)}>Khác ▾</button> : null}
+        {rest.length ? <button type="button" ref={trigger} aria-expanded={open} aria-controls={id} aria-current={rest.some(b=>b.id===selected)?"true":undefined} onClick={()=>setOpen(value=>!value)}>Khác <ChevronDown size={16} aria-hidden="true" /></button> : null}
       </div>
       {open && rest.length ? <div id={id} className="brand-bar-dropdown">{rest.map(item)}</div> : null}
     </div>

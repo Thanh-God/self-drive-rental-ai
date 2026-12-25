@@ -1,156 +1,83 @@
 import { useState } from "react";
-import { CarFront, Users, Gauge, Fuel, Check } from "lucide-react";
+import { CarFront } from "lucide-react";
 import { Link } from "react-router-dom";
 import { money } from "../common/PageKit";
-import Badge from "../common/Badge";
 import { getVehicleMedia } from "../../assets/images/vehicles";
 
-export function VehicleVisual({
-  vehicle,
-  large = false,
-  customSrc = null,
-  alt = "",
-}) {
+/** `bare` leaves out the "Ảnh minh họa" tag where the page already says so. */
+export function VehicleVisual({ vehicle, large = false, customSrc = null, alt = "", bare = false }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const media = vehicle?.noLocalAsset ? null : getVehicleMedia(vehicle);
   const imageSrc = customSrc || (vehicle?.noLocalAsset ? vehicle?.images?.[0]?.url : media?.main || vehicle?.image);
+  const frame = `vehicle-visual relative flex items-center justify-center overflow-hidden rounded-lg ${large ? "h-64 sm:h-96" : "h-52"}`;
 
   if (imageSrc && failedSrc !== imageSrc) {
     return (
-      <div
-        className={`relative flex items-center justify-center overflow-hidden rounded-xl bg-slate-100 ${
-          large ? "h-64 sm:h-96" : "h-52"
-        }`}
-      >
+      <div className={`${frame} bg-slate-100`}>
         <img
           src={imageSrc}
           alt={alt || vehicle?.name || "Ảnh xe"}
-          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover object-center"
           loading={large ? "eager" : "lazy"}
           onError={() => setFailedSrc(imageSrc)}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/50 via-slate-900/10 to-transparent opacity-70" />
-        <div className="absolute top-3 left-3 flex gap-1.5">
-          <span className="rounded-lg bg-teal-900/80 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
-            {vehicle?.category || "Sedan"}
-          </span>
-        </div>
-        <div className="absolute bottom-2.5 right-3">
-          <span className="rounded bg-black/60 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-slate-200 backdrop-blur-sm">
+        {bare ? null : (
+          <span className="absolute bottom-3 right-3 rounded bg-night/80 px-2 py-0.5 text-sm text-white">
             {vehicle?.noLocalAsset ? "Ảnh minh họa" : vehicle?.plate || "Minh họa"}
           </span>
-        </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div
-      className={`relative flex items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-teal-50 via-slate-50 to-slate-200 ${
-        large ? "h-64 sm:h-96" : "h-52"
-      }`}
-    >
-      <div className="absolute bottom-6 h-3 w-36 rounded-[100%] bg-slate-300/40 blur-md" />
+    <div className={`${frame} flex-col gap-2 bg-dusk text-steel`}>
       <CarFront
         aria-hidden="true"
         strokeWidth={1}
-        style={{ color: vehicle?.color || "#0f766e" }}
+        style={vehicle?.color ? { color: vehicle.color } : undefined}
         className={large ? "h-40 w-64" : "h-28 w-44"}
       />
-      <span className="absolute bottom-3 right-3 text-[10px] uppercase tracking-widest text-slate-500">
+      <span className="text-sm text-sky">
         {vehicle?.noLocalAsset ? "Ảnh chưa cập nhật" : "Minh họa · Dữ liệu mẫu"}
       </span>
     </div>
   );
 }
 
-export default function VehicleCard({ vehicle, search = "", rentalDays = 0, compareControl = null }) {
-  const isOperating = vehicle.status === "ACTIVE";
-  const totalPrice = rentalDays > 0 ? vehicle.price * rentalDays : 0;
+const statusLabel = { ACTIVE: "Đang khai thác", MAINTENANCE: "Đang bảo trì" };
+
+export default function VehicleCard({ vehicle, search = "", rentalDays = 0, compareControl = null, heading: Heading = "h2" }) {
+  const to = `/vehicles/${vehicle.id}${search}`;
+  const total = vehicle.tripTotal ?? (rentalDays > 0 ? vehicle.price * rentalDays : null);
+  const totalDays = vehicle.tripTotal != null ? vehicle.tripDays : rentalDays;
+  const known = (value) => value && !["Chưa cập nhật", "Chưa phân loại"].includes(value);
 
   return (
-    <article className="vehicle-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition-[transform,box-shadow,border-color] duration-200 motion-reduce:transition-none motion-reduce:hover:translate-y-0 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
-      <div>
-        <Link to={`/vehicles/${vehicle.id}${search}`} className="block">
-          <VehicleVisual vehicle={vehicle} />
-        </Link>
-        <div className="p-2 pt-4">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">
-              {vehicle.brand}
-            </span>
-            {isOperating ? (
-              <Badge tone="success">Đang khai thác</Badge>
-            ) : (
-              <Badge tone="warning">
-                {vehicle.status === "MAINTENANCE"
-                  ? "Đang bảo trì"
-                  : "Tạm ngưng"}
-              </Badge>
-            )}
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 transition-colors group-hover:text-teal-700">
-            <Link to={`/vehicles/${vehicle.id}${search}`}>{vehicle.name}</Link>
-          </h2>
-
-          <div className={`my-3.5 grid ${vehicle.fuel && vehicle.fuel !== "Chưa cập nhật" ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl bg-slate-50 p-2 text-xs font-medium text-slate-600`}>
-            <div className="flex items-center gap-1.5 justify-center">
-              <Users size={14} className="text-teal-700" />
-              <span>{vehicle.seats} chỗ</span>
-            </div>
-            <div className="flex items-center gap-1.5 justify-center border-x border-slate-200 px-1">
-              <Gauge size={14} className="text-teal-700" />
-              <span className="truncate">{vehicle.transmission}</span>
-            </div>
-            {vehicle.fuel && vehicle.fuel !== "Chưa cập nhật" ? <div className="flex items-center gap-1.5 justify-center">
-              <Fuel size={14} className="text-teal-700" />
-              <span>{vehicle.fuel}</span>
-            </div> : null}
-          </div>
-
-          {vehicle.amenities && vehicle.amenities.length > 0 ? (
-            <div className="mb-4 flex flex-wrap gap-1.5">
-              {vehicle.amenities.slice(0, 3).map((a) => (
-                <span
-                  key={typeof a === "object" ? a.id : a}
-                  className="inline-flex items-center gap-1 rounded-md bg-teal-50/70 px-2 py-0.5 text-[11px] font-medium text-teal-800"
-                >
-                  <Check size={11} className="text-teal-600" />
-                  {typeof a === "object" ? a.name : a}
-                </span>
-              ))}
-            </div>
-          ) : null}
+    <article className="vehicle-card night">
+      <div className="vehicle-card-main">
+        <VehicleVisual vehicle={vehicle} bare />
+        <div className="vehicle-card-caption">
+          <Heading><Link to={to}>{vehicle.name}</Link></Heading>
+          <p><strong>{money(vehicle.price)}</strong> một ngày</p>
         </div>
       </div>
-
-      {compareControl ? <div className="vehicle-card-actions">{compareControl}</div> : null}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 p-2 pt-3.5">
-        <div>
-          <div className="flex items-baseline gap-1">
-            <strong className="text-lg font-bold text-teal-800">
-              {money(vehicle.price)}
-            </strong>
-            <span className="text-xs text-slate-500">/ ngày</span>
-          </div>
-          {vehicle.tripTotal != null ? (
-            <p className="text-sm font-semibold text-teal-700">Tổng chuyến: {money(vehicle.tripTotal)} ({vehicle.tripDays} ngày)</p>
-          ) : rentalDays > 0 ? (
-            <p className="text-[11px] font-medium text-teal-700">
-              Ước tính: {money(totalPrice)} ({rentalDays} ngày)
-            </p>
-          ) : (
-            <p className="text-[11px] text-slate-400">
-              {vehicle.noLocalAsset ? "Giá niêm yết từ hệ thống" : "Giá mẫu niêm yết"}
-            </p>
-          )}
-        </div>
-        <Link
-          className="btn text-xs font-semibold"
-          to={`/vehicles/${vehicle.id}${search}`}
-        >
-          Xem chi tiết ↗
-        </Link>
+      <ul className="vehicle-card-facts">
+        <li>{vehicle.seats} chỗ</li>
+        <li>{vehicle.transmission}</li>
+        {known(vehicle.fuel) ? <li>{vehicle.fuel}</li> : null}
+        {known(vehicle.category) ? <li>{vehicle.category}</li> : null}
+        {(vehicle.amenities || []).slice(0, 3).map((item) => (
+          <li key={typeof item === "object" ? item.id : item}>{typeof item === "object" ? item.name : item}</li>
+        ))}
+        <li className={vehicle.status === "ACTIVE" ? "" : "is-stopped"}>{statusLabel[vehicle.status] || "Tạm ngưng"}</li>
+      </ul>
+      {total != null ? (
+        <p className="vehicle-card-total">{vehicle.tripTotal != null ? "Tổng chuyến" : "Ước tính"}: {money(total)} ({totalDays} ngày)</p>
+      ) : null}
+      <div className="vehicle-card-foot">
+        {compareControl ? <div className="vehicle-card-actions">{compareControl}</div> : null}
+        <Link className="btn" to={to}>Xem chi tiết</Link>
       </div>
     </article>
   );

@@ -22,6 +22,7 @@ import Tabs from "../../components/common/Tabs";
 import { contractAcceptance, handoverBlockedByContract } from "../../utils/contractAcceptance";
 import HandoverReadingsFields from "../../components/booking/HandoverReadingsFields";
 import { fuelLabel, handoverBaseline, km as kmLabel, readingsComparison, readingsInput } from "../../utils/handoverReadings";
+import { onePerModel, priceRows } from "../../utils/homeVehicles";
 import { quoteRemainderSentence } from "../../utils/paymentSchedule";
 import { nearPickup } from "../../utils/pickupTiming";
 import AdminBookingTable from "../../components/booking/AdminBookingTable";
@@ -34,6 +35,8 @@ import BookingProgress from "../../components/booking/BookingProgress";
 import FavoritesLink, { FavoriteToggle } from "../../components/vehicle/FavoriteControls";
 import VehicleGallery from "../../components/vehicle/VehicleGallery";
 import BrandBar from "../../components/vehicle/BrandBar";
+import HomeTripBar from "../../components/vehicle/HomeTripBar";
+import TripStarter from "../../components/vehicle/TripStarter";
 import TripSearchForm from "../../components/vehicle/TripSearchForm";
 import CompareTray, { CompareToggle, CompareLink } from "../../components/vehicle/CompareControls";
 import { searchParams, searchSuffix, tripSearch } from "../../utils/vehicleSearch";
@@ -76,6 +79,7 @@ import {
 } from "../../api/bookingInput";
 import { getBookingActions } from "../../api/bookingActions";
 import apiClient from "../../api/client";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { eventsForSelectedIncident } from "../../utils/incidentEvents";
 import {
   applyBookingAction,
@@ -153,27 +157,7 @@ export function normalizeVehicle(vehicle, catalog) {
   };
 }
 
-function VehicleOperationalStatus({ status }) {
-  const operating = status === "ACTIVE";
-  const label =
-    status === "ACTIVE"
-      ? "Đang khai thác"
-      : status === "MAINTENANCE"
-        ? "Đang bảo trì"
-        : "Tạm ngưng";
-  return (
-    <span
-      className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${
-        operating
-          ? "bg-emerald-50 text-emerald-800"
-          : "bg-amber-50 text-amber-800"
-      }`}
-      role="status"
-    >
-      {label}
-    </span>
-  );
-}
+const operationalLabels = { ACTIVE: "Đang khai thác", MAINTENANCE: "Đang bảo trì" };
 
 function localDateTime(value) {
   if (!value) return "";
@@ -568,36 +552,26 @@ function IncidentSection({ booking, records = [], area }) {
   );
 }
 
+const rentalSteps = [
+  ["Gửi yêu cầu", "Chọn ngày, nơi nhận và nơi trả xe rồi xem báo giá."],
+  ["Chờ duyệt", "Nhân viên chi nhánh kiểm tra lịch xe và giấy phép lái xe."],
+  ["Đặt cọc 30%", "Cọc giữ chỗ tính trên tiền thuê, chuyển sau khi hồ sơ được duyệt."],
+  ["Nhận xe", "Đối chiếu giấy tờ, trả phần tiền thuê còn lại rồi nhận chìa khóa."],
+];
+
 export function ApiHomePage() {
-  const { user: currentUser } = useAuth();
   const vehiclesRequest = useApiData("/vehicles");
   const catalogRequest = useApiData("/vehicles/catalog");
+  const branchesRequest = useApiData("/branches");
   const [query, setQuery] = useState("");
+  const strip = useRef(null);
 
-  const vehicles = useMemo(() => {
-    const rawList = Array.isArray(vehiclesRequest.data)
-      ? vehiclesRequest.data
-      : [];
-    const normalized = rawList.map((vehicle) =>
-      normalizeVehicle(vehicle, catalogRequest.data),
-    );
-    const filtered = query.trim()
-      ? normalized.filter((vehicle) =>
-          `${vehicle.name} ${vehicle.brand} ${vehicle.plate}`
-            .toLocaleLowerCase("vi")
-            .includes(query.trim().toLocaleLowerCase("vi")),
-        )
-      : normalized;
-
-    // Sắp xếp xác định: theo tên tăng dần, sau đó theo ID
-    const sorted = [...filtered].sort((a, b) => {
-      const nameComp = a.name.localeCompare(b.name, "vi");
-      if (nameComp !== 0) return nameComp;
-      return String(a.id).localeCompare(String(b.id));
-    });
-
-    return sorted.slice(0, 6);
-  }, [vehiclesRequest.data, catalogRequest.data, query]);
+  const vehicles = useMemo(
+    () => (Array.isArray(vehiclesRequest.data) ? vehiclesRequest.data : []).map((vehicle) => normalizeVehicle(vehicle, catalogRequest.data)),
+    [vehiclesRequest.data, catalogRequest.data],
+  );
+  const shown = useMemo(() => onePerModel(vehicles, 6), [vehicles]);
+  const rows = useMemo(() => priceRows(vehicles, query), [vehicles, query]);
 
   const loading = vehiclesRequest.loading || catalogRequest.loading;
   const error = vehiclesRequest.error || catalogRequest.error;
@@ -605,108 +579,91 @@ export function ApiHomePage() {
     vehiclesRequest.reload();
     catalogRequest.reload();
   };
-
-  const isUser = currentUser?.role === "USER";
+  const step = (direction) => strip.current?.scrollBy({ left: direction * strip.current.firstElementChild.offsetWidth, behavior: "smooth" });
 
   return (
-    <><BrandBar vehicles={vehiclesRequest.data} catalog={catalogRequest.data} loading={loading} error={error} />
-    <div className="page-shell urban-home">
-      <section className="urban-hero">
-        <div className="urban-hero-copy">
-          <p className="urban-kicker">KDRIVE · THUÊ XE TỰ LÁI</p>
-          <h1>Mỗi chuyến đi,<br /><em>một câu chuyện.</em></h1>
-          <p className="urban-intro">Tự do chọn hành trình. Tìm chiếc xe phù hợp, chọn điểm nhận và trả, khám phá theo cách của bạn.</p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link className="btn" to="/vehicles">Xem toàn bộ xe ↗</Link>
-            {isUser ? <Link className="btn-secondary" to="/user/bookings">Đơn thuê của tôi</Link> : !currentUser ? <Link className="btn-secondary" to="/register">Đăng ký tài khoản</Link> : null}
-            {isUser ? <Link className="btn-secondary" to="/user/profile">Hồ sơ &amp; GPLX</Link> : null}
-          </div>
-          <p className="urban-smallprint">Giá theo ngày · Giữ xe đến hết ngày trả · Nhận / trả theo tuyến chi nhánh</p>
-        </div>
-        <div className="urban-hero-photo">
-          {!loading && !error && vehicles[0] ? <VehicleGallery vehicle={vehicles[0]} /> : <div className="urban-photo-empty">Hành trình của bạn bắt đầu tại đây.</div>}
-          <div className="urban-photo-caption"><span>ĐỒNG HÀNH CÙNG BẠN</span><strong>{!loading && !error ? vehicles[0]?.name || "Khám phá danh mục xe" : "Khám phá danh mục xe"}</strong>{vehicles[0]?.images?.length ? <small>Ảnh minh họa</small> : null}</div>
+    <div className="night">
+      <section className="hero">
+        <img src="/media/vehicles/mazda-cx-5-catalog.jpg" alt="Mazda CX-5 bật đèn lúc chạng vạng, phía sau là thành phố" fetchPriority="high" />
+        <div className="wrap">
+          <h1>Lên đèn, lên đường</h1>
+          <p>Thuê xe tự lái theo ngày, nhận và trả tại chi nhánh KDrive bạn chọn.</p>
         </div>
       </section>
-      <section className="urban-promises" aria-label="Thông tin thuê xe">
-        <div><span>01 / MINH BẠCH</span><h2>Giá rõ ràng</h2><p>Giá niêm yết từ hệ thống; báo giá kiểm tra lịch, tuyến và giá trước khi gửi yêu cầu.</p></div>
-        <div><span>02 / LINH HOẠT</span><h2>Chọn tuyến phù hợp</h2><p>Nhận và trả tại các chi nhánh theo tuyến đang được hỗ trợ.</p></div>
-        <div><span>03 / CHỦ ĐỘNG</span><h2>Theo dõi đơn thuê</h2><p>Xem trạng thái, thời gian thuê và chứng từ của bạn tại một nơi.</p></div>
-      </section>
-      <div className="urban-section-heading"><div><p className="urban-kicker">DÀNH CHO HÀNH TRÌNH TIẾP THEO</p><h2>Chiếc xe của bạn.</h2></div><Link to="/vehicles" className="btn-secondary">Khám phá danh mục →</Link></div>
+      <HomeTripBar request={branchesRequest} />
 
-      {/* Danh sách xe nổi bật và Search bar */}
-      <section className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-md flex-1">
-            <Field label="Tìm kiếm theo tên xe hoặc hãng">
-              <input
-                type="search"
-                placeholder="Nhập tên xe, hãng xe (ví dụ: Vios, Accent)..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+      <section className="films" aria-labelledby="home-films">
+        <div className="films-head wrap">
+          <h2 className="section-title" id="home-films">Xem kỹ từng chiếc</h2>
+          <div className="films-tools">
+            <Link className="btn-secondary" to="/vehicles">Xem toàn bộ xe</Link>
+            {shown.length > 1 ? (
+              <>
+                <button type="button" className="films-step" aria-label="Xe trước" onClick={() => step(-1)}><ChevronLeft aria-hidden="true" /></button>
+                <button type="button" className="films-step" aria-label="Xe sau" onClick={() => step(1)}><ChevronRight aria-hidden="true" /></button>
+              </>
+            ) : null}
+          </div>
+        </div>
+        {!loading && !error && shown.length ? (
+          <div className="film-strip" ref={strip}>
+            {shown.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} heading="h3" />)}
+          </div>
+        ) : (
+          <div className="wrap mt-8">
+            <RequestState loading={loading} error={error} onRetry={retry}>
+              <EmptyState
+                title="Chưa có xe nào trong hệ thống"
+                description="Hệ thống hiện chưa có danh sách xe khai thác."
+                action={<button type="button" className="btn-secondary" onClick={retry}>Tải lại danh sách</button>}
               />
-            </Field>
+            </RequestState>
           </div>
-          <div className="text-sm font-medium text-slate-500">
-            {query.trim() ? (
-              <span>Kết quả tìm kiếm ({vehicles.length})</span>
-            ) : (
-              <span>Hiển thị tối đa 6 xe</span>
-            )}
-          </div>
-        </div>
-
-        <RequestState loading={loading} error={error} onRetry={retry}>
-          {vehicles.length > 0 ? (
-            <div>
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {vehicles.map((vehicle) => (
-                  <VehicleCard key={vehicle.id} vehicle={vehicle} />
-                ))}
-              </div>
-              <div className="mt-8 flex justify-center border-t border-slate-200 pt-6">
-                <Link
-                  className="btn-secondary inline-flex items-center gap-2 px-6 py-2.5 font-medium"
-                  to="/vehicles"
-                >
-                  Xem thêm <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              title={query.trim() ? "Không tìm thấy xe phù hợp" : "Chưa có xe nào trong hệ thống"}
-              description={
-                query.trim()
-                  ? "Thử tìm kiếm với từ khóa khác hoặc duyệt danh mục xe đầy đủ."
-                  : "Hệ thống hiện chưa có danh sách xe khai thác."
-              }
-              action={
-                query.trim() ? (
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => setQuery("")}
-                    >
-                      Xóa từ khóa tìm kiếm
-                    </button>
-                    <Link className="btn" to="/vehicles">
-                      Duyệt danh sách đầy đủ
-                    </Link>
-                  </div>
-                ) : (
-                  <button type="button" className="btn-secondary" onClick={retry}>
-                    Tải lại danh sách
-                  </button>
-                )
-              }
-            />
-          )}
-        </RequestState>
+        )}
       </section>
-    </div></>
+
+      {!loading && !error && vehicles.length ? (
+        <>
+          <BrandBar vehicles={vehiclesRequest.data} catalog={catalogRequest.data} />
+          <section className="price-list wrap" aria-labelledby="home-prices">
+            <div className="price-head">
+              <h2 className="section-title" id="home-prices">Bảng giá theo ngày</h2>
+              <Field label="Tìm theo tên xe hoặc hãng">
+                <input type="search" placeholder="Ví dụ: Vios, Mazda" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </Field>
+            </div>
+            <div aria-live="polite">
+              {rows.length ? rows.slice(0, 8).map((row) => (
+                <Link key={row.key} className="price-row" to={row.count > 1 ? `/vehicles${searchSuffix(new URLSearchParams({ q: row.name }))}` : `/vehicles/${row.id}`}>
+                  <b>{row.name}</b>
+                  <span>{row.seats} chỗ</span>
+                  <span>{row.transmission}</span>
+                  <span>{row.count > 1 ? `${row.count} xe` : row.category}</span>
+                  <strong>{money(row.price)}</strong>
+                </Link>
+              )) : (
+                <EmptyState
+                  title="Không tìm thấy xe phù hợp"
+                  description="Thử tên khác hoặc xem danh mục xe đầy đủ."
+                  action={<button type="button" className="btn-secondary" onClick={() => setQuery("")}>Xóa từ khóa tìm kiếm</button>}
+                />
+              )}
+            </div>
+            <div className="price-more"><Link className="btn" to="/vehicles">Xem thêm xe</Link></div>
+          </section>
+        </>
+      ) : null}
+
+      <section className="how day" aria-labelledby="home-how">
+        <div className="wrap">
+          <div>
+            <h2 className="section-title" id="home-how">Bốn bước tới lúc cầm lái</h2>
+            <Link className="text-link" to="/rental-guide">Đọc hướng dẫn thuê xe</Link>
+          </div>
+          <ol>{rentalSteps.map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -768,11 +725,13 @@ export function ApiVehicleListPage() {
     tripRequest.reload();
   };
   return (
-    <><BrandBar vehicles={vehiclesRequest.data} catalog={catalogRequest.data} loading={vehiclesRequest.loading || catalogRequest.loading} error={vehiclesRequest.error || catalogRequest.error} />
-    <Page
-      title="Danh sách xe"
-      description="Chọn xe theo nhu cầu hoặc tìm lịch trống cho thời gian và tuyến nhận/trả của bạn."
-    >
+    <div className="night">
+      <div className="list-head wrap">
+        <h1 className="page-title">Danh sách xe</h1>
+        <p>Chọn xe theo nhu cầu, hoặc nhập ngày và nơi nhận trả để chỉ thấy xe còn trống. Ảnh xe là ảnh minh họa.</p>
+      </div>
+      <BrandBar vehicles={vehiclesRequest.data} catalog={catalogRequest.data} loading={vehiclesRequest.loading || catalogRequest.loading} error={vehiclesRequest.error || catalogRequest.error} />
+      <div className="wrap pb-24">
       <TripSearchForm key={["start","end","pickupBranchId","returnBranchId","budget"].map(key => params.get(key) || "").join("|")}
         params={params} catalog={catalogRequest.data}
         branches={(Array.isArray(branchesRequest.data) ? branchesRequest.data : []).filter(branch => branch.status === "ACTIVE")}
@@ -789,7 +748,7 @@ export function ApiVehicleListPage() {
       <CompareTray compact vehicles={vehicles} onRemove={() => compareEntry.current?.focus()} />
       <RequestState loading={loading} error={error} onRetry={retry}>
         {vehicles.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="vehicle-grid">
             {vehicles.map((vehicle) => (
               <VehicleCard key={vehicle.id} vehicle={vehicle} search={searchSuffix(params)} compareControl={<><FavoriteToggle vehicleId={vehicle.id} name={vehicle.name} /><CompareToggle vehicleId={vehicle.id} name={vehicle.name} /></>} />
             ))}
@@ -798,11 +757,11 @@ export function ApiVehicleListPage() {
           <EmptyState
             title="Không tìm thấy xe"
             description="Thử đổi điều kiện tìm kiếm hoặc xóa bộ lọc."
-
           />
         )}
       </RequestState>
-    </Page></>
+      </div>
+    </div>
   );
 }
 
@@ -824,121 +783,98 @@ export function ApiVehicleDetailPage() {
     : null;
   const loading = vehicleRequest.loading || catalogRequest.loading;
   const error = vehicleRequest.error || catalogRequest.error;
+  const retry = () => {
+    vehicleRequest.reload();
+    catalogRequest.reload();
+  };
+  if (loading || error || !vehicle) {
+    return (
+      <div className="night">
+        <div className="wrap pb-24 pt-10">
+          <h1 className="page-title mb-8">Chi tiết xe</h1>
+          <RequestState loading={loading} error={error} onRetry={retry}>
+            <Missing title="Không tìm thấy xe" back="/vehicles" />
+          </RequestState>
+        </div>
+      </div>
+    );
+  }
+  const currentBranch = branchesRequest.loading ? "Đang tải tên chi nhánh…" : branchesRequest.error ? "Chưa tải được tên chi nhánh" : branchName(vehicle.currentBranchId);
   return (
-    <Page title={vehicle?.name || "Chi tiết xe"}>
-      <div className="vehicle-detail-tools"><Link className="btn-secondary" to={`/vehicles${searchSuffix(params)}`}>Về danh sách xe</Link>
-      <FavoritesLink compact /><CompareLink /></div>
-      <RequestState
-        loading={loading}
-        error={error}
-        onRetry={() => {
-          vehicleRequest.reload();
-          catalogRequest.reload();
-        }}
-      >
-        {!vehicle ? (
-          <Missing title="Không tìm thấy xe" back="/vehicles" />
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-            <section className="panel">
-              <VehicleGallery vehicle={vehicle} />
-              <h2 className="mt-5 text-xl font-semibold">{vehicle.name}</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                {vehicle.brand} · {vehicle.category} · {vehicle.seats} chỗ ·{" "}
-                {vehicle.transmission}
-              </p>
-              <p className="mt-4 leading-7 text-slate-700">
-                {vehicle.description || "Chưa có mô tả cho xe này."}
-              </p>
-              <p className="mt-4 text-sm text-slate-600">
-                Chi nhánh hiện tại: {branchesRequest.loading ? "Đang tải tên chi nhánh…" : branchesRequest.error ? "Chưa tải được tên chi nhánh" : branchName(vehicle.currentBranchId)}
-              </p>
-              {branchesRequest.error ? <button type="button" className="btn-secondary mt-3" onClick={branchesRequest.reload}>Tải lại tên chi nhánh</button> : null}
-              {vehicle.amenities && vehicle.amenities.length > 0 ? (
-                <div className="mt-5 border-t border-slate-100 pt-5">
-                  <h3 className="mb-3 text-sm font-semibold text-slate-700">
-                    Tiện nghi ({vehicle.amenities.length})
-                  </h3>
-                  <ul className="flex flex-wrap gap-2">
-                    {vehicle.amenities.map((a) => (
-                      <li
-                        key={a.id}
-                        className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800"
-                      >
-                        {a.name}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="mt-5 border-t border-slate-100 pt-5 text-sm text-slate-500">
-                  Chưa có thông tin tiện nghi được cung cấp; vui lòng xác nhận với chi nhánh.
-                </p>
-              )}
-            </section>
-            <aside className="panel h-fit">
-              <VehicleOperationalStatus status={vehicle.status} />
-              <p className="mt-4 text-2xl font-bold text-teal-800">
-                {money(vehicle.price)}{" "}
-                <span className="text-sm font-normal">/ ngày</span>
-              </p>
-              <p className="mt-3 text-sm text-slate-600">
-                Báo giá sẽ kiểm tra lịch xe, tuyến chi nhánh và giá hiện tại.
-              </p>
-              {selectedTrip.error ? <Notice error>{selectedTrip.error}</Notice> : selectedTrip.active ? (
-                <dl className="vehicle-trip-summary">
-                  <div><dt>Nhận xe · Giờ Việt Nam</dt><dd>{(params.get("start").length === 10 ? dateOnly : dateTime)(toUTC(params.get("start")))} · {branchName(params.get("pickupBranchId"))}</dd></div>
-                  <div><dt>Trả xe · Giờ Việt Nam</dt><dd>{(params.get("end").length === 10 ? dateOnly : dateTime)(toUTC(params.get("end")))} · {branchName(params.get("returnBranchId") || params.get("pickupBranchId"))}</dd></div>
-                </dl>
-              ) : <p className="mt-4 text-sm text-muted">Chọn thời gian và điểm nhận/trả ở bước kiểm tra báo giá.</p>}
-              {vehicle.status === "ACTIVE" ? (
-                <Link
-                  className="btn mt-5 w-full"
-                  to={`/user/bookings/new?vehicleId=${encodeURIComponent(vehicle.id)}${searchSuffix(params).replace(/^\?/, "&")}`}
-                >
-                  Kiểm tra giá & lịch
-                </Link>
-              ) : null}
-              <div className="vehicle-card-actions mt-4"><FavoriteToggle vehicleId={vehicle.id} name={vehicle.name} /><CompareToggle vehicleId={vehicle.id} name={vehicle.name} /></div>
-            </aside>
-            <VehicleConditionPanel vehicleId={vehicle.id} branchName={branchName} />
-            <section className="panel lg:col-span-2">
-              <h2 className="mb-4 text-lg font-semibold">
-                Đánh giá của khách hàng
-              </h2>
-              <RequestState
-                loading={vehicleReviewsRequest.loading}
-                error={vehicleReviewsRequest.error}
-                onRetry={vehicleReviewsRequest.reload}
-              >
-                {vehicleReviewsRequest.data?.length ? (
-                  <div className="space-y-4">
-                    {vehicleReviewsRequest.data.map((review) => (
-                      <article
-                        className="border-t border-slate-100 pt-4"
-                        key={review.id}
-                      >
-                        <p className="font-semibold">{review.rating}/5 sao</p>
-                        <p className="mt-2 text-sm leading-6 text-slate-700">
-                          {review.content}
-                        </p>
-                        <p className="mt-2 text-xs text-slate-500">
-                          {dateTime(review.created_at)}
-                        </p>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-500">
-                    Xe chưa có đánh giá công khai.
-                  </p>
-                )}
-              </RequestState>
-            </section>
+    <div className="night">
+      <div className="vehicle-stage">
+        <VehicleGallery vehicle={vehicle}>
+          <div className="vehicle-stage-title">
+            <div className="wrap">
+              <h1>{vehicle.name}</h1>
+              <p><strong>{money(vehicle.price)}</strong> một ngày</p>
+            </div>
           </div>
-        )}
-      </RequestState>
-    </Page>
+        </VehicleGallery>
+      </div>
+
+      <div className="vehicle-info wrap">
+        <div>
+          <p className="vehicle-lede">{vehicle.description || "Chưa có mô tả cho xe này."}</p>
+          <dl className="vehicle-facts">
+            <div><dt>Hãng xe</dt><dd>{vehicle.brand}</dd></div>
+            <div><dt>Loại xe</dt><dd>{vehicle.category}</dd></div>
+            <div><dt>Số chỗ, gồm người lái</dt><dd>{vehicle.seats}</dd></div>
+            <div><dt>Hộp số</dt><dd>{vehicle.transmission}</dd></div>
+            <div><dt>Chi nhánh hiện tại</dt><dd>{currentBranch}</dd></div>
+            <div><dt>Tình trạng</dt><dd>{operationalLabels[vehicle.status] || "Tạm ngưng"}</dd></div>
+          </dl>
+          {branchesRequest.error ? <button type="button" className="btn-secondary mt-3" onClick={branchesRequest.reload}>Tải lại tên chi nhánh</button> : null}
+          <section className="vehicle-extras">
+            {vehicle.amenities.length ? (
+              <>
+                <h2>Tiện nghi ({vehicle.amenities.length})</h2>
+                <ul>{vehicle.amenities.map((a) => <li key={a.id}>{a.name}</li>)}</ul>
+              </>
+            ) : <p className="muted">Chưa có thông tin tiện nghi được cung cấp; vui lòng xác nhận với chi nhánh.</p>}
+          </section>
+          <div className="vehicle-detail-tools">
+            <Link className="btn-secondary" to={`/vehicles${searchSuffix(params)}`}>Về danh sách xe</Link>
+            <FavoritesLink compact />
+            <CompareLink />
+          </div>
+        </div>
+        <TripStarter
+          vehicle={vehicle}
+          params={params}
+          branches={(Array.isArray(branchesRequest.data) ? branchesRequest.data : []).filter((branch) => branch.status === "ACTIVE")}
+        >
+          {selectedTrip.error ? <Notice error>{selectedTrip.error}</Notice> : null}
+          <div className="vehicle-card-actions"><FavoriteToggle vehicleId={vehicle.id} name={vehicle.name} /><CompareToggle vehicleId={vehicle.id} name={vehicle.name} /></div>
+        </TripStarter>
+      </div>
+
+      <div className="vehicle-more day">
+        <div className="wrap">
+          <VehicleConditionPanel vehicleId={vehicle.id} branchName={branchName} />
+          <section className="panel">
+            <h2 className="mb-4">Đánh giá của khách hàng</h2>
+            <RequestState
+              loading={vehicleReviewsRequest.loading}
+              error={vehicleReviewsRequest.error}
+              onRetry={vehicleReviewsRequest.reload}
+            >
+              {vehicleReviewsRequest.data?.length ? (
+                vehicleReviewsRequest.data.map((review) => (
+                  <article className="review" key={review.id}>
+                    <p className="font-semibold">{review.rating}/5 sao</p>
+                    <p className="mt-2">{review.content}</p>
+                    <p className="muted mt-2 text-sm">{dateTime(review.created_at)}</p>
+                  </article>
+                ))
+              ) : (
+                <p className="muted">Xe chưa có đánh giá công khai.</p>
+              )}
+            </RequestState>
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 

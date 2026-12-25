@@ -28,7 +28,7 @@ export function Page({ title, description, children, actions }) {
     <div className="page-shell">
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">{isAdmin ? `Quản trị / ${title}` : "KDRIVE / HÀNH TRÌNH CỦA BẠN"}</p>
+          {isAdmin ? <p className="eyebrow">{`Quản trị / ${title}`}</p> : null}
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
             {title}
           </h1>

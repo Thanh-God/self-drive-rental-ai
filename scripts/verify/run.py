@@ -105,7 +105,21 @@ def step(name, command, log, **kw):
         raise SystemExit(f"HỎNG: {name} (mã {code}). Xem {log}")
 
 
+def refuse_when_in_use(jar):
+    """Packaging over the jar of a running site breaks that site half way, so check before touching it."""
+    probe = jar.with_name(jar.name + ".dang-kiem")
+    try:
+        jar.rename(probe)
+        probe.rename(jar)
+    except FileNotFoundError:
+        return
+    except PermissionError:
+        raise SystemExit(f"Website đang chạy bằng {jar.name}: tắt website rồi chạy lại, hoặc dùng --skip-build nếu chưa sửa gì từ lần dựng trước.") from None
+
+
 def build(java, run_dir):
+    for jar in (ROOT / "backend/target").glob("kdrive-*.jar"):
+        refuse_when_in_use(jar)
     env = clean_env(os.environ, JAVA_HOME=java)
     wrapper = ROOT / "backend" / ("mvnw.cmd" if os.name == "nt" else "mvnw")
     step("Biên dịch backend", [str(wrapper), "-o", "-q", "-Dmaven.test.skip=true", "package"], run_dir / "build-backend.log", cwd=ROOT / "backend", env=env)

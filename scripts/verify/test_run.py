@@ -2,7 +2,9 @@
 import os
 import socket
 import subprocess
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import run
@@ -48,6 +50,17 @@ class Isolation(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             s.listen()
             self.assertEqual([s.getsockname()[1]], run.busy_ports([s.getsockname()[1]]))
+
+    def test_a_jar_in_use_stops_the_build_and_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            jar = Path(folder) / "kdrive-x.jar"
+            run.refuse_when_in_use(jar)  # nothing built yet
+            jar.write_bytes(b"site")
+            run.refuse_when_in_use(jar)
+            self.assertEqual([jar], list(Path(folder).iterdir()))
+            with mock.patch.object(Path, "rename", side_effect=PermissionError), self.assertRaisesRegex(SystemExit, "Website đang chạy"):
+                run.refuse_when_in_use(jar)
+            self.assertEqual(b"site", jar.read_bytes())
 
     def test_the_flows_refuse_any_other_address(self):
         for web in ("http://127.0.0.1:5173", "https://example.test", ""):

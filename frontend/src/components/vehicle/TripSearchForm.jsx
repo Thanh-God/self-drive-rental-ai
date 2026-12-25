@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Notice } from "../common/PageKit";
 import { useId, useState } from "react";
 import useNow from "../../hooks/useNow";
@@ -23,16 +24,16 @@ export default function TripSearchForm({ params, catalog, branches, loading, err
     <option value="">Chọn chi nhánh</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
   </select>; };
   const compact = (catalog?.categories || []).find(category => /^(hatchback|xe nhỏ gọn)$/i.test(category.name));
-  const presets = [{id:"city",label:"Đi phố · xe gọn",category:compact?.id || "",seats:""}, {id:"family",label:"Gia đình · từ 5 chỗ",category:"",seats:"5"}, {id:"group",label:"Đi nhóm · từ 7 chỗ",category:"",seats:"7"}];
+  const presets = [{id:"city",label:"Đi phố, xe gọn",category:compact?.id || "",seats:""}, {id:"family",label:"Gia đình, từ 5 chỗ",category:"",seats:"5"}, {id:"group",label:"Đi nhóm, từ 7 chỗ",category:"",seats:"7"}];
   const value = key => params.get(key) || "";
   const manual = (key, next) => onUpdate({ [key]: next, ...(["category","seats"].includes(key) ? {preset:""} : {}) });
-  return <form className="panel trip-search" aria-label="Tìm xe theo chuyến" noValidate onSubmit={event => {
+  return <form className="trip-search day" aria-label="Tìm xe theo chuyến" noValidate onSubmit={event => {
     event.preventDefault();
     if (Object.keys(tripErrors(draft)).length) return;
     onSubmit({start:draft.start,end:draft.end,pickupBranchId:draft.pickupBranchId,returnBranchId:draft.differentReturn ? draft.returnBranchId : draft.pickupBranchId,budget:draft.budget});
   }}>
-    <h2 className="text-lg font-bold">Tìm xe cho chuyến đi</h2>
-    <p className="search-subtitle">Ngày Việt Nam · Giá theo số ngày giữa ngày nhận và ngày trả · Giữ xe đến hết ngày trả</p>
+    <h2>Tìm xe cho chuyến đi</h2>
+    <p className="search-subtitle">Giá tính theo số ngày giữa ngày nhận và ngày trả. Bạn giữ xe đến hết ngày trả.</p>
     <div className="search-trip-row">
       <div className="search-pickup">
         {field("pickupBranchId","Điểm nhận",branchSelect("pickupBranchId"))}
@@ -58,7 +59,7 @@ export default function TripSearchForm({ params, catalog, branches, loading, err
       setAdvanced(false);
       onClear();
     }}>Xóa bộ lọc</button></div>
-    <button type="button" className="search-advanced-toggle" aria-expanded={advanced} aria-controls={`${id}-advanced`} onClick={() => setAdvanced(old => !old)}>Bộ lọc nâng cao {advanced ? "▴" : "▾"}</button>
+    <button type="button" className="search-advanced-toggle" aria-expanded={advanced} aria-controls={`${id}-advanced`} onClick={() => setAdvanced(old => !old)}>Bộ lọc nâng cao {advanced ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</button>
     <div id={`${id}-advanced`} hidden={!advanced} className="search-advanced">
       {field("budget","Ngân sách cả chuyến (VND)",(inputId,description) => <input id={inputId} inputMode="numeric" type="text" placeholder="Ví dụ: 3.000.000" value={formatBudget(draft.budget)} aria-describedby={description} aria-invalid={Boolean(errors.budget)} onChange={event => {
         const next = event.target.value.replaceAll(".", "");

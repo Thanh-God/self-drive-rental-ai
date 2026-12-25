@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check, Plus, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { compareSelection, toggleCompare } from "../../utils/vehicleCompare";
 import { searchParams, searchSuffix } from "../../utils/vehicleSearch";
@@ -8,10 +9,10 @@ export function CompareToggle({ vehicleId, name }) {
   const {ids} = compareSelection(params.get("compare") || "");
   const [issue,setIssue] = useState("");
   const selected = ids.includes(vehicleId);
-  return <div className="my-2"><button type="button" className="btn-secondary text-xs" aria-pressed={selected} aria-label={`${selected ? "Bỏ so sánh" : "So sánh"} ${name}`} onClick={() => {
+  return <div><button type="button" className="btn-secondary" aria-pressed={selected} aria-label={`${selected ? "Bỏ so sánh" : "So sánh"} ${name}`} onClick={() => {
     const next=toggleCompare(ids,vehicleId);setIssue(next.issue);
     if (!next.issue) setParams(searchParams(params,{compare:next.ids.join(",")}));
-  }}>{selected ? "✓ Đã chọn so sánh" : "+ So sánh"}</button>{issue && ids.length === 3 ? <p role="status" className="mt-2 text-xs text-red-700">{issue}</p> : null}</div>;
+  }}>{selected ? <Check size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{selected ? "Đang so sánh" : "So sánh"}</button>{issue && ids.length === 3 ? <p role="status" className="field-error mt-2">{issue}</p> : null}</div>;
 }
 
 export function CompareLink({ linkRef }) {
@@ -29,9 +30,9 @@ export default function CompareTray({ compact = false, vehicles = [], onRemove }
     onRemove?.();
   };
   return <aside className="panel mb-5" aria-label="Lựa chọn so sánh">
-    <div className="flex flex-wrap items-center justify-between gap-3"><p>Đã chọn {ids.length}/3 xe {ids.length === 3 ? "· Đã đạt giới hạn" : "· Chọn 2–3 xe để đối chiếu"}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3"><p>Đã chọn {ids.length}/3 xe {ids.length === 3 ? "(tối đa)" : "để đối chiếu"}</p>
       <div className="flex flex-wrap gap-2">{!compact ? <CompareLink /> : null}{ids.length ? <button className="btn-secondary" onClick={() => {setParams(searchParams(params,{compare:""}));onRemove?.();}}>Bỏ tất cả xe</button> : null}</div></div>
-    {compact && ids.length ? <div className="compare-selection-chips">{ids.map(id => {const name=vehicles.find(vehicle => vehicle.id === id)?.name || id;return <button key={id} className="btn-secondary" aria-label={`Bỏ ${name} khỏi lựa chọn so sánh`} onClick={() => remove(id)}>{name} ×</button>;})}</div> : null}
-    {issue ? <p role="status" className="mt-2 text-sm text-red-700">{issue}</p> : null}
+    {compact && ids.length ? <div className="compare-selection-chips">{ids.map(id => {const name=vehicles.find(vehicle => vehicle.id === id)?.name || id;return <button key={id} className="btn-secondary" aria-label={`Bỏ ${name} khỏi lựa chọn so sánh`} onClick={() => remove(id)}>{name} <X size={16} aria-hidden="true" /></button>;})}</div> : null}
+    {issue ? <p role="status" className="field-error mt-2">{issue}</p> : null}
   </aside>;
 }

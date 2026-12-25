@@ -45,7 +45,7 @@ test("Admin breadcrumb is scoped and all booking states have distinct tones",asy
  assert.equal(page.host.querySelector(".eyebrow").textContent,"Quản trị / Quản lý xe");
  const badges=[...page.host.querySelectorAll("span.rounded-full")];assert.equal(badges.length,6);assert.equal(new Set(badges.map(x=>x.className)).size,6);
  await page.close();
- const user=await mount(h(MemoryRouter,{initialEntries:["/user/bookings"]},h(Page,{title:"Đơn"})));assert.match(user.host.textContent,/HÀNH TRÌNH CỦA BẠN/);await user.close();
+ const user=await mount(h(MemoryRouter,{initialEntries:["/user/bookings"]},h(Page,{title:"Đơn"})));assert.equal(user.host.querySelector(".eyebrow"),null);assert.equal(user.host.querySelector("h1").textContent,"Đơn");await user.close();
 });
 test("Report date display is dd/mm/yyyy even when browser locale is English",async()=>{
  const page=await mount(h(DateField,{value:"2026-10-31",onChange:()=>{},required:true,"aria-label":"Đến ngày"}));

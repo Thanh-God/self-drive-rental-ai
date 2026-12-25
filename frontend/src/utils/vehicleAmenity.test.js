@@ -654,7 +654,7 @@ test("Homepage API uses real cards, one H1 and honest availability copy", async 
   assert.doesNotMatch(card.textContent, /Sẵn sàng thuê/);
   assert.doesNotMatch(mounted.container.textContent, /Không tính phí ẩn|bảo đảm ngay/);
   assert.equal(mounted.container.querySelector(".animate-pulse"), null);
-  const cta = Array.from(mounted.container.querySelectorAll("a")).find(link => link.textContent === "Xem toàn bộ xe ↗");
+  const cta = Array.from(mounted.container.querySelectorAll("a")).find(link => link.textContent === "Xem toàn bộ xe");
   assert.equal(cta.getAttribute("href"), "/vehicles");
   await mounted.unmount();
 });

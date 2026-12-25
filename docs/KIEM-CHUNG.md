@@ -19,6 +19,7 @@ Chạy tại thư mục gốc dự án.
 
 - **Dữ liệu thử:** cơ sở dữ liệu H2 mới tinh cho mỗi bản, có 4 tài khoản mẫu và 3 xe. Khi `--serve`, tài khoản nằm ở `.runtime/verify/<giờ chạy>/1/accounts.txt`.
 - **Ba bản chạy lần lượt:** bản cơ bản (`core`, `pages`, `oneway`) tắt cọc và ảnh xe; hai bản đủ (`deposit`, `swap`, `late` và `noshow`) bật cả hai. Bản tạm có đồng hồ chỉnh được (`VerifyClock.java`), không nằm trong sản phẩm.
+- **Website đang bật:** tắt trước khi chạy, vì bước dựng ghi đè file jar website đang dùng; bộ kiểm tự dừng và báo nếu gặp.
 - **Không được đụng:** MySQL website (cổng 33385), file `.env*`, dịch vụ ở cổng 8080/5173. Bộ kiểm tự đặt mọi biến môi trường nên không đọc các mục này.
 - **Cần sẵn:** JDK 21 (`KDRIVE_JAVA_HOME`), Playwright (`KDRIVE_PLAYWRIGHT`), thư viện Maven và npm đã tải.
 - Không chạy cùng lúc với `mvnw verify` vì dùng chung `backend/target`.
