@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="KDRIVE_MIGRATION_MYSQL_URL", matches="jdbc:mysql:.*")
 class MySqlMigrationTest {
  /** Newest migration; raise it with every new one and strip its columns in data(). */
- static final int LATEST=32;
+ static final int LATEST=33;
  private final String base=System.getenv("KDRIVE_MIGRATION_MYSQL_URL");
  private final String user=System.getenv("KDRIVE_MIGRATION_MYSQL_USER");
  private final String password=System.getenv("KDRIVE_MIGRATION_MYSQL_PASSWORD");
@@ -44,13 +44,14 @@ class MySqlMigrationTest {
   if(!row.containsKey("notice_number"))return;
   for(String c:List.of("notice_number","issuing_authority","violation_act","fine_amount","fine_due_date","fine_payment_status","fine_payment_evidence","email_sent_at"))assertNull(row.remove(c),c);
  }
- // RENT-1..5 and CONTRACT-1 (V27-V32): older rows gain empty columns only; a category with no approved price stays not charged.
+ // RENT-1..5 and CONTRACT-1, INCIDENT-1 (V27-V33): older rows gain empty columns only; a category with no approved price stays not charged.
  private static void stripRentalFlow(String table,Map<String,Object> row){
   if("users".equals(table) && row.containsKey("password_reset_attempts")){assertEquals(0,((Number)row.remove("password_reset_attempts")).intValue());for(String c:List.of("password_reset_hash","password_reset_expires_at","password_reset_sent_at"))assertNull(row.remove(c),c);}
   if("bookings".equals(table))for(String c:List.of("mail_log","pickup_time","return_time","reschedule_log"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("vehicles".equals(table))for(String c:List.of("chassis_number","engine_number"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("contracts".equals(table))for(String c:List.of("license_front_copy","license_back_copy"))if(row.containsKey(c))assertNull(row.remove(c),c);
-  if("vehicle_handover_records".equals(table)&&row.containsKey("license_points_checked"))assertNull(row.remove("license_points_checked"),"license_points_checked");
+  if("vehicle_handover_records".equals(table))for(String c:List.of("license_points_checked","handover_checklist"))if(row.containsKey(c))assertNull(row.remove(c),c);
+  if("incident_cases".equals(table))for(String c:List.of("cause","workshop_days","workshop_daily_rate","workshop_basis","claim_reply_until"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("vehicle_categories".equals(table) && !PRICED.contains(String.valueOf(row.get("name"))))for(String c:PRICES)if(row.containsKey(c))assertNull(row.remove(c),c);
  }
  private static final List<String> PRICED=List.of("Hatchback","Sedan","SUV","MPV"),PRICES=List.of("fee_fuel_step","fee_cleaning","fee_odor");

@@ -50,3 +50,10 @@ export function readingsComparison(records = []) {
   const driven = Number(ret.odometer_km) - Number(handover.odometer_km);
   return `Đã chạy ${km(driven)} · nhiên liệu ${handover.fuel_level}/8 → ${ret.fuel_level}/8 vạch`;
 }
+
+/** Codes the API expects at handover, with the wording Staff sees. */
+export const HANDOVER_CHECKLIST = [
+  ["PAPERS", "Đã giao giấy tờ xe: bản sao đăng ký, đăng kiểm, bảo hiểm bắt buộc."],
+  ["SPARE_TIRE", "Xe có lốp dự phòng hoặc bộ vá lốp dùng được."],
+  ["INTRODUCTION", "Đã hướng dẫn khách làm quen xe: đèn, gạt mưa, phanh tay, chỗ để tam giác phản quang."],
+];

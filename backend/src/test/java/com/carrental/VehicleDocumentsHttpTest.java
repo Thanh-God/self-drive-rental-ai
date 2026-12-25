@@ -210,7 +210,7 @@ class VehicleDocumentsHttpTest {
         assertEquals(200, putDates(dates("2026-10-27", "2027-05-01"), "demo-admin"));
         assertEquals(List.of(first.id(), second.id()), List.of(body.path("affected").get(0).path("bookingId").asText(), body.path("affected").get(1).path("bookingId").asText()));
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
-        var handover = Map.<String, Object>of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000);
+        var handover = Map.<String, Object>of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000);
         assertEquals(409, action(first.id(), handover));
         assertEquals("Hạn đăng kiểm của xe (27/10/2026) kết thúc trước ngày trả xe nên chưa thể cho thuê.", body.path("message").asText());
         assertEquals("CONFIRMED", status(first.id()));

@@ -64,14 +64,14 @@ class RentalIntegrationTest {
   request(post("/api/v1/bookings/"+id+"/actions"),admin,Map.of("next","CONFIRMED","version",0),403);
   request(post("/api/v1/bookings/"+id+"/actions"),hn,Map.of("next","CONFIRMED","version",0),403);
   JsonNode confirmed=request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","CONFIRMED","version",0),200);
-  request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",0,"condition","Good","licenseChecked",true, "licensePointsChecked", true,"fuelLevel",6,"odometerKm",12000),409);
+  request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",0,"condition","Good","licenseChecked",true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST,"fuelLevel",6,"odometerKm",12000),409);
   long version=confirmed.path("version").asLong();assertEquals(1,version);
-  request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",version,"condition","Good","licenseChecked",true, "licensePointsChecked", true,"fuelLevel",6,"odometerKm",12000),409);
+  request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",version,"condition","Good","licenseChecked",true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST,"fuelLevel",6,"odometerKm",12000),409);
   jdbc.update("update vehicles set daily_price=900000 where id='v1'");
   assertTrue(request(get("/api/v1/bookings/"+id+"/contract"),user,null,200).get(0).path("snapshot").asText().contains("2800000"));
   clock.value=start.plusSeconds(1);
   request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",version,"condition","Good","licenseChecked",false,"fuelLevel",6,"odometerKm",12000),400);
-  JsonNode handed=request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",version,"condition","Good","licenseChecked",true, "licensePointsChecked", true,"fuelLevel",6,"odometerKm",12000),200);
+  JsonNode handed=request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","IN_PROGRESS","version",version,"condition","Good","licenseChecked",true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST,"fuelLevel",6,"odometerKm",12000),200);
   assertEquals(0,request(get("/api/v1/bookings/"+id+"/invoice"),user,null,200).size());
   request(post("/api/v1/bookings/"+id+"/actions"),dn,Map.of("next","RETURNED","version",handed.path("version").asLong(),"condition","Good","fuelLevel",5,"odometerKm",12150),403);
   JsonNode returned=request(post("/api/v1/bookings/"+id+"/actions"),hn,Map.of("next","RETURNED","version",handed.path("version").asLong(),"condition","Good","fuelLevel",5,"odometerKm",12150),200);
@@ -98,7 +98,7 @@ class RentalIntegrationTest {
   request(post("/api/v1/incidents/"+caseId+"/actions"),hn,Map.of("next","ASSESSED","version",0,"assessedDamage",1000,"thirdPartyCoverage",900,"requestedAmount",500,"responsibilityBasis","Test basis","note","Test"),400);
   request(post("/api/v1/incidents/"+caseId+"/actions"),hn,Map.of("next","ASSESSED","version",0,"assessedDamage",1000,"thirdPartyCoverage",900,"requestedAmount",100,"responsibilityBasis","Test basis","note","Test"),200);
   request(post("/api/v1/incidents/"+caseId+"/actions"),admin,Map.of("next","CLAIMED","version",1,"note","Missing due date"),400);
-  String claimDueDate=clock.instant().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate().plusDays(7).toString();
+  String claimDueDate=clock.instant().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate().plusDays(14).toString();
   request(post("/api/v1/incidents/"+caseId+"/actions"),admin,Map.of("next","CLAIMED","version",1,"note","Approved based on evidence","claimDueDate",claimDueDate),200);
   request(post("/api/v1/incidents/"+caseId+"/actions"),user,Map.of("next","DISPUTED","version",3,"note","Please review evidence"),200);
   assertEquals(4,jdbc.queryForObject("select count(*) from incident_events where case_id=?",Integer.class,caseId));

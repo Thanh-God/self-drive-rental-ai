@@ -216,7 +216,7 @@ class RoleJourneyHttpTest {
             "idempotencyKey", UUID.randomUUID().toString(), "expectedVersion", version(id), "confirmed", true);
     }
     Map<String, Object> handover(String id) {
-        return m("next", "IN_PROGRESS", "version", version(id), "condition", "Xe sạch, đủ giấy tờ", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000);
+        return m("next", "IN_PROGRESS", "version", version(id), "condition", "Xe sạch, đủ giấy tờ", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000);
     }
 
     // ------------------------------------------------------------------ J1
@@ -344,13 +344,14 @@ class RoleJourneyHttpTest {
         refused(sr, HttpMethod.POST, url, step("CLAIMED", 1), 403, "Không có quyền thực hiện thao tác.");
         tick();
         refused(admin, HttpMethod.POST, url, step("CLAIMED", 1), 400, "Hạn trả bồi thường phải sau hôm nay theo giờ Việt Nam.");
-        call(admin, HttpMethod.POST, url, claim(1, LocalDate.of(2026, 12, 14)), 200);
+        refused(admin, HttpMethod.POST, url, claim(1, LocalDate.of(2026, 12, 20)), 400, "Hợp đồng cho khách 14 ngày để trả lời; hạn trả sớm nhất là 21/12/2026.");
+        call(admin, HttpMethod.POST, url, claim(1, LocalDate.of(2026, 12, 21)), 200);
         tick();
         call(c.token, HttpMethod.POST, url, step("DISPUTED", 3), 200);
         tick();
         call(sr, HttpMethod.POST, url, assess(4, 1000000, 0, 1000000), 200);
         tick();
-        call(admin, HttpMethod.POST, url, claim(5, LocalDate.of(2026, 12, 15)), 200);
+        call(admin, HttpMethod.POST, url, claim(5, LocalDate.of(2026, 12, 22)), 200);
         tick();
         refused(admin, HttpMethod.POST, url, step("CLOSED", 7), 409, "Cần ghi nhận đã trả hoặc miễn trước khi đóng hồ sơ.");
         call(sr, HttpMethod.POST, "/incidents/" + incident + "/claim-payment",

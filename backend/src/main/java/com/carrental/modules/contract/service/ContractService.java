@@ -41,6 +41,10 @@ import java.util.*;
   for(var row:rows){boolean front=row.remove("license_front_copy")!=null,back=row.remove("license_back_copy")!=null;row.put("license_copy",front&&back);}
   return rows;
  }
+ /** INCIDENT-1: the booking's contract has the workshop-day and reply-time terms. */
+ public boolean hasDamageTerms(String bookingId){
+  return jdbc.queryForList("select terms_version from contracts where booking_id=?",String.class,bookingId).stream().anyMatch(ContractTerms::damageTerms);
+ }
  /** CONTRACT-1: private file name of one side of the licence copy, or null. */
  public String licenseCopy(String bookingId,String side){
   String column=switch(side){case "front"->"license_front_copy";case "back"->"license_back_copy";default->throw DomainException.missing();};
@@ -50,7 +54,7 @@ import java.util.*;
  /** CONTRACT-1: the copy could not be made when the contract was issued (photos changed after the deposit); make it at handover, when they are approved again. */
  public void completeLicenseCopy(String bookingId,String userId){
   var rows=jdbc.queryForList("select terms_version,license_front_copy from contracts where booking_id=? for update",bookingId);
-  if(rows.isEmpty()||rows.get(0).get("license_front_copy")!=null||!List.of(ContractTerms.VERSION,ContractTerms.VERSION_DIRECT).contains(rows.get(0).get("terms_version")))return;
+  if(rows.isEmpty()||rows.get(0).get("license_front_copy")!=null||!ContractTerms.damageTerms((String)rows.get(0).get("terms_version")))return;
   var copy=parties.copyLicense(userId);
   if(copy==null)throw DomainException.conflict("Chưa lưu được bản sao GPLX kèm hợp đồng. Kiểm tra lại ảnh GPLX của khách trước khi giao xe.");
   jdbc.update("update contracts set license_front_copy=?,license_back_copy=? where booking_id=?",copy.front(),copy.back(),bookingId);

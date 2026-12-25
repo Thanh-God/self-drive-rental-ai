@@ -118,7 +118,7 @@ class HandoverReadingsHttpTest {
     }
 
     java.util.Map<String, Object> handover(long version, Object fuel, Object km) {
-        var body = new java.util.HashMap<String, Object>(java.util.Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true));
+        var body = new java.util.HashMap<String, Object>(java.util.Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST));
         if (fuel != null) body.put("fuelLevel", fuel);
         if (km != null) body.put("odometerKm", km);
         return body;

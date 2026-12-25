@@ -270,7 +270,7 @@ class OneActiveBookingHttpTest {
             Map.of("next", "CONFIRMED", "version", toComplete.path("version").asLong()), 200);
         clock.value = LocalDate.of(2026, 10, 26).atStartOfDay(RentalTerms.VIETNAM).toInstant().plusSeconds(3600);
         JsonNode handed = postJson("/api/v1/bookings/" + toComplete.path("id").asText() + "/actions", staffDnToken,
-            Map.of("next", "IN_PROGRESS", "version", confirmed.path("version").asLong(), "condition", "Tốt", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 7, "odometerKm", 1000), 200);
+            Map.of("next", "IN_PROGRESS", "version", confirmed.path("version").asLong(), "condition", "Tốt", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 7, "odometerKm", 1000), 200);
         JsonNode returned = postJson("/api/v1/bookings/" + toComplete.path("id").asText() + "/actions", staffDnToken,
             Map.of("next", "RETURNED", "version", handed.path("version").asLong(), "condition", "Tốt", "fuelLevel", 6, "odometerKm", 1100), 200);
         postJson("/api/v1/bookings/" + toComplete.path("id").asText() + "/actions", staffDnToken,
@@ -296,7 +296,7 @@ class OneActiveBookingHttpTest {
         // Chuyển sang IN_PROGRESS (trong hạn)
         clock.value = LocalDate.of(2026, 10, 26).atStartOfDay(RentalTerms.VIETNAM).toInstant().plusSeconds(3600);
         JsonNode inProgress = postJson("/api/v1/bookings/" + bookingId + "/actions", staffDnToken,
-            Map.of("next", "IN_PROGRESS", "version", confirmed.path("version").asLong(), "condition", "Tốt", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 7, "odometerKm", 2000), 200);
+            Map.of("next", "IN_PROGRESS", "version", confirmed.path("version").asLong(), "condition", "Tốt", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 7, "odometerKm", 2000), 200);
 
         // IN_PROGRESS trong hạn chặn đơn trùng, nhưng chưa chặn đơn ở ngày sau (29/10 -> 30/10)
         JsonNode inProgressOverlap = postJson("/api/v1/bookings/quote", userToken,

@@ -116,7 +116,7 @@ class ContractAcceptanceHttpTest {
 
     int handover(String id, long version) throws Exception {
         var body = new HashMap<String, Object>(Map.of("next", "IN_PROGRESS", "version", version, "condition", "Synthetic handover",
-            "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000));
+            "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000));
         var r = mvc.perform(post("/api/v1/bookings/" + id + "/actions").header("Authorization", bearer("demo-staff-dn"))
             .contentType("application/json").content(json.writeValueAsString(body))).andReturn().getResponse();
         lastBody = r.getContentAsByteArray().length == 0 ? null : json.readTree(r.getContentAsByteArray());
@@ -239,9 +239,19 @@ class ContractAcceptanceHttpTest {
             assertEquals(400, r.getStatus());
             assertEquals("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.", json.readTree(r.getContentAsByteArray()).path("message").asText());
         }
+        // INCIDENT-1: nor without every item of the short handover list.
+        body.put("licensePointsChecked", true);
+        for (Object list : new Object[] {null, List.of(), List.of("PAPERS", "INTRODUCTION"), List.of("PAPERS", "SPARE_TIRE", "PAPERS"), List.of("PAPERS", "SPARE_TIRE", "INTRODUCTION", "OTHER"), java.util.Arrays.asList("PAPERS", null)}) {
+            body.put("handoverChecklist", list);
+            var r = mvc.perform(post("/api/v1/bookings/" + b.id() + "/actions").header("Authorization", bearer("demo-staff-dn"))
+                .contentType("application/json").content(json.writeValueAsString(body))).andReturn().getResponse();
+            assertEquals(400, r.getStatus(), String.valueOf(list));
+            assertTrue(json.readTree(r.getContentAsByteArray()).path("message").asText().startsWith("Cần đánh dấu đủ danh sách khi giao xe"));
+        }
         assertEquals("CONFIRMED", current(b.id()).status());
         assertEquals(0, records(b.id()));
         assertEquals(200, handover(b.id(), b.version()), String.valueOf(lastBody));
+        assertEquals("PAPERS,SPARE_TIRE,INTRODUCTION", jdbc.queryForObject("select handover_checklist from vehicle_handover_records where booking_id=?", String.class, b.id()));
         assertEquals(Boolean.TRUE, jdbc.queryForObject("select license_points_checked from vehicle_handover_records where booking_id=?", Boolean.class, b.id()));
     }
 

@@ -31,7 +31,8 @@ public class CompensationMail {
   try{
    sender.send(recipient,"Yêu cầu bồi thường KDrive", "Yêu cầu bồi thường cho đơn: "+b.id+"; xe: "+b.vehicleName
     +"\nThời điểm sự cố: "+MailDisplay.time(c.occurredAt)+"\nSố tiền: "+MailDisplay.money(c.requestedAmount)
-    +"\nCăn cứ: "+c.responsibilityBasis+"\nHạn trả: "+MailDisplay.date(c.claimDueDate)
+    +(c.workshopDays==null?"":"\nTrong đó tiền sửa: "+MailDisplay.money(c.requestedAmount-c.workshopAmount())+"; xe nằm xưởng "+c.workshopDays+" ngày: "+MailDisplay.money(c.workshopAmount()))
+    +"\nCăn cứ: "+c.responsibilityBasis+(c.claimReplyUntil==null?"":"\nBạn có thể hỏi thêm hoặc không đồng ý trên hệ thống đến hết ngày: "+MailDisplay.date(c.claimReplyUntil))+"\nHạn trả: "+MailDisplay.date(c.claimDueDate)
     +"\nXem Yêu cầu bồi thường trong hồ sơ cá nhân KDrive. Không tự trừ cọc.");
   }catch(RuntimeException failure){
    org.slf4j.LoggerFactory.getLogger(getClass()).warn("Compensation notification delivery failed; retry available");return;

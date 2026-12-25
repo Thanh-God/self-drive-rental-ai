@@ -1,8 +1,8 @@
-// Condition photos, a return two days late and a damage claim: six photos the customer answers -> handover -> the clock moves ->
+// Condition photos, a return two days late, a breakdown reported on the road and a damage claim with workshop days: six photos the customer answers -> handover -> the clock moves ->
 // late fee and surcharges from the price list (one refused, Admin lowers it) -> settlement -> incident assessed, claimed, paid, closed -> completion -> invoice. Moves the clock, so it runs last.
 const { web, check, day, dong, call, open, login, run, shot, jump, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive, acceptContract, payRent, handOver, previewReturn, sixPhotos } = require('./steps.cjs');
-const CAR = 'v1', DAILY = 650000, TOTAL = 2 * DAILY, LATE_RENT = 2 * DAILY, LATE = LATE_RENT * 1.1, DAMAGE = 500000;
+const CAR = 'v1', DAILY = 650000, TOTAL = 2 * DAILY, LATE_RENT = 2 * DAILY, LATE = LATE_RENT * 1.1, DAMAGE = 500000, WORKSHOP = 3 * DAILY, CLAIM = DAMAGE + WORKSHOP;
 const STEP = 130000, FUEL = 2 * STEP, CLEANING = 150000, KEPT = 100000, OWED = LATE + FUEL + KEPT;
 
 run('late', async browser => {
@@ -32,6 +32,18 @@ run('late', async browser => {
   await staff.reload(); check('nhân viên thấy khách báo khác biệt', /Trầy nhẹ cửa trái/.test(await staff.getByTestId('condition-response').innerText()), true);
   await handOver(s, 12000); await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).waitFor(); check('đang thuê', (await booking()).status, 'IN_PROGRESS');
 
+  // The car breaks down: the customer opens the guide, reads the steps and sends the report from the same place.
+  await detail(user, 'user', id); await user.getByRole('button', { name: 'Xe gặp sự cố' }).click(); const guide = user.getByRole('dialog'); await shot(user, 'su-co-chon');
+  await guide.getByRole('button', { name: /Xe hỏng kỹ thuật/ }).click(); await guide.getByRole('listitem').first().waitFor();
+  check('hướng dẫn nêu hotline và ai trả tiền cứu hộ', [/Hotline chi nhánh: 10008888/, /KDrive chịu tiền cứu hộ/].map((t => r => r.test(t))(await guide.innerText())), [true, true]);
+  await guide.getByLabel('Nơi xảy ra').fill('Km 5 đèo Hải Vân'); await guide.getByLabel('Xe còn chạy được không').selectOption('NO'); await guide.getByLabel('Chuyện gì đã xảy ra').fill('Đèn đỏ, máy nóng'); await shot(user, 'su-co-huong-dan');
+  await user.setViewportSize({ width: 375, height: 812 }); check('hộp hướng dẫn không tràn trên điện thoại', await guide.evaluate(box => box.scrollWidth <= box.clientWidth), true); await shot(user, 'su-co-dien-thoai'); await user.setViewportSize({ width: 1366, height: 900 });
+  await guide.getByRole('button', { name: 'Gửi báo cáo' }).click(); await guide.getByRole('heading', { name: 'Đã gửi báo cáo' }).waitFor(); await guide.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await user.getByRole('heading', { name: /Xe hỏng kỹ thuật · Đã tiếp nhận/ }).waitFor();
+  const cases = async () => (await call(staffToken, `/incidents?bookingId=${id}`)).body, broken = (await cases())[0];
+  check('báo cáo của khách lưu đúng loại và nơi xảy ra', [broken.kind, broken.cause, broken.description.startsWith('Nơi xảy ra: Km 5 đèo Hải Vân')], ['DAMAGE', 'BREAKDOWN', true]);
+  check('biên bản giao xe có đủ danh sách', (await call(userToken, `/bookings/${id}`)).body.records[0].handover_checklist, 'PAPERS,SPARE_TIRE,INTRODUCTION');
+
   // 2. Four days later the car comes back, two days late: 110% of the daily price for each late day.
   jump(4); await staff.reload();
   if (new Date(Date.now() + 7 * 36e5).getUTCHours() >= 8) await mails.arrived('Xe đã quá ngày trả'); // reminders leave from 08:00
@@ -57,18 +69,24 @@ run('late', async browser => {
   await ruling.getByLabel('Số tiền giữ lại').fill(String(KEPT)); await ruling.getByLabel('Lý do quyết định').fill('Bẩn nhẹ'); await shot(admin, 'phu-phi-quyet-dinh'); await ruling.getByRole('button', { name: 'Lưu quyết định' }).click(); await ruling.waitFor({ state: 'detached' });
   check('quản trị giảm khoản vệ sinh, tổng còn phải thu đúng', (await booking()).returnSettlement.outstandingAmount, OWED); await staff.reload();
 
-  // 3. Damage found at the return: staff assesses, Admin claims, the customer sees the claim.
-  const incident = async () => (await call(staffToken, `/incidents?bookingId=${id}`)).body.find(i => i.bookingId === id);
+  // 3. Damage found at the return: staff assesses, Admin claims with three workshop days, the customer sees every part of the claim.
+  const incident = async () => (await cases()).find(i => i.id !== broken.id);
   await tab(staff, 'Sự cố'); await staff.getByLabel('Mô tả có căn cứ').fill('Móp cản sau');
   await staff.getByLabel('Đưa xe vào bảo trì').uncheck(); await staff.getByRole('button', { name: 'Lập hồ sơ' }).click();
-  await staff.getByLabel('Thiệt hại xác minh').fill(String(DAMAGE + 300000)); await staff.getByLabel('Bảo hiểm/bên khác chi trả').fill('300000'); await staff.getByLabel('Khoản yêu cầu').fill(String(DAMAGE));
-  await staff.getByLabel('Căn cứ trách nhiệm').fill('So ảnh giao và ảnh nhận'); await staff.getByLabel('Ghi chú hồ sơ').fill('Báo giá mẫu'); await staff.getByRole('button', { name: 'Lưu đánh giá' }).click();
+  await staff.getByRole('heading', { name: /Hư hỏng · Đã tiếp nhận/ }).waitFor(); const damage = staff.getByRole('article').filter({ hasText: 'Móp cản sau' });
+  await damage.getByLabel('Thiệt hại xác minh').fill(String(DAMAGE + 300000)); await damage.getByLabel('Bảo hiểm/bên khác chi trả').fill('300000'); await damage.getByLabel('Khoản yêu cầu').fill(String(DAMAGE));
+  await damage.getByLabel('Căn cứ trách nhiệm').fill('So ảnh giao và ảnh nhận'); await damage.getByLabel('Ghi chú hồ sơ').fill('Báo giá mẫu'); await damage.getByRole('button', { name: 'Lưu đánh giá' }).click();
   await staff.getByRole('form', { name: 'Xử lý bồi thường' }).waitFor(); check('đã đánh giá khoản bồi thường', [(await incident()).status, (await incident()).requestedAmount], ['ASSESSED', DAMAGE]);
   await detail(admin, 'admin', id); await tab(admin, 'Sự cố');
-  await admin.getByLabel('Hạn trả bồi thường').fill(day(20)); await admin.getByLabel('Ghi chú hồ sơ').fill('Gửi khách'); await admin.getByRole('button', { name: 'Gửi yêu cầu (quản trị viên)' }).click();
+  const one = await incident(), body = { next: 'CLAIMED', version: one.version, note: 'Thử', claimDueDate: day(30), workshopDays: 12, workshopBasis: 'Phiếu xưởng', customerFault: true };
+  const twelve = await call(s.adminToken, `/incidents/${one.id}/actions`, 'POST', body), hasty = await call(s.adminToken, `/incidents/${one.id}/actions`, 'POST', { ...body, workshopDays: 3, claimDueDate: day(10) });
+  check('12 ngày nằm xưởng và hạn dưới 14 ngày đều bị từ chối', [twelve.status, hasty.status, (await incident()).status], [400, 400, 'ASSESSED']);
+  const claimed = admin.getByRole('article').filter({ hasText: 'Móp cản sau' }); await claimed.getByLabel('Số ngày xe nằm xưởng').fill('3'); await claimed.getByLabel('Căn cứ số ngày nằm xưởng').fill('Phiếu xưởng mẫu'); await claimed.getByRole('checkbox', { name: /do lỗi của khách/ }).check();
+  check('quản trị thấy tổng trước khi gửi', (await claimed.getByRole('status').innerText()).includes(dong(CLAIM)), true); await shot(admin, 'ngay-nam-xuong');
+  await claimed.getByLabel('Hạn trả bồi thường').fill(day(20)); await claimed.getByLabel('Ghi chú hồ sơ').fill('Gửi khách'); await claimed.getByRole('button', { name: 'Gửi yêu cầu (quản trị viên)' }).click();
   await admin.getByText(/Đã cập nhật hồ sơ sự cố/).waitFor();
   await user.goto(`${web}/user/profile`); const claims = user.getByRole('region', { name: 'Yêu cầu bồi thường của tôi' }); await claims.getByText(/Hạn trả/).waitFor();
-  check('khách thấy khoản phải trả', (await claims.innerText()).includes(dong(DAMAGE)), true); await shot(user, 'boi-thuong');
+  check('khách thấy riêng tiền sửa, bảo hiểm trả, ngày nằm xưởng, tổng và hạn trả lời', [dong(DAMAGE), dong(300000), dong(WORKSHOP), dong(CLAIM), 'Hỏi thêm hoặc không đồng ý'].map((t => n => t.includes(n))(await claims.innerText())), [true, true, true, true, true]); await shot(user, 'boi-thuong');
 
   // 4. Completion waits for both debts.
   const finish = async () => { const form = await actOn(s, 'COMPLETED'); await form.getByRole('button', { name: 'Hoàn tất đơn thuê' }).click(); return form; };
@@ -80,7 +98,7 @@ run('late', async browser => {
   await (await finish()).getByRole('alert').waitFor(); check('còn bồi thường thì chưa hoàn tất được', (await booking()).status, 'RETURNED');
   await staff.reload(); await tab(staff, 'Sự cố'); const paid = staff.getByRole('form', { name: 'Xử lý bồi thường' }); await paid.getByLabel('Căn cứ thanh toán').fill('Phiếu thu mẫu');
   await paid.getByRole('button', { name: 'Lưu xử lý bồi thường' }).click(); await paid.waitFor({ state: 'detached' });
-  await admin.reload(); await tab(admin, 'Sự cố'); await admin.getByLabel('Ghi chú đóng hồ sơ').fill('Xong'); await admin.getByRole('button', { name: 'Đóng hồ sơ' }).click(); await admin.getByText(/Đã cập nhật hồ sơ sự cố/).waitFor();
+  await admin.reload(); await tab(admin, 'Sự cố'); await claimed.getByLabel('Ghi chú đóng hồ sơ').fill('Xong'); await claimed.getByRole('button', { name: 'Đóng hồ sơ' }).click(); await admin.getByText(/Đã cập nhật hồ sơ sự cố/).waitFor();
   check('hồ sơ sự cố đã đóng', (await incident()).status, 'CLOSED');
   await (await finish()).waitFor({ state: 'detached' }); check('đơn hoàn tất', (await booking()).status, 'COMPLETED');
   await user.goto(`${web}/user/bookings/${id}/invoice`); await user.getByRole('heading', { level: 1, name: 'Hóa đơn thuê xe' }).waitFor(); await user.waitForLoadState('networkidle'); await shot(user, 'hoa-don-tre');

@@ -145,7 +145,7 @@ class ConditionPhotoHttpTest {
         return send(as(post("/api/v1/bookings/" + id + "/actions").contentType("application/json").content(json.writeValueAsString(map)), "demo-staff-dn"));
     }
     int handover(String id) throws Exception {
-        return action(id, Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000));
+        return action(id, Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000));
     }
     int giveBack(String id) throws Exception {
         return action(id, Map.of("next", "RETURNED", "condition", "Synthetic return", "fuelLevel", 5, "odometerKm", 12300));

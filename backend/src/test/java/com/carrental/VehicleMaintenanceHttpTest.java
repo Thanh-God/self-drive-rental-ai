@@ -190,7 +190,7 @@ class VehicleMaintenanceHttpTest {
         assertEquals("MAINTENANCE", carStatus());
         // While in maintenance the trips cannot be handed over; Staff cancels them latest first.
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
-        assertEquals(409, action(first.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000)));
+        assertEquals(409, action(first.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000)));
         for (var id : ids(impact("demo-staff-dn")))
             assertEquals(200, action(id, Map.of("next", "CANCELLED", "reason", "Xe bảo trì đột xuất", "cancellationKind", "BUSINESS", "customerContacted", true)), String.valueOf(body));
         assertEquals(0, impact("demo-staff-dn").path("bookings").size());
@@ -203,7 +203,7 @@ class VehicleMaintenanceHttpTest {
         var next = booking("2026-11-05", "2026-11-07");
         assertEquals(200, action(next.id(), Map.of("next", "CONFIRMED")));
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
-        assertEquals(200, action(current.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000)), String.valueOf(body));
+        assertEquals(200, action(current.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000)), String.valueOf(body));
         clock.value = Instant.parse("2026-10-26T06:00:00Z");
         var incident = new HashMap<String, Object>(Map.of("bookingId", current.id(), "kind", "DAMAGE", "occurredAt", "2026-10-26T05:00:00Z",
             "description", "Synthetic damage", "blockVehicle", true));
@@ -222,7 +222,7 @@ class VehicleMaintenanceHttpTest {
         assertEquals(200, action(next.id(), Map.of("next", "CONFIRMED")));
         var lapsed = booking("2026-11-10", "2026-11-12");
         clock.value = Instant.parse("2026-10-26T03:00:00Z");
-        assertEquals(200, action(current.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "fuelLevel", 6, "odometerKm", 12000)));
+        assertEquals(200, action(current.id(), Map.of("next", "IN_PROGRESS", "condition", "Synthetic handover", "licenseChecked", true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST, "fuelLevel", 6, "odometerKm", 12000)));
         clock.value = Instant.parse("2026-10-28T03:00:00Z");
         assertEquals(200, action(current.id(), Map.of("next", "RETURNED", "condition", "Synthetic return", "fuelLevel", 5, "odometerKm", 12300, "maintenance", true)), String.valueOf(body));
         assertEquals("MAINTENANCE", carStatus());

@@ -4,6 +4,7 @@ import com.carrental.modules.operation.repository.IncidentCaseRepository;
 import com.carrental.modules.booking.service.BookingService;
 import com.carrental.modules.vehicle.service.VehicleService;
 import com.carrental.modules.branch.service.BranchService;
+import com.carrental.modules.contract.service.ContractTerms;
 import com.carrental.exception.DomainException;
 import com.carrental.security.Actor;
 import org.springframework.stereotype.Service;
@@ -12,9 +13,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.*;
 import java.util.*;
 @Service public class IncidentService {
- private final IncidentCaseRepository repo;private final BookingService bookings;private final VehicleService vehicles;private final BranchService branches;private final JdbcTemplate jdbc;private final Clock clock;private final org.springframework.context.ApplicationEventPublisher publisher;
- public IncidentService(IncidentCaseRepository r,BookingService b,VehicleService v,BranchService br,JdbcTemplate j,Clock c,org.springframework.context.ApplicationEventPublisher p){publisher=p;repo=r;bookings=b;vehicles=v;branches=br;jdbc=j;clock=c;}
- public record Input(String bookingId,String kind,Instant occurredAt,String description,String evidenceReference,boolean blockVehicle,FineInput fine){
+ private final IncidentCaseRepository repo;private final BookingService bookings;private final VehicleService vehicles;private final BranchService branches;private final JdbcTemplate jdbc;private final Clock clock;private final org.springframework.context.ApplicationEventPublisher publisher;private final com.carrental.modules.contract.service.ContractService contracts;
+ private static final ZoneId VN=ZoneId.of("Asia/Ho_Chi_Minh");
+ public IncidentService(IncidentCaseRepository r,BookingService b,VehicleService v,BranchService br,JdbcTemplate j,Clock c,org.springframework.context.ApplicationEventPublisher p,com.carrental.modules.contract.service.ContractService ct){publisher=p;contracts=ct;repo=r;bookings=b;vehicles=v;branches=br;jdbc=j;clock=c;}
+ public record Input(String bookingId,String kind,Instant occurredAt,String description,String evidenceReference,boolean blockVehicle,FineInput fine,String cause){
+  public Input(String bookingId,String kind,Instant occurredAt,String description,String evidenceReference,boolean blockVehicle,FineInput fine){this(bookingId,kind,occurredAt,description,evidenceReference,blockVehicle,fine,null);}
   public Input(String bookingId,String kind,Instant occurredAt,String description,String evidenceReference,boolean blockVehicle){this(bookingId,kind,occurredAt,description,evidenceReference,blockVehicle,null);}
  }
  public record FineInput(String noticeNumber,String issuingAuthority,String violationAct,java.math.BigDecimal fineAmount,LocalDate fineDueDate){}
@@ -22,13 +25,20 @@ import java.util.*;
  public record Version(long version){}
  public record FineView(String noticeNumber,String issuingAuthority,String violationAct,Long fineAmount,LocalDate fineDueDate,String paymentStatus,String paymentEvidence,Instant emailSentAt){}
  public record MyNotice(View incident,String vehicleId,String vehicleName){}
- public record Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note,LocalDate claimDueDate){
+ public record Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note,LocalDate claimDueDate,Integer workshopDays,String workshopBasis,boolean customerFault){
+  public Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note,LocalDate claimDueDate){this(next,version,assessedDamage,thirdPartyCoverage,requestedAmount,responsibilityBasis,note,claimDueDate,null,null,false);}
   public Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note){this(next,version,assessedDamage,thirdPartyCoverage,requestedAmount,responsibilityBasis,note,null);}
  }
  public record ClaimPayment(String next,Long version,java.math.BigDecimal amount,String evidence){}
- public record ClaimView(LocalDate dueDate,String paymentStatus,String paymentEvidence,Instant settledAt,Instant emailSentAt){}
- public record View(String id,String bookingId,String kind,Instant occurredAt,Instant reportedAt,String description,String evidenceReference,String status,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,long version,FineView fine,ClaimView claim){}
- private View view(IncidentCase c){return new View(c.id,c.bookingId,c.kind,c.occurredAt,c.reportedAt,c.description,c.evidenceReference,c.status,c.assessedDamage,c.thirdPartyCoverage,c.requestedAmount,c.responsibilityBasis,c.version,c.noticeNumber==null?null:new FineView(c.noticeNumber,c.issuingAuthority,c.violationAct,c.fineAmount,c.fineDueDate,c.finePaymentStatus,c.finePaymentEvidence,c.emailSentAt),new ClaimView(c.claimDueDate,c.claimPaymentStatus,c.claimPaymentEvidence,c.claimSettledAt,c.claimEmailSentAt));}
+ public record ClaimView(LocalDate dueDate,String paymentStatus,String paymentEvidence,Instant settledAt,Instant emailSentAt,LocalDate replyUntil){}
+ /** Part of requestedAmount: days in the workshop at the booking's daily price. */
+ public record WorkshopView(int days,long dailyRate,long amount,String basis){}
+ /** What Điều 10 of the booking's contract allows; null for contracts without it. */
+ public record DamageTerms(long dailyRate,int maxWorkshopDays,int replyDays){}
+ public record View(String id,String bookingId,String kind,Instant occurredAt,Instant reportedAt,String description,String evidenceReference,String status,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,long version,FineView fine,ClaimView claim,String cause,long repairAmount,WorkshopView workshop,DamageTerms terms){}
+ private DamageTerms terms(IncidentCase c){return contracts.hasDamageTerms(c.bookingId)?new DamageTerms(bookings.dailyPrice(c.bookingId),ContractTerms.MAX_WORKSHOP_DAYS,ContractTerms.REPLY_DAYS):null;}
+ private View view(IncidentCase c){return view(c,terms(c));}
+ private View view(IncidentCase c,DamageTerms terms){return new View(c.id,c.bookingId,c.kind,c.occurredAt,c.reportedAt,c.description,c.evidenceReference,c.status,c.assessedDamage,c.thirdPartyCoverage,c.requestedAmount,c.responsibilityBasis,c.version,c.noticeNumber==null?null:new FineView(c.noticeNumber,c.issuingAuthority,c.violationAct,c.fineAmount,c.fineDueDate,c.finePaymentStatus,c.finePaymentEvidence,c.emailSentAt),new ClaimView(c.claimDueDate,c.claimPaymentStatus,c.claimPaymentEvidence,c.claimSettledAt,c.claimEmailSentAt,c.claimReplyUntil),c.cause,c.requestedAmount-c.workshopAmount(),c.workshopDays==null?null:new WorkshopView(c.workshopDays,c.workshopDailyRate,c.workshopAmount(),c.workshopBasis),terms);}
  public List<View> list(Actor a,String bookingId){bookings.require(a,bookingId);return repo.findAll().stream().filter(c->c.bookingId.equals(bookingId)).map(this::view).toList();}
  @Transactional public View create(Actor a,Input i){
   if(i.fine()!=null)staffOrAdmin(a);
@@ -42,6 +52,7 @@ import java.util.*;
   Instant custodyEnd=returnRecord.isPresent()?((java.sql.Timestamp)returnRecord.get().get("occurred_at")).toInstant():clock.instant();
   // P4-M4.1 (F-01): the form gives minutes only, so the handover minute itself counts as inside custody.
   if(i.kind()==null||!Set.of("ACCIDENT","DAMAGE","VIOLATION").contains(i.kind())||i.occurredAt()==null||i.occurredAt().isAfter(clock.instant())||i.occurredAt().isBefore(custodyStart.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))||i.occurredAt().isAfter(custodyEnd))throw DomainException.bad("Thời điểm sự việc phải trong thời gian khách giữ xe thực tế.");
+  if(i.cause()!=null&&(!"DAMAGE".equals(i.kind())||!Set.of("BREAKDOWN","LOSS").contains(i.cause())))throw DomainException.bad("Loại sự cố không hợp lệ.");
   text(i.description());if(i.evidenceReference()!=null&&i.evidenceReference().length()>2000)throw DomainException.bad("Tham chiếu tài liệu quá dài.");
   if(i.blockVehicle()){
    if(a.is("USER"))throw DomainException.forbidden();
@@ -49,7 +60,7 @@ import java.util.*;
    if(a.is("STAFF"))branches.requireStaff(a,veh.currentBranchId);
    veh.status="MAINTENANCE";
   }
-  var c=new IncidentCase();c.bookingId=b.id;c.reportedBy=a.id();c.kind=i.kind();c.occurredAt=i.occurredAt();c.reportedAt=clock.instant();c.description=i.description().strip();c.evidenceReference=i.evidenceReference();c.status="OPEN";
+  var c=new IncidentCase();c.bookingId=b.id;c.reportedBy=a.id();c.kind=i.kind();c.cause=i.cause();c.occurredAt=i.occurredAt();c.reportedAt=clock.instant();c.description=i.description().strip();c.evidenceReference=i.evidenceReference();c.status="OPEN";
   if(i.fine()!=null){
    if(!"VIOLATION".equals(i.kind()))throw DomainException.bad("Thông báo phạt chỉ dành cho vi phạm.");
    var f=i.fine();text(f.noticeNumber());text(f.issuingAuthority());text(f.violationAct());
@@ -76,16 +87,32 @@ import java.util.*;
    if(i.assessedDamage()<0||i.thirdPartyCoverage()<0||i.thirdPartyCoverage()>i.assessedDamage()||i.requestedAmount()<0||i.requestedAmount()>i.assessedDamage()-i.thirdPartyCoverage())throw DomainException.bad("Khoản yêu cầu phải trong thiệt hại còn lại sau chi trả bên khác.");
    text(i.responsibilityBasis());
    c.assessedDamage=i.assessedDamage();c.thirdPartyCoverage=i.thirdPartyCoverage();c.requestedAmount=i.requestedAmount();c.responsibilityBasis=i.responsibilityBasis().strip();
+   c.workshopDays=null;c.workshopDailyRate=null;c.workshopBasis=null;c.claimReplyUntil=null; // Admin enters the workshop days again with each new claim
   }else if("CLAIMED".equals(next)){
    a.require("ADMIN");if(!"ASSESSED".equals(c.status))throw DomainException.conflict("Cần đánh giá có căn cứ trước khi gửi yêu cầu.");
-     if(c.requestedAmount>0&&(i.claimDueDate()==null||!i.claimDueDate().isAfter(clock.instant().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate())||i.claimDueDate().getYear()>9999))throw DomainException.bad("Hạn trả bồi thường phải sau hôm nay theo giờ Việt Nam.");
+   var terms=terms(c);workshop(c,i,terms);
+   var today=clock.instant().atZone(VN).toLocalDate();
+   if(c.requestedAmount>0&&(i.claimDueDate()==null||!i.claimDueDate().isAfter(today)||i.claimDueDate().getYear()>9999))throw DomainException.bad("Hạn trả bồi thường phải sau hôm nay theo giờ Việt Nam.");
+   if(c.requestedAmount>0&&terms!=null&&i.claimDueDate().isBefore(today.plusDays(terms.replyDays())))throw DomainException.bad("Hợp đồng cho khách "+terms.replyDays()+" ngày để trả lời; hạn trả sớm nhất là "+com.carrental.common.mail.MailDisplay.date(today.plusDays(terms.replyDays()))+".");
+   c.claimReplyUntil=c.requestedAmount>0&&terms!=null?today.plusDays(terms.replyDays()):null;
    c.claimDueDate=c.requestedAmount>0?i.claimDueDate():null;c.claimEmailSentAt=null;
   }else if("CLOSED".equals(next)){a.require("ADMIN");if(c.requestedAmount>0&&c.claimPaymentStatus==null)throw DomainException.conflict("Cần ghi nhận đã trả hoặc miễn trước khi đóng hồ sơ.");}
   else throw DomainException.bad("Thao tác không được hỗ trợ.");
   String previous=c.status;c.status=next;repo.flush();
-  event(c,a,previous,next,i.note()+" | thiệt hại="+c.assessedDamage+"; bên khác="+c.thirdPartyCoverage+"; yêu cầu="+c.requestedAmount+"; hạn trả="+c.claimDueDate);
+  event(c,a,previous,next,i.note()+" | thiệt hại="+c.assessedDamage+"; bên khác="+c.thirdPartyCoverage+"; yêu cầu="+c.requestedAmount+(c.workshopDays==null?"":"; ngày xưởng="+c.workshopDays+" x "+c.workshopDailyRate+" ("+c.workshopBasis+")")+"; hạn trả="+c.claimDueDate);
   if("CLAIMED".equals(next)&&c.requestedAmount>0)publisher.publishEvent(new CompensationMail.Requested(c.id,a));
   return view(c);
+ }
+  /** INCIDENT-1: days in the workshop, only by Admin with the claim, only when the contract says so and the customer caused the damage. */
+ private void workshop(IncidentCase c,Update i,DamageTerms terms){
+  if(i.workshopDays()==null||i.workshopDays()==0)return;
+  if(terms==null)throw DomainException.conflict("Hợp đồng của đơn này không có điều khoản tính ngày xe nằm xưởng.");
+  if("VIOLATION".equals(c.kind))throw DomainException.bad("Vi phạm giao thông không tính ngày xe nằm xưởng.");
+  if(i.workshopDays()<0||i.workshopDays()>terms.maxWorkshopDays())throw DomainException.bad("Số ngày xe nằm xưởng từ 0 đến "+terms.maxWorkshopDays()+" ngày.");
+  if(!i.customerFault())throw DomainException.bad("Chỉ tính ngày xe nằm xưởng khi hư hỏng do lỗi của khách và xe không cho thuê được.");
+  if(i.workshopBasis()==null||i.workshopBasis().isBlank()||i.workshopBasis().length()>300)throw DomainException.bad("Cần căn cứ số ngày nằm xưởng, tối đa 300 ký tự.");
+  c.workshopDays=i.workshopDays();c.workshopDailyRate=terms.dailyRate();c.workshopBasis=i.workshopBasis().strip();
+  c.requestedAmount=Math.addExact(c.requestedAmount,c.workshopAmount());
  }
  public List<MyNotice> myNotices(Actor a){
   a.require("USER");

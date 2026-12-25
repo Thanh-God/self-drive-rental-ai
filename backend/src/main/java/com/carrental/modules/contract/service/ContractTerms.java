@@ -20,6 +20,10 @@ public final class ContractTerms {
     public static boolean acceptanceRequired(String termsVersion) {
         return VERSION.equals(termsVersion) || VERSION_L8.equals(termsVersion);
     }
+    /** Contracts whose Điều 10 charges workshop days and gives the customer REPLY_DAYS to answer a claim. */
+    public static boolean damageTerms(String termsVersion) {
+        return VERSION.equals(termsVersion) || VERSION_DIRECT.equals(termsVersion);
+    }
     /** Papers that go with the car at handover; the inspection and insurance dates are printed next to them. */
     public static final List<String> PAPERS = List.of("Bản sao chứng nhận đăng ký xe", "Chứng nhận kiểm định (đăng kiểm)", "Chứng nhận bảo hiểm bắt buộc trách nhiệm dân sự");
     public static final int REPLY_DAYS = 14, MAX_WORKSHOP_DAYS = 10;

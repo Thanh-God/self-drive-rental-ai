@@ -74,7 +74,7 @@ class ReturnReceiptHttpTest {
             policy && calendar ? true : null));
         assertEquals(200, post(staff, "/bookings/"+b.id()+"/actions", Map.of("next","CONFIRMED","version",b.version())).getStatus());
         clock.value=Instant.parse("2026-10-26T03:00:00Z"); b=current(b.id());
-        assertEquals(200, post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Synthetic handover","licenseChecked",true, "licensePointsChecked", true)).getStatus());
+        assertEquals(200, post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Synthetic handover","licenseChecked",true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST)).getStatus());
         return current(b.id());
     }
     Map<String,Object> receipt(String id) throws Exception {
@@ -175,7 +175,7 @@ class ReturnReceiptHttpTest {
         var ledger=jdbc.queryForList("select * from payment_transactions where booking_id=?",b.id());
         var contract=jdbc.queryForObject("select snapshot from contracts where booking_id=?",String.class,b.id());
         clock.value=Instant.parse("2026-10-26T03:00:00Z");
-        assertEquals(200,post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Fixture handover","licenseChecked",true, "licensePointsChecked", true)).getStatus());
+        assertEquals(200,post(staff,"/bookings/"+b.id()+"/actions",Map.of("fuelLevel",6,"odometerKm",12000L,"next","IN_PROGRESS","version",b.version(),"condition","Fixture handover","licenseChecked",true, "licensePointsChecked", true, "handoverChecklist", TestActions.CHECKLIST)).getStatus());
         clock.value=Instant.parse("2026-10-31T03:00:00Z");
         assertEquals(200,post(staff,"/bookings/"+b.id()+"/actions",receipt(b.id())).getStatus());
         assertEquals(ledger,jdbc.queryForList("select * from payment_transactions where booking_id=?",b.id()));

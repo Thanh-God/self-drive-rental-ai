@@ -263,6 +263,65 @@ public class CompensationClaimHttpTest {
             var completed=bookingPost("/"+bid+"/actions",staffDnToken,action);assertEquals(HttpStatus.OK,completed.getStatusCode(),completed.toString());assertEquals("COMPLETED",jdbc.queryForObject("select status from bookings where id=?",String.class,bid));
         }
     }
+    /** A damage case, assessed at 1.500.000, whose booking has a contract with the given terms. */
+    private Map assessedUnder(String terms){
+        Map c=assessed("RETURNED");
+        jdbc.update("insert into contracts(id,booking_id,issued_at,snapshot,terms_version) values(?,?,?,?,?)",UUID.randomUUID().toString(),c.get("bookingId"),java.sql.Timestamp.from(clock.value),"{}",terms);
+        return read((String)c.get("id"));
+    }
+    private ResponseEntity<Map> claimDays(Map c,String token,Object days,String basis,boolean fault,String due){
+        var body=new HashMap<String,Object>(Map.of("next","CLAIMED","version",version(c),"note","Thông báo yêu cầu","claimDueDate",due,"customerFault",fault));
+        if(days!=null)body.put("workshopDays",days);if(basis!=null)body.put("workshopBasis",basis);
+        return post("/"+c.get("id")+"/actions",token,body);
+    }
+    @Test void workshopDaysAreChargedAtTheDailyPriceWithinTheContractTerms(){
+        Map c=assessedUnder("contract-2026-12-25");String id=(String)c.get("id"),due="2026-10-29";
+        assertEquals(Map.of("dailyRate",1000000,"maxWorkshopDays",10,"replyDays",14),c.get("terms"));
+        for(Object days:List.of(11,12,-1))assertEquals(HttpStatus.BAD_REQUEST,claimDays(c,adminToken,days,"Phiếu xưởng",true,due).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST,claimDays(c,adminToken,3,"Phiếu xưởng",false,due).getStatusCode());
+        for(String basis:Arrays.asList(null," ","x".repeat(301)))assertEquals(HttpStatus.BAD_REQUEST,claimDays(c,adminToken,3,basis,true,due).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,claimDays(c,staffDnToken,3,"Phiếu xưởng",true,due).getStatusCode());
+        var early=claimDays(c,adminToken,3,"Phiếu xưởng",true,"2026-10-28");assertEquals(HttpStatus.BAD_REQUEST,early.getStatusCode());assertTrue(early.getBody().get("message").toString().contains("29/10/2026"));
+        c=read(id);assertEquals("ASSESSED",c.get("status"));assertEquals(1500000,c.get("requestedAmount"));assertNull(c.get("workshop"));
+        assertEquals(HttpStatus.OK,claimDays(c,adminToken,3,"Phiếu xưởng 3 ngày",true,due).getStatusCode());c=read(id);
+        assertEquals(List.of(4500000,1500000),List.of(c.get("requestedAmount"),c.get("repairAmount")));
+        assertEquals(Map.of("days",3,"dailyRate",1000000,"amount",3000000,"basis","Phiếu xưởng 3 ngày"),c.get("workshop"));
+        assertEquals("2026-10-29",((Map)c.get("claim")).get("replyUntil"));
+        var mail=org.mockito.ArgumentCaptor.forClass(String.class);org.mockito.Mockito.verify(sender).send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),mail.capture());
+        for(String part:List.of("4.500.000 VND","1.500.000 VND","nằm xưởng 3 ngày: 3.000.000 VND","đến hết ngày: 29/10/2026"))assertTrue(mail.getValue().contains(part),part+"\n"+mail.getValue());
+        // The customer objects: the case is assessed again, the days start from nothing and are not added twice.
+        assertEquals(HttpStatus.OK,post("/"+id+"/actions",userToken,Map.of("next","DISPUTED","version",version(c),"note","Xưởng chỉ giữ 2 ngày")).getStatusCode());c=read(id);
+        assertEquals(HttpStatus.OK,post("/"+id+"/actions",adminToken,Map.of("next","ASSESSED","version",version(c),"assessedDamage",2000000,"thirdPartyCoverage",500000,"requestedAmount",1500000,"responsibilityBasis","Biên bản TS4","note","Xem lại")).getStatusCode());c=read(id);
+        assertEquals(1500000,c.get("requestedAmount"));assertNull(c.get("workshop"));assertNull(((Map)c.get("claim")).get("replyUntil"));
+        assertEquals(HttpStatus.OK,claimDays(c,adminToken,2,"Phiếu xưởng 2 ngày",true,due).getStatusCode());c=read(id);assertEquals(3500000,c.get("requestedAmount"));
+        assertEquals(1,jdbc.queryForObject("select count(*) from incident_events where case_id=? and action='CLAIMED' and note like '%ngày xưởng=2 x 1000000 (Phiếu xưởng 2 ngày)%'",Integer.class,id));
+        assertEquals(HttpStatus.BAD_REQUEST,settle(c,staffDnToken,"CUSTOMER_PAID",1500000,"Biên lai").getStatusCode());
+        assertEquals(HttpStatus.OK,settle(c,staffDnToken,"CUSTOMER_PAID",3500000,"Biên lai").getStatusCode());
+        assertEquals(0,jdbc.queryForObject("select count(*) from payment_transactions where booking_id=?",Integer.class,c.get("bookingId")),"never taken from the deposit");
+    }
+    @Test void workshopDaysAloneCanBeClaimedUpToTenDaysWithoutARepairAmount(){
+        Map c=assessedUnder("contract-2026-12-25-direct");String id=(String)c.get("id");
+        assertEquals(HttpStatus.OK,post("/"+id+"/actions",adminToken,Map.of("next","ASSESSED","version",version(c),"assessedDamage",2000000,"thirdPartyCoverage",2000000,"requestedAmount",0,"responsibilityBasis","Bảo hiểm trả tiền sửa","note","Đánh giá lại")).getStatusCode());c=read(id);
+        assertEquals(HttpStatus.OK,claimDays(c,adminToken,10,"Phiếu xưởng",true,"2026-10-29").getStatusCode());c=read(id);
+        assertEquals(List.of(10000000,0),List.of(c.get("requestedAmount"),c.get("repairAmount")));
+    }
+    @Test void contractsWithoutTheTermsKeepTheirOldRules(){
+        for(String terms:Arrays.asList(null,"contract-2026-11-12","contract-2026-11-12-v2")){
+            Map c=terms==null?assessed("RETURNED"):assessedUnder(terms);String id=(String)c.get("id");c=read(id);
+            assertNull(c.get("terms"));assertEquals(HttpStatus.CONFLICT,claimDays(c,adminToken,1,"Phiếu xưởng",true,"2026-10-29").getStatusCode());
+            assertEquals(HttpStatus.OK,claim(c,"2026-10-16").getStatusCode());c=read(id);assertEquals(1500000,c.get("requestedAmount"));assertNull(((Map)c.get("claim")).get("replyUntil"));
+        }
+    }
+    @Test void customerReportsABreakdownOrALossDuringTheTrip(){
+        var fix=createBookingFixture("IN_PROGRESS","hn","dn","hn",true,false);
+        var body=new HashMap<String,Object>(Map.of("bookingId",fix.bookingId,"kind","DAMAGE","occurredAt",clock.value.toString(),"description","Đèn động cơ sáng"));
+        for(String cause:List.of("BREAKDOWN","LOSS")){body.put("cause",cause);var r=post("",userToken,body);assertEquals(HttpStatus.OK,r.getStatusCode(),r.toString());assertEquals(cause,read((String)r.getBody().get("id")).get("cause"));}
+        body.put("cause","FLOOD");assertEquals(HttpStatus.BAD_REQUEST,post("",userToken,body).getStatusCode());
+        body.put("kind","ACCIDENT");body.put("cause","LOSS");assertEquals(HttpStatus.BAD_REQUEST,post("",userToken,body).getStatusCode());
+        body.remove("cause");assertEquals(HttpStatus.OK,post("",userToken,body).getStatusCode());assertEquals(HttpStatus.NOT_FOUND,post("",otherUserToken,body).getStatusCode());
+        var detail=restTemplate.exchange("http://localhost:"+port+"/api/v1/bookings/"+fix.bookingId,HttpMethod.GET,new HttpEntity<>(authHeaders(userToken)),Map.class);
+        assertEquals(Map.of("number","10008888","sample",true),detail.getBody().get("hotline"));
+    }
     private int newBookingSequence;
     private Map<String,Object> newBooking(){
         var fix=createBookingFixture("COMPLETED","hn","hn","hn",true,true);

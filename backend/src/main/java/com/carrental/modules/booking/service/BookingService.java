@@ -43,6 +43,14 @@ public class BookingService {
     @org.springframework.beans.factory.annotation.Autowired private VerifiedEmailGuard emailVerification;
     @org.springframework.beans.factory.annotation.Autowired private com.carrental.security.CompensationGuard compensation;
 
+    @org.springframework.beans.factory.annotation.Value("${app.ai-hotline:10008888}") String hotline = "10008888";
+    @org.springframework.beans.factory.annotation.Value("${app.ai-hotline-sample:true}") boolean hotlineSample = true;
+
+    /** The price per day agreed when the booking was made. */
+    public long dailyPrice(String bookingId) {
+        return repo.findById(bookingId).orElseThrow(DomainException::missing).dailyPrice;
+    }
+
     public BookingService(BookingRepository r, VehicleService v, BranchService b, LicenseService l, AccountService a, JdbcTemplate j, Clock c, ReturnPolicy returnPolicies) {
         repo = r; vehicles = v; branches = b; licenses = l; accounts = a; jdbc = j; clock = c; this.returnPolicies = returnPolicies;
     }
@@ -296,7 +304,8 @@ public class BookingService {
         var now = clock.instant();
         result.put("booking", view(b, scheduleWarnings(a, List.of(b), now).get(b.id), qrSummaries(List.of(b), now).get(b.id), now, a.is("STAFF") || a.is("ADMIN")));
         result.put("history", jdbc.queryForList("select previous_status,next_status,occurred_at,reason from booking_status_history where booking_id=? order by occurred_at", id));
-        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km,license_points_checked from vehicle_handover_records where booking_id=? order by occurred_at", id));
+        result.put("records", jdbc.queryForList("select kind,occurred_at,condition_note,maintenance,fuel_level,odometer_km,license_points_checked,handover_checklist from vehicle_handover_records where booking_id=? order by occurred_at", id));
+        result.put("hotline", Map.of("number", hotline, "sample", hotlineSample));
         if (a.is("STAFF")) result.put("license", licenses.forBooking(b.userId));
         return result;
     }
@@ -450,12 +459,14 @@ public class BookingService {
      */
     public record Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                          LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
-                         Instant customerReportedAt, String reportChannel, boolean licensePointsChecked) {
+                         Instant customerReportedAt, String reportChannel, boolean licensePointsChecked, List<String> handoverChecklist) {
+        /** INCIDENT-1: the short list Staff goes through with the customer before giving the keys. */
+        public static final List<String> CHECKLIST = List.of("PAPERS", "SPARE_TIRE", "INTRODUCTION");
         /** CONTRACT-1: licensePointsChecked — Staff saw at handover that the licence still has points. */
         public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
                       LocalDate returnPreviewDate, Long expectedLateAmount, Integer fuelLevel, Long odometerKm, boolean customerContacted,
                       Instant customerReportedAt, String reportChannel) {
-            this(next, version, reason, condition, licenseChecked, maintenance, cancellationKind, returnPreviewDate, expectedLateAmount, fuelLevel, odometerKm, customerContacted, customerReportedAt, reportChannel, false);
+            this(next, version, reason, condition, licenseChecked, maintenance, cancellationKind, returnPreviewDate, expectedLateAmount, fuelLevel, odometerKm, customerContacted, customerReportedAt, reportChannel, false, null);
         }
         /** Q-NS (4.2): when and through which channel the customer asked to cancel; Staff records it for a late entry. */
         public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
@@ -578,6 +589,8 @@ public class BookingService {
                     throw DomainException.bad("Cần ghi nhận phần tiền thuê còn lại (" + rentalBalances.due(b) + " đ) trước khi giao xe.");
                 if (!action.licenseChecked()) throw DomainException.bad("Staff phải kiểm tra GPLX thực tế trước giao.");
                 if (!action.licensePointsChecked()) throw DomainException.bad("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.");
+                if (action.handoverChecklist() == null || !Set.copyOf(action.handoverChecklist().stream().map(String::valueOf).toList()).equals(Set.copyOf(Action.CHECKLIST)))
+                    throw DomainException.bad("Cần đánh dấu đủ danh sách khi giao xe: giấy tờ xe, lốp dự phòng hoặc bộ vá, đã hướng dẫn khách làm quen xe.");
                 readings(action, true);
                 reason(action.condition());
                 licenses.verify(b.userId, a, vehicle.transmission, vehicle.seats, b.endAt);

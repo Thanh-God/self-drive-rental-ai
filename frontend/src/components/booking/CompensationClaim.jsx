@@ -10,13 +10,47 @@ export function ClaimDetails({ incident }) {
   const claim = incident.claim;
   if (!claim || (!claim.dueDate && !claim.paymentStatus)) return null;
   return <div className="my-3 space-y-1 text-sm" aria-label="Chi tiết bồi thường">
-    <p>Yêu cầu bồi thường: {money(incident.requestedAmount)}</p>
+    <dl className="receipt" aria-label="Các khoản bồi thường">
+      {incident.assessedDamage > 0 ? <div><dt>Thiệt hại đã xác minh</dt><dd>{money(incident.assessedDamage)}</dd></div> : null}
+      {incident.assessedDamage > 0 ? <div><dt>Bảo hiểm hoặc bên khác trả</dt><dd>{money(incident.thirdPartyCoverage)}</dd></div> : null}
+      {incident.workshop ? <>
+        <div><dt>Tiền sửa khách trả</dt><dd>{money(incident.repairAmount)}</dd></div>
+        <div><dt>Xe nằm xưởng {incident.workshop.days} ngày × {money(incident.workshop.dailyRate)}</dt><dd>{money(incident.workshop.amount)}</dd></div>
+      </> : null}
+      <div className="receipt-total"><dt>Yêu cầu bồi thường</dt><dd>{money(incident.requestedAmount)}</dd></div>
+    </dl>
     <p>Căn cứ: {incident.responsibilityBasis}</p>
-    {claim.dueDate ? <p>Hạn trả: {dateOnly(claim.dueDate)}</p> : null}
+    {incident.workshop ? <p>Căn cứ ngày nằm xưởng: {incident.workshop.basis}</p> : null}
+    {claim.replyUntil && !claim.paymentStatus ? <p>Hỏi thêm hoặc không đồng ý: đến hết ngày {dateOnly(claim.replyUntil)}</p> : null}
+    {claim.dueDate ? <p>Hạn trả: {dateOnly(claim.dueDate)}. Khoản này không tự trừ vào tiền cọc.</p> : null}
     <p>{claim.paymentStatus === "CUSTOMER_PAID" ? "Khách đã trả" : claim.paymentStatus === "WAIVED" ? "Đã miễn" : "Chưa trả"}</p>
     {claim.paymentEvidence ? <p>Căn cứ xử lý: {claim.paymentEvidence}</p> : null}
     {claim.settledAt ? <p>Ghi nhận lúc: {dateTime(claim.settledAt)}</p> : null}
   </div>;
+}
+
+/** Admin's part of the claim: days in the workshop (only where the contract has that term) and the due date. */
+export function ClaimRequestFields({ incident }) {
+  const [days, setDays] = useState("0");
+  const [now] = useState(() => Date.now());
+  const { terms } = incident;
+  const workshop = terms && incident.kind !== "VIOLATION";
+  const count = workshop ? Number(days) || 0 : 0;
+  const total = incident.requestedAmount + count * (terms?.dailyRate || 0);
+  const earliest = terms ? new Date(now + 7 * 3600000 + terms.replyDays * 86400000).toISOString().slice(0, 10) : undefined;
+  return <>
+    {workshop ? <Field label="Số ngày xe nằm xưởng" hint={`Tối đa ${terms.maxWorkshopDays} ngày, ${money(terms.dailyRate)} mỗi ngày theo giá thuê của đơn. Không tính ngày bảo hiểm hoặc bên khác đã trả.`}>
+      <input name="workshopDays" type="number" min="0" max={terms.maxWorkshopDays} step="1" required value={days} onChange={event => setDays(event.target.value)} />
+    </Field> : null}
+    {count > 0 ? <>
+      <Field label="Căn cứ số ngày nằm xưởng"><input name="workshopBasis" required maxLength={300} placeholder="Ví dụ: phiếu nhận và trả xe của xưởng" /></Field>
+      <label className="check-line sm:col-span-2"><input name="customerFault" type="checkbox" required /><span>Hư hỏng do lỗi của khách và xe không cho thuê được trong những ngày này.</span></label>
+    </> : null}
+    {total > 0 ? <Field label="Hạn trả bồi thường" hint={terms ? `Khách có ${terms.replyDays} ngày để trả lời nên hạn sớm nhất là ${dateOnly(earliest)}.` : undefined}>
+      <input name="claimDueDate" type="date" required min={earliest} defaultValue={earliest} />
+    </Field> : null}
+    {count > 0 ? <p className="font-semibold sm:col-span-2" role="status">Tổng yêu cầu: {money(incident.requestedAmount)} + {count} × {money(terms.dailyRate)} = {money(total)}</p> : null}
+  </>;
 }
 
 export function ClaimActions({ incident, area, onChange }) {

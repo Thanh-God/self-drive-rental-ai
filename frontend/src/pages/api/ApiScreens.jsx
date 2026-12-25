@@ -1,7 +1,7 @@
 import OtherPenalties from '../../components/booking/OtherPenalties';
 import ReturnSurcharges from '../../components/booking/ReturnSurcharges';
 import { priceList } from '../../utils/surcharges';
-import { ClaimDetails, ClaimActions, MyCompensationClaims } from "../../components/booking/CompensationClaim";
+import { ClaimDetails, ClaimActions, ClaimRequestFields, MyCompensationClaims } from "../../components/booking/CompensationClaim";
 import { FineFields, FineDetails, FineActions, MyViolationNotices } from "../../components/booking/ViolationNotice";
 import ReturnSettlement, { SettlementSummary } from '../../components/booking/ReturnSettlement';
 import ReturnPolicySummary from '../../components/booking/ReturnPolicySummary';
@@ -26,19 +26,22 @@ import TripPlanEntry from "../../components/booking/TripPlanEntry";
 import Tabs from "../../components/common/Tabs";
 import { contractAcceptance, handoverBlockedByContract } from "../../utils/contractAcceptance";
 import HandoverReadingsFields from "../../components/booking/HandoverReadingsFields";
-import { fuelLabel, handoverBaseline, km as kmLabel, readingsComparison, readingsInput } from "../../utils/handoverReadings";
+import { HANDOVER_CHECKLIST, fuelLabel, handoverBaseline, km as kmLabel, readingsComparison, readingsInput } from "../../utils/handoverReadings";
 import { useFirstSight } from "../../hooks/useFirstSight";
 import { onePerModel, priceRows } from "../../utils/homeVehicles";
 import { quoteRemainderSentence } from "../../utils/paymentSchedule";
 import { nearPickup } from "../../utils/pickupTiming";
 import AdminBookingTable from "../../components/booking/AdminBookingTable";
 import ScheduleWarnings from "../../components/booking/ScheduleWarnings";
-import { bookingStatusLabels, bookingActionLabels, licenseStatusLabels, licenseSchemeLabels, incidentKindLabels, incidentStatusLabels } from "../../utils/uiLabels";
+import { bookingStatusLabels, bookingActionLabels, licenseStatusLabels, licenseSchemeLabels, incidentName, incidentStatusLabels } from "../../utils/uiLabels";
 import { visibleBookings, workStatusLabels, vietnamDay, bookingSortLabels, adminDateFormat, adminBookingDate } from "../../utils/bookingQueue";
 import { qrReconciliationStageLabel, qrReconciliationStages, qrReconciliationWarnings } from "../../utils/qrReconciliation";
 import BookingIdentity from "../../components/booking/BookingIdentity";
 import BookingProgress from "../../components/booking/BookingProgress";
 import { TripRow, TripTicket, tripGroups } from "../../components/booking/CustomerTrip";
+import TripIncident from "../../components/booking/TripIncident";
+import HandoverChecklist from "../../components/booking/HandoverChecklist";
+import { incidentPayloadKind } from "../../utils/incidentGuide";
 import { WorkHead, WorkRow } from "../../components/booking/StaffWork";
 import FavoritesLink, { FavoriteToggle } from "../../components/vehicle/FavoriteControls";
 import VehicleGallery from "../../components/vehicle/VehicleGallery";
@@ -218,7 +221,7 @@ function IncidentSection({ booking, records = [], area }) {
       const blockVehicle = area !== "user" && form.get("blockVehicle") === "on";
       await apiClient.post("/incidents", {
         bookingId: booking.id,
-        kind: String(form.get("kind") || ""),
+        ...incidentPayloadKind(String(form.get("kind") || "")),
         occurredAt: toUTC(String(form.get("occurredAt") || "")),
         description: String(form.get("description") || ""),
         evidenceReference: String(form.get("evidenceReference") || "") || null,
@@ -262,6 +265,7 @@ function IncidentSection({ booking, records = [], area }) {
           assessedDamage: Number(form.get("assessedDamage") || 0),
           thirdPartyCoverage: Number(form.get("thirdPartyCoverage") || 0),
           requestedAmount: Number(form.get("requestedAmount") || 0),
+          ...(Number(form.get("workshopDays")) > 0 ? { workshopDays: Number(form.get("workshopDays")), workshopBasis: form.get("workshopBasis"), customerFault: form.get("customerFault") === "on" } : {}),
           responsibilityBasis: String(form.get("responsibilityBasis") || ""),
           note: String(form.get("note") || ""),
         },
@@ -333,9 +337,9 @@ function IncidentSection({ booking, records = [], area }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-semibold">
-                      {incidentKindLabels[incident.kind] || "Sự cố"} · {incidentStatusLabels[incident.status] || "Chưa xác định"}
+                      {incidentName(incident)} · {incidentStatusLabels[incident.status] || "Chưa xác định"}
                     </h3>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 whitespace-pre-line text-sm text-slate-600">
                       {incident.description}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
@@ -347,7 +351,7 @@ function IncidentSection({ booking, records = [], area }) {
                         Tài liệu: {incident.evidenceReference}
                       </p>
                     ) : null}
-                    {incident.status !== "OPEN" ? (
+                    {incident.status !== "OPEN" && !incident.claim?.dueDate ? (
                       <p className="mt-2 text-sm text-slate-600">
                         Thiệt hại {money(incident.assessedDamage)} · Bên khác
                         chi trả {money(incident.thirdPartyCoverage)} · Yêu cầu{" "}
@@ -463,7 +467,7 @@ function IncidentSection({ booking, records = [], area }) {
                         </Field>
                       </>
                     ) : null}
-                    {incident.status === "ASSESSED" && incident.requestedAmount > 0 ? <Field label="Hạn trả bồi thường"><input name="claimDueDate" type="date" required /></Field> : null}
+                    {incident.status === "ASSESSED" ? <ClaimRequestFields incident={incident} /> : null}
                     <Field label="Ghi chú hồ sơ">
                       <input name="note" required maxLength={1500} />
                     </Field>
@@ -520,6 +524,8 @@ function IncidentSection({ booking, records = [], area }) {
             <select name="kind" value={reportKind} onChange={event => setReportKind(event.target.value)}>
               <option value="DAMAGE">Hư hỏng</option>
               <option value="ACCIDENT">Tai nạn</option>
+              <option value="BREAKDOWN">Xe hỏng kỹ thuật</option>
+              <option value="LOSS">Mất đồ, giấy tờ</option>
               <option value="VIOLATION">Vi phạm</option>
             </select>
           </Field>
@@ -1675,6 +1681,7 @@ function HandoverRecords({ records, area }) {
               </p>
             ) : null}
             {record.license_points_checked ? <p className="mt-1 text-sm">Nhân viên đã xem GPLX còn điểm.</p> : null}
+            {record.handover_checklist ? <ul className="mt-1 list-disc pl-5 text-sm" aria-label="Đã làm khi giao xe">{HANDOVER_CHECKLIST.filter(([code]) => record.handover_checklist.split(",").includes(code)).map(([code, label]) => <li key={code}>{label}</li>)}</ul> : null}
             {record.maintenance ? <p className="mt-2 text-sm font-semibold">Đã chuyển tình trạng xe sang bảo trì.</p> : null}
           </article>
         ))}
@@ -1717,6 +1724,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
   const [condition, setCondition] = useState("");
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [licensePointsChecked, setLicensePointsChecked] = useState(false);
+  const [checklist, setChecklist] = useState([]);
+  const [incidentReports, setIncidentReports] = useState(0); // reloads the case list after the trip's report button
   const [maintenance, setMaintenance] = useState(false);
   // NV5: a return flagged for maintenance locks the car at once; the trips it cannot serve are listed here.
   const [returnImpact, setReturnImpact] = useState(null);
@@ -1758,6 +1767,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
     setCondition("");
     setLicenseChecked(false);
     setLicensePointsChecked(false);
+    setChecklist([]);
     setMaintenance(false);
     setError("");
     setNotice("");
@@ -1793,6 +1803,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         condition: condition || null,
         licenseChecked,
         licensePointsChecked,
+        ...(next === "IN_PROGRESS" ? { handoverChecklist: checklist } : {}),
         maintenance,
         cancellationKind: staffCancel ? cancellationKind || null : null,
         customerContacted: staffCancel && cancellationKind === 'BUSINESS' ? customerContacted : false,
@@ -1985,6 +1996,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
             />{" "}
             Đã xem GPLX của khách còn điểm (khách mở VNeTraffic hoặc VNeID).
           </label>
+          <HandoverChecklist value={checklist} onChange={setChecklist} disabled={busy} />
         </>) : null}
         {next === "IN_PROGRESS" && contractBlocksHandover ? (
           <div data-testid="handover-contract-block">
@@ -2053,6 +2065,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
         ) : (
           <>
             {isUser ? <TripTicket booking={booking} vehicle={car ? normalizeVehicle(car) : null} now={now} /> : null}
+            {isUser && booking.status === "IN_PROGRESS" ? <TripIncident booking={booking} hotline={detail.hotline} handoverAt={detail.records?.find((record) => record.kind === "HANDOVER")?.occurred_at} onReported={() => setIncidentReports((count) => count + 1)} /> : null}
             <BookingIdentity key={`identity-${booking.id}`} id={booking.id} />
             {notice ? <Notice>{notice}</Notice> : null}
             {isStaff && booking.status === "IN_PROGRESS" ? (
@@ -2112,7 +2125,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           {waiting ? null : depositPanel}
                           {confirmed ? null : conditionPanel}
                           <HandoverRecords records={detail.records} area={area} />
-                          <IncidentSection booking={booking} records={detail.records || []} area={area} />
+                          <IncidentSection key={`incidents-${incidentReports}`} booking={booking} records={detail.records || []} area={area} />
                         </div>
                         <div className="booking-stack">
                           <section className="panel">

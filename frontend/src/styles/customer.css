@@ -415,6 +415,19 @@
 .trip-ends strong { display: block; color: #ffffff; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trip-ends span { display: flex; align-items: flex-start; gap: 6px; }
 .trip-ends svg { flex: none; margin-top: 5px; }
+.trip-incident { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 16px; padding: 16px 20px; border: 2px solid var(--c-heading); border-radius: 10px; }
+.trip-incident > p { max-width: 60ch; }
+.trip-incident-body { display: grid; gap: 18px; }
+.trip-incident-choices { display: grid; gap: 10px; }
+.trip-incident-choices button { display: grid; gap: 2px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--c-control); border-radius: 6px; text-align: left; }
+.trip-incident-choices strong { color: var(--c-heading); font-size: 18px; font-weight: 600; }
+.trip-incident-choices span { color: var(--c-muted); font-size: 15px; }
+.trip-incident-steps { display: grid; gap: 10px; padding-left: 24px; list-style: decimal; line-height: 1.5; }
+.trip-incident-steps li::marker { font-weight: 600; }
+.trip-incident-calls { display: flex; flex-wrap: wrap; gap: 12px; }
+.trip-incident-hotline { font-size: 18px; }
+.trip-incident-hotline strong { font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .trip-incident-choices button:hover { background: var(--c-hover); } }
 .urban-shell .booking-identity { margin: 16px 0 28px; font-size: 14px; color: var(--c-muted); }
 .urban-shell .booking-identity .btn-secondary { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .booking-columns { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }

@@ -14,6 +14,8 @@ public class IncidentCase {
     public String kind;
     public Instant occurredAt;
     public Instant reportedAt;
+    /** BREAKDOWN or LOSS, only for DAMAGE; null for plain damage and older cases. */
+    public String cause;
     public String description;
     public String evidenceReference;
     public String status;
@@ -34,4 +36,11 @@ public class IncidentCase {
     public String claimPaymentEvidence;
     public Instant claimSettledAt;
     public Instant claimEmailSentAt;
+    public LocalDate claimReplyUntil;
+    /** Days in the workshop charged at the booking's daily price; already part of requestedAmount. */
+    public Integer workshopDays;
+    public Long workshopDailyRate;
+    public String workshopBasis;
+
+    public long workshopAmount() { return workshopDays == null ? 0 : workshopDays * workshopDailyRate; }
 }

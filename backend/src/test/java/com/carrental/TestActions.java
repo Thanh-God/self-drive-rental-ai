@@ -12,10 +12,13 @@ final class TestActions {
     static final int RETURN_FUEL = 5;
     static final long RETURN_KM = 12150L;
 
+    /** INCIDENT-1: the list Staff must tick at handover. */
+    static final java.util.List<String> CHECKLIST = BookingService.Action.CHECKLIST;
+
     private TestActions() {}
 
     static BookingService.Action handover(long version, String reason, String condition, boolean licenseChecked, boolean maintenance) {
-        return new BookingService.Action("IN_PROGRESS", version, reason, condition, licenseChecked, maintenance, null, null, null, HANDOVER_FUEL, HANDOVER_KM, false, null, null, licenseChecked);
+        return new BookingService.Action("IN_PROGRESS", version, reason, condition, licenseChecked, maintenance, null, null, null, HANDOVER_FUEL, HANDOVER_KM, false, null, null, licenseChecked, CHECKLIST);
     }
 
     /** Same as the six-argument Action, with synthetic readings added only where the transition needs them. */

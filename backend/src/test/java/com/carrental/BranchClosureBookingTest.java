@@ -123,7 +123,7 @@ class BranchClosureBookingTest {
     }
     private ResponseEntity<Map> action(String id, String next, long version, String token, boolean licenseChecked) {
         var body = new java.util.HashMap<String, Object>(Map.of("next", next, "version", version,
-            "condition", "Fixture vehicle condition", "reason", "Fixture workflow", "licenseChecked", licenseChecked, "licensePointsChecked", licenseChecked));
+            "condition", "Fixture vehicle condition", "reason", "Fixture workflow", "licenseChecked", licenseChecked, "licensePointsChecked", licenseChecked, "handoverChecklist", TestActions.CHECKLIST));
         body.putAll(TestActions.readings(next));
         return request("/bookings/" + id + "/actions", body, token);
     }

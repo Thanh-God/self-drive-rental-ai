@@ -139,7 +139,7 @@ class ContractRentalBalanceFlowHttpTest {
     }
 
     BookingService.Action handover(long version, Integer fuel, Long km) {
-        return new BookingService.Action("IN_PROGRESS", version, null, "Synthetic handover", true, false, null, null, null, fuel, km, false, null, null, true);
+        return new BookingService.Action("IN_PROGRESS", version, null, "Synthetic handover", true, false, null, null, null, fuel, km, false, null, null, true, TestActions.CHECKLIST);
     }
 
     int handoverRecords(String id) { return jdbc.queryForObject("select count(*) from vehicle_handover_records where booking_id=?", Integer.class, id); }
