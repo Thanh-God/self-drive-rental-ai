@@ -6,7 +6,7 @@ export default function ScheduleWarnings({ booking, area }) {
   if (!['staff', 'admin'].includes(area)) return null;
   const items = scheduleWarnings(booking);
   if (!items.length) return null;
-  return <section className="notice mt-3 space-y-2 text-sm" aria-label="Cảnh báo lịch xe">
+  return <section className="notice notice-warn mt-3 space-y-2 text-sm" aria-label="Cảnh báo lịch xe">
     {items.map(item => item.kind === 'PICKUP_MISSED' ? <div key={item.kind}>
       <p className="font-semibold">Đã qua ngày nhận — chưa giao xe</p>
       <p>Ngày nhận: {formatVietnamDate(booking.startAt)} · Đã qua {item.lateDays} ngày.</p>

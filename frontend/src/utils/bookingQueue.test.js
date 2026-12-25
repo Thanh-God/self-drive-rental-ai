@@ -109,7 +109,7 @@ test('Staff QR approval queue shows backend reconciliation summary and composes 
  try {
   const c=await mount();
   assert.deepEqual(names(c),['Xe nhận chưa đủ','Xe chưa có summary','Xe không cọc','Xe đã áp dụng']);
-  assert.match(c.textContent,/4 đơn phù hợp · Mới tạo trước/);
+  assert.match(c.textContent,/4 đơn phù hợp, mới tạo trước/);
   assert.deepEqual([...selectField(c,'Tình trạng cọc').options].map(option=>option.value),['','AWAITING_APPROVAL','AWAITING_TRANSFER','REPORTED_NO_RECEIPT','RECEIVED_INCOMPLETE','AWAITING_APPLICATION','APPLIED','EXPIRED','CLOSED']);
   assert.match(c.textContent,/Tình trạng cọc: Cần đối soát khoản nhận/);
   assert.match(c.textContent,/Cọc yêu cầu: 600\.000/);
@@ -122,7 +122,7 @@ test('Staff QR approval queue shows backend reconciliation summary and composes 
   const stage=selectField(c,'Tình trạng cọc');
   await select(stage,'RECEIVED_INCOMPLETE');
   assert.deepEqual(names(c),['Xe nhận chưa đủ']);
-  assert.match(c.textContent,/1 đơn phù hợp · Mới tạo trước/);
+  assert.match(c.textContent,/1 đơn phù hợp, mới tạo trước/);
   await select(selectField(c,'Trạng thái'),'CONFIRMED');
   assert.deepEqual(names(c),[]);
   await select(selectField(c,'Trạng thái'),'');

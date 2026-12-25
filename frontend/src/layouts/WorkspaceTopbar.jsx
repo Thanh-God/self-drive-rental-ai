@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Car, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
-export default function WorkspaceTopbar({ areaLabel }) {
+export default function WorkspaceTopbar({ areaLabel, className = "" }) {
   const { user, logout, logoutWarning } = useAuth();
   const navigate = useNavigate();
 
@@ -14,7 +14,7 @@ export default function WorkspaceTopbar({ areaLabel }) {
   };
 
   return (
-    <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2">
+    <header className={`${className} flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2`.trim()}>
       {logoutWarning ? (
         <p role="alert" className="w-full text-sm text-rose-800">
           {logoutWarning}

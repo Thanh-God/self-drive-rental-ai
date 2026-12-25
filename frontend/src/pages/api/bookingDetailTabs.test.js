@@ -103,6 +103,20 @@ test('staff: overview, payment, handover & licence and incident tabs; the action
   assert.equal(panelFor('Tổng quan').hidden, true);
 });
 
+test('staff: the due photos lead the page before a handover or a return, and follow the tabs otherwise', async () => {
+  const photos = () => container.querySelector('[data-testid="booking-condition"]');
+  const before = (a, b) => Boolean(a.compareDocumentPosition(b) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const list = () => container.querySelector('[role="tablist"]');
+  await mountDetail('STAFF', { ...base, status: 'CONFIRMED' }, { license });
+  assert.ok(before(photos(), list()), 'photos are due before the handover');
+  assert.equal(panelOf(photos()), null, 'photos stay outside every tab');
+  assert.match(container.querySelector('[aria-label="Tóm tắt đơn"]').textContent, /Đã xác nhận/);
+  await mountDetail('ADMIN', { ...base, status: 'CONFIRMED' });
+  assert.equal(container.querySelector('[aria-label="Tóm tắt đơn"]'), null, 'the staff summary is staff-only');
+  await mountDetail('USER', base);
+  assert.equal(container.querySelector('[aria-label="Tóm tắt đơn"]'), null);
+});
+
 test('staff/admin: the handover tab appears only with a licence or handover records', async () => {
   await mountDetail('STAFF', base);
   assert.deepEqual(tabs().map(t => t.textContent), ['Tổng quan', 'Thanh toán', 'Sự cố']);

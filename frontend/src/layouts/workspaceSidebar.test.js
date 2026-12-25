@@ -46,6 +46,15 @@ test('TS1-SIDEBAR Admin keeps its own fixed workspace: only the work area scroll
   assert.match(css, /\.admin-main \{[^}]*overflow-y: auto;/);
 });
 
+test('REDESIGN-C the staff workspace wears the shared tokens under a night frame; Admin is untouched', () => {
+  const staff = render(StaffLayout, '/staff/queue'), admin = render(AdminLayout, '/admin');
+  assert.match(staff, /^<div class="urban-shell workspace /);
+  assert.ok(asideClass(staff).includes('night'));
+  assert.match(staff, /<header class="night /);
+  assert.match(staff, /aria-current="page"[^>]*href="\/staff\/queue"|href="\/staff\/queue"[^>]*aria-current="page"/);
+  assert.doesNotMatch(admin, /urban-shell|class="night /);
+});
+
 test('TS1-SIDEBAR a sidebar without extra classes renders as before', () => {
   const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Sidebar, { title: 'T', items: [] })));
   assert.equal(html.match(/<aside class="([^"]*)"/)[1], 'w-full shrink-0 border-b border-slate-200 bg-slate-900 text-slate-200 lg:min-h-full lg:w-64 lg:border-b-0 lg:border-r lg:border-slate-800');

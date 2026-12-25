@@ -14,7 +14,7 @@ import { invoiceSummary } from "../../utils/invoiceSummary";
 import ContractDocument, { isNumberedContract } from "../../components/booking/ContractDocument";
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
-import BookingExtension, { ExtensionBadge } from "../../components/booking/BookingExtension";
+import BookingExtension from "../../components/booking/BookingExtension";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import TripPlanEntry from "../../components/booking/TripPlanEntry";
@@ -33,6 +33,7 @@ import { depositPendingLabel, qrReconciliationStageLabel, qrReconciliationStages
 import BookingIdentity from "../../components/booking/BookingIdentity";
 import BookingProgress from "../../components/booking/BookingProgress";
 import { TripRow, TripTicket, tripGroups } from "../../components/booking/CustomerTrip";
+import { WorkHead, WorkRow } from "../../components/booking/StaffWork";
 import FavoritesLink, { FavoriteToggle } from "../../components/vehicle/FavoriteControls";
 import VehicleGallery from "../../components/vehicle/VehicleGallery";
 import BrandBar from "../../components/vehicle/BrandBar";
@@ -108,11 +109,10 @@ function StaffQrReconciliationSummary({ booking }) {
     <div className="mt-2 space-y-1 text-sm" aria-label="Đối soát cọc QR">
       <p className="font-medium">Tình trạng cọc: {qrReconciliationStageLabel(summary)}</p>
       {hasRequiredAmount || hasReceivedAmount ? (
-        <p>
-          {hasRequiredAmount ? <>Cọc yêu cầu: {money(booking.deposit.amount)}</> : null}
-          {hasRequiredAmount && hasReceivedAmount ? ' · ' : null}
-          {hasReceivedAmount ? <>Tổng nhận (lịch sử): {money(summary.receivedAmount)}</> : null}
-        </p>
+        <>
+          {hasRequiredAmount ? <p>Cọc yêu cầu: {money(booking.deposit.amount)}</p> : null}
+          {hasReceivedAmount ? <p>Tổng nhận (lịch sử): {money(summary.receivedAmount)}</p> : null}
+        </>
       ) : null}
       {summary.reviewDueAt ? <p>Hạn đối soát: {dateTime(summary.reviewDueAt)}</p> : null}
       {warnings.length ? <p className="font-medium text-amber-700" role="status" aria-label="Cảnh báo đối soát">{warnings.join(' · ')}</p> : null}
@@ -540,7 +540,7 @@ function IncidentSection({ booking, records = [], area }) {
             <input name="evidenceReference" maxLength={2000} />
           </Field>
           {area !== "user" ? (
-            <label className="flex gap-3 text-sm">
+            <label className="check-line">
               <input name="blockVehicle" type="checkbox" /> Đưa xe vào bảo trì
             </label>
           ) : null}
@@ -1410,7 +1410,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
           />
         </Field>
 
-        {(area === 'admin' || mode === 'return') && <label className="flex items-center gap-2"><input type="checkbox" checked={returnDebt} onChange={e => { setReturnDebt(e.target.checked); if(e.target.checked){setStatus('');setQueue('all');setDepositPhase('');} }} />Đã trả — còn khoản vượt hạn</label>}
+        {(area === 'admin' || mode === 'return') && <label className="check-line"><input type="checkbox" checked={returnDebt} onChange={e => { setReturnDebt(e.target.checked); if(e.target.checked){setStatus('');setQueue('all');setDepositPhase('');} }} />Đã trả — còn khoản vượt hạn</label>}
         <Field label="Trạng thái">
           <select
             value={status}
@@ -1468,7 +1468,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
             ? "Chưa tải được danh sách"
             : isFilterActive
               ? `Hiển thị ${pagedRows.length}/${rows.length} đơn · Trang ${activePage}/${totalPages} · ${bookingSortLabels[sort] || "Mới tạo trước"}`
-                : isUser ? `${rows.length} đơn, mới tạo trước` : `${rows.length} đơn phù hợp · Mới tạo trước`}
+                : isUser ? `${rows.length} đơn, mới tạo trước` : `${rows.length} đơn phù hợp, mới tạo trước`}
       </p>
       </>}
       <RequestState
@@ -1482,106 +1482,12 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
             {trips.map((booking) => <TripRow key={booking.id} booking={booking} vehicle={cars.get(booking.vehicleId)} hasRoute={TRIP_ROUTE_STATUSES.includes(booking.status)} />)}
           </section>
         )) : rows.length ? (
-          <div className="space-y-4">
-            {area === "admin" ? <AdminBookingTable bookings={pagedRows} onCopy={handleCopyId} copyFeedback={copyFeedback} manualCopyId={manualCopyId} /> : <>{pagedRows.map((booking) => (
-              <article
-                className="panel flex flex-wrap items-center justify-between gap-4"
-                key={booking.id}
-              >
-                <div>
-                  <div className="mb-2 flex flex-wrap items-center gap-3">
-                    {area === "admin" ? (
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-slate-700" title={booking.id}>
-                          #{booking.id.slice(0, 8)}…
-                        </span>
-                        <button
-                          type="button"
-                          className="text-xs text-brand hover:underline"
-                          onClick={() => handleCopyId(booking.id)}
-                          aria-label={`Sao chép mã đơn ${booking.id}`}
-                        >
-                          Sao chép mã đầy đủ
-                        </button>
-                        <details className="inline-block text-xs" open={manualCopyId === booking.id}>
-                          <summary className="cursor-pointer text-slate-500 hover:text-slate-800">
-                            Xem mã đầy đủ
-                          </summary>
-                          <div className="mt-1">
-                            <input
-                              type="text"
-                              readOnly
-                              value={booking.id}
-                              aria-label={`Mã đầy đủ đơn ${booking.id}`}
-                              className="w-72 select-all rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-800"
-                              onFocus={(e) => e.target.select()}
-                            />
-                          </div>
-                        </details>
-                        {copyFeedback[booking.id] ? (
-                          <span className="text-xs text-slate-500" role="status">
-                            {copyFeedback[booking.id]}
-                          </span>
-                        ) : null}
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-500">
-                        {booking.id}
-                      </span>
-                    )}
-                    <Status status={booking.status} />
-                    {booking.status === 'PENDING' && booking.deposit?.required && !(area === 'staff' && mode === 'all' && booking.qrReconciliation) ? <span className="text-sm">{depositPendingLabel(booking, area.toUpperCase())}</span> : null}
-                  </div>
-                  {area === "admin" ? (
-                    <div className="mb-1">
-                      <p className="text-base font-bold text-slate-900">
-                        Khách: {booking.customerName || "Chưa có tên"}
-                      </p>
-                      <h2 className="text-sm font-medium text-slate-700">Xe: {booking.vehicleName}</h2>
-                    </div>
-                  ) : (
-                    <>
-                      <h2 className="font-semibold">{booking.vehicleName}</h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {booking.customerName}
-                      </p>
-                    </>
-                  )}
-                  <p className="mt-1 text-sm text-slate-600">
-                    {area === "admin"
-                      ? `${adminBookingDate(booking, booking.startAt)} → ${adminBookingDate(booking, booking.endAt)}`
-                      : `${bookingDate(booking, booking.startAt)} → ${bookingDate(booking, booking.endAt)}`
-                    }
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {booking.pickupName} → {booking.returnName}
-                  </p>
-                  {booking.createdAt ? (
-                    <p className="mt-1 text-sm text-muted">
-                      Tạo lúc {area === "admin" ? adminDateFormat(booking.createdAt, { withTime: true }) : dateTime(booking.createdAt)}
-                    </p>
-                  ) : null}
-                  <ScheduleWarnings booking={booking} area={area} />
-                  <ExtensionBadge booking={booking} />
-                  {area === 'staff' && mode === 'all' && booking.qrReconciliation ? <StaffQrReconciliationSummary booking={booking} /> : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <strong className="w-full sm:w-auto">{money(booking.total)}</strong>
-                  <Link
-                    className="btn-secondary"
-                    to={
-                      mode === "handover" && booking.status === "CONFIRMED"
-                        ? `/staff/handover/${booking.id}`
-                        : mode === "return" && booking.status === "IN_PROGRESS"
-                          ? `/staff/return/${booking.id}`
-                          : `/${area}/bookings/${booking.id}`
-                    }
-                  >
-                    Chi tiết
-                  </Link>
-                </div>
-              </article>
-            ))}</>}
+          <div className={isFilterActive ? "space-y-4" : "work-list"}>
+            {isFilterActive ? <AdminBookingTable bookings={pagedRows} onCopy={handleCopyId} copyFeedback={copyFeedback} manualCopyId={manualCopyId} /> : pagedRows.map((booking) => (
+              <WorkRow key={booking.id} booking={booking} mode={mode}>
+                {mode === "all" && booking.qrReconciliation ? <StaffQrReconciliationSummary booking={booking} /> : null}
+              </WorkRow>
+            ))}
 
             {isFilterActive && totalPages > 1 ? (
               <nav aria-label="Phân trang danh sách đơn" className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
@@ -1989,7 +1895,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
           </>
         ) : null}
         {next === 'CANCELLED' && area !== 'user' && cancellationKind === 'BUSINESS' ? (
-          <label className="flex gap-3 text-sm">
+          <label className="check-line">
             <input type="checkbox" required checked={customerContacted} onChange={event => setCustomerContacted(event.target.checked)} />
             <span>Đã liên hệ báo khách rằng chi nhánh không giao được xe và ghi rõ lý do bên trên.</span>
           </label>
@@ -2017,7 +1923,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
           />
         ) : null}
         {next === "IN_PROGRESS" ? (
-          <label className="flex gap-3 text-sm">
+          <label className="check-line">
             <input
               type="checkbox"
               required
@@ -2039,7 +1945,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
           <Notice error>{`Chưa giao xe được: cần ghi nhận phần tiền thuê còn lại (${money(booking.rentalBalance.dueAmount)}) ở khối "Phần tiền thuê còn lại" (tab Thanh toán) trước.`}</Notice>
         ) : null}
         {next === "RETURNED" ? (
-          <label className="flex gap-3 text-sm">
+          <label className="check-line">
             <input
               type="checkbox"
               checked={maintenance}
@@ -2067,7 +1973,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
   ) : null;
 
   const car = isUser && booking && Array.isArray(carsRequest.data) ? carsRequest.data.find((item) => item.id === booking.vehicleId) : null;
-  const waiting = booking?.status === "PENDING", confirmed = booking?.status === "CONFIRMED";
+  const waiting = booking?.status === "PENDING", confirmed = booking?.status === "CONFIRMED", photosDue = confirmed || booking?.status === "IN_PROGRESS";
   const conditionPanel = booking ? <BookingConditionPanel key={`condition-${booking.id}`} booking={booking} role={currentUser?.role} onChanged={request.reload} /> : null;
   const depositPanel = !booking ? null : booking.deposit?.required ? <BookingDeposit key={`deposit-${booking.id}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} reload={request.reload} now={now} recorded={depositRecorded} onRecorded={setDepositRecorded} /> : (
     <NoShowForm key={`no-show-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} now={now} onDone={request.reload} standalone />
@@ -2075,7 +1981,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
 
   return (
     <Page
-      title={!booking ? "Chi tiết đơn thuê" : isUser ? booking.vehicleName : `Đơn thuê · ${booking.id.slice(0, 8)}`}
+      title={!booking ? "Chi tiết đơn thuê" : isUser ? booking.vehicleName : `Đơn thuê ${booking.id.slice(0, 8)}`}
       description={isUser ? undefined : booking?.vehicleName}
       actions={
         <div className="flex flex-wrap gap-3"><button type="button" className="btn-secondary" onClick={request.reload} disabled={request.loading}>Tải lại đơn</button>
@@ -2099,12 +2005,12 @@ export function ApiBookingDetailPage({ area = "user" }) {
             {isStaff && booking.status === "IN_PROGRESS" ? (
               <p className="mb-4"><Link className="btn-secondary" to="/staff/handover?group=delivered">Xem danh sách Đã bàn giao</Link></p>
             ) : null}
+            {area === "staff" ? <WorkHead booking={booking} /> : null}
             {isUser ? null : <>
-            <div className="mb-5 flex items-center gap-3">
+            {area === "staff" ? null : <div className="mb-5 flex items-center gap-3">
               <Status status={booking.status} />
               {booking.status === 'PENDING' && booking.deposit?.required ? <span>{depositPendingLabel(booking, currentUser?.role)}</span> : null}
-              {area === "staff" ? <span className="text-sm text-slate-500">Phiên bản {booking.version}</span> : null}
-            </div>
+            </div>}
             {booking.status === "PENDING" && booking.expiresAt && !booking.deposit?.required ? (
               <p className="mb-5 text-sm text-amber-800">
                 Yêu cầu giữ lịch đến {area === "admin" ? adminDateFormat(booking.expiresAt, { withTime: true }) : dateTime(booking.expiresAt)}.
@@ -2121,7 +2027,6 @@ export function ApiBookingDetailPage({ area = "user" }) {
                 </Notice>
               </div>
             ) : null}
-            {isUser ? null : conditionPanel}
             {isUser ? (
               <Tabs
                 label="Phần của đơn thuê"
@@ -2192,7 +2097,10 @@ export function ApiBookingDetailPage({ area = "user" }) {
                 ]}
               />
             ) : (
-              <div className="grid gap-6 lg:grid-cols-[1fr_330px]">
+              <div className={`work-columns ${photosDue ? "photos-due" : ""}`}>
+                <div className="booking-stack">
+                {/* The six photos are due before a handover or a return; afterwards they are a record. */}
+                {photosDue ? conditionPanel : null}
                 <Tabs
                   className="min-w-0"
                   label="Phần của đơn thuê"
@@ -2257,15 +2165,15 @@ export function ApiBookingDetailPage({ area = "user" }) {
                       id: "payment",
                       label: "Thanh toán",
                       content: (
-                        <>
-                          <ReturnPolicySummary policy={booking.returnPolicy} />
+                        <div className="booking-stack">
+                          {booking.returnPolicy ? <div className="panel policy-panel"><ReturnPolicySummary policy={booking.returnPolicy} /></div> : null}
                           <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
                           <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <PaymentSchedule booking={booking} />
                           <RentalBalance key={`rental-balance-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                           {depositPanel}
-                        </>
+                        </div>
                       ),
                     },
                     {
@@ -2337,6 +2245,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     },
                   ]}
                 />
+                {photosDue ? null : conditionPanel}
+                </div>
                 {actionColumn}
               </div>
             )}

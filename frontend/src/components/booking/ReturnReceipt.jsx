@@ -62,7 +62,7 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
     <Field label="Tình trạng xe / ghi chú nhận trả"><textarea required maxLength={2000} value={condition} disabled={busy || sent} onChange={e => edit(setCondition, e.target.value)} /></Field>
     <HandoverReadingsFields kind="RETURN" fuel={fuel} odometer={odometer} onFuel={v => edit(setFuel, v)} onOdometer={v => edit(setOdometer, v)}
       required={Boolean(baseline)} baseline={baseline} disabled={busy || sent} />
-    <label className="flex gap-3 text-sm"><input type="checkbox" checked={maintenance} disabled={busy || sent} onChange={e => edit(setMaintenance, e.target.checked)} />Xe cần bảo trì sau khi nhận.</label>
+    <label className="check-line"><input type="checkbox" checked={maintenance} disabled={busy || sent} onChange={e => edit(setMaintenance, e.target.checked)} />Xe cần bảo trì sau khi nhận.</label>
     {!sent && <button className="btn-secondary" disabled={busy || !condition.trim()}>Xem trước nhận trả</button>}
     {preview && <>
       <ReturnAssessmentSummary assessment={preview.assessment} preview />

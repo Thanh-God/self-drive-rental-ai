@@ -54,7 +54,7 @@ export function ConditionPhotoSet({ title, set, photoUrl, branchName }) {
         </p>
         <p className="mt-1 text-sm" data-testid="condition-note">{set.note ? `Ghi chú: ${set.note}` : "Không ghi nhận vết trầy xước."}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="condition-photos grid grid-cols-2 gap-3 sm:grid-cols-3">
         {set.slots.map((slot) => (
           <ConditionImage key={`${set.takenAt}-${slot}`} url={photoUrl(slot)} label={slotLabel(slot)} />
         ))}
@@ -84,7 +84,7 @@ export function ConditionPhotoUpload({ url, title, hint, onSaved }) {
     } finally { inFlight.current = false; setBusy(false); }
   }
   return (
-    <form className="space-y-3 rounded-lg border border-slate-200 p-4" onSubmit={submit} aria-label={title}>
+    <form className="condition-upload space-y-3 rounded-lg border border-slate-200 p-4" onSubmit={submit} aria-label={title}>
       <h3 className="font-semibold">{title}</h3>
       {hint ? <p className="text-sm text-slate-600">{hint}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -129,7 +129,7 @@ export function FleetConditionUpload({ vehicle, onSaved }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   return (
-    <div className="w-full">
+    <div className={open || saved ? "w-full" : undefined}>
       <button type="button" className="btn-secondary" aria-expanded={open} onClick={() => { setOpen(!open); setSaved(false); }}>
         {open ? "Đóng chụp ảnh" : "Chụp ảnh hiện trạng"}
       </button>

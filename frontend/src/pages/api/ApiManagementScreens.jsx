@@ -860,7 +860,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
       title={sectionTitle}
       description={
         fleet
-          ? "Nhân viên cập nhật tình trạng khai thác trong phạm vi quyền vận hành."
+          ? "Đổi tình trạng khai thác và chụp ảnh hiện trạng các xe đang ở chi nhánh của bạn."
           : "Quản lý xe, giá niêm yết và chi nhánh quản lý. Giá đặt xe được máy chủ kiểm tra lại."
       }
     >
@@ -937,7 +937,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
 
             {pagedVehicles.map((vehicle) => (
               <article
-                className="panel space-y-4"
+                className={fleet ? "fleet-row" : "panel space-y-4"}
                 key={vehicle.id}
               >
                 <div className="min-w-0 break-words">
@@ -952,7 +952,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4" aria-label={`Thao tác xe ${vehicle.name}`}>
-                  <Badge>{vehicleStatusLabels[vehicle.status] || "Chưa xác định"}</Badge>
+                  <Badge tone={{ ACTIVE: "success", MAINTENANCE: "warning" }[vehicle.status]}>{vehicleStatusLabels[vehicle.status] || "Chưa xác định"}</Badge>
                   {fleet ? (
                     <>
                       {vehicle.status === "INACTIVE" ? (

@@ -113,6 +113,10 @@ hàng có đường kẻ, không bọc từng dòng vào thẻ. Dưới 860px ch
 Trang làm việc của khách (đơn thuê, hồ sơ, lịch trình) dùng nền sáng. Trang một đơn mở đầu bằng dải tối `trip-ticket`:
 ảnh xe, tình trạng, việc cần làm, hai đầu chuyến đi. Bên dưới, cột rộng xếp việc đang đến hạn lên trước, cột hẹp giữ tiền
 và giấy tờ. Bảng tiền dùng `receipt`: dòng tổng có vạch đậm và chữ to nhất. Thông báo không có nội dung thu về một dòng.
+Khu nhân viên (`workspace`) dùng cùng nền sáng trong khung tối, chữ và khoảng cách gọn hơn, nút và ô nhập tối thiểu 44px.
+Danh sách đơn là hàng nhiều cột `work-row`. Trang một đơn mở bằng `work-head` (khách, ngày, nơi, tiền), rồi việc đang đến
+hạn. Trên điện thoại, bốn mục làm việc nằm trên một hàng dưới thanh trên.
+
 Nhãn trạng thái là ô vuông nhỏ theo tông màu; bỏ nhãn khi dòng chữ bên cạnh đã nói cùng điều đó.
 
 ## Elevation & Depth
