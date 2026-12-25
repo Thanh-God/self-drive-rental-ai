@@ -129,8 +129,20 @@ Phân lớp bằng độ sáng của nền, không dùng bóng. Chỉ trình đ�
 
 ## Motion
 
-Một khoảnh khắc duy nhất: ảnh mở đầu sáng dần như bật đèn pha. Ảnh xe hơi tối và sáng lên khi trỏ vào. Nút lún nhẹ khi
-nhấn. Tất cả tắt khi máy bật chế độ giảm chuyển động.
+Mọi hiệu ứng đều là ánh đèn hoặc cho thấy điều vừa thay đổi. Không thêm hiệu ứng chỉ để trang trí.
+
+- **Ánh đèn:** ảnh mở đầu sáng dần như bật đèn pha. Lần đầu thấy dải xe ở trang chủ, đèn quét qua từng xe. Ảnh xe hơi tối
+  và sáng lên khi trỏ vào.
+- **Điểm nhấn:** ảnh xe phóng liền từ thẻ xe sang trang xe (0,32 giây). Các trang khách khác hiện chồng lên trang cũ (0,22
+  giây). Đổi bộ lọc hoặc thẻ trong cùng trang thì không chuyển trang.
+- **Khi thao tác:** hộp thoại trượt lên, câu trả lời mở ra, giá mới và báo giá hiện lên (0,2 đến 0,25 giây). Nút lún nhẹ khi
+  nhấn. Bước hiện tại của đơn chạy đầy vạch.
+- **Khi cuộn:** chỉ bảng giá và bốn bước ở trang chủ, mờ từ 40% nên luôn đọc được.
+
+Chỉ đổi độ mờ, độ sáng và vị trí; không dùng thư viện. Trang nhân viên và quản trị không có hiệu ứng chuyển trang. Tất cả
+tắt khi máy bật chế độ giảm chuyển động, kể cả `::view-transition-*`.
+
+Khung chờ tải có hình dạng của nội dung sắp hiện (thẻ xe, đơn thuê, chi tiết đơn).
 
 ## Do's and Don'ts
 

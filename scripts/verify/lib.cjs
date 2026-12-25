@@ -21,8 +21,8 @@ async function tokenOf(who) {
   assert.equal(status, 200, `đăng nhập ${who}`); return body.token;
 }
 /** A page of its own session. `problems` collects script errors and server failures the eye would miss. */
-async function open(browser, token) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', reducedMotion: 'reduce' });
+async function open(browser, token, more = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', reducedMotion: 'reduce', ...more });
   if (token) await context.addInitScript(value => localStorage.setItem('kdrive.jwt', value), token);
   const page = await context.newPage(); page.setDefaultTimeout(12000); page.problems = [];
   page.on('pageerror', e => page.problems.push(`script: ${e.message}`));

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CarFront } from "lucide-react";
 import { Link } from "react-router-dom";
 import { money } from "../common/PageKit";
+import { CarPhoto } from "../common/PageTransition";
 import { getVehicleMedia } from "../../assets/images/vehicles";
 
 /** `bare` leaves out the "Ảnh minh họa" tag where the page already says so. */
@@ -51,14 +52,16 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
   const to = `/vehicles/${vehicle.id}${search}`;
   const total = vehicle.tripTotal ?? (rentalDays > 0 ? vehicle.price * rentalDays : null);
   const totalDays = vehicle.tripTotal != null ? vehicle.tripDays : rentalDays;
+  // The car page can show this photo and name at once, before its own data arrives.
+  const state = vehicle.noLocalAsset ? { preview: { id: vehicle.id, name: vehicle.name, images: vehicle.images, noLocalAsset: true } } : undefined;
   const known = (value) => value && !["Chưa cập nhật", "Chưa phân loại"].includes(value);
 
   return (
     <article className="vehicle-card night">
       <div className="vehicle-card-main">
-        <VehicleVisual vehicle={vehicle} bare />
+        <CarPhoto vehicleId={vehicle.id}><VehicleVisual vehicle={vehicle} bare /></CarPhoto>
         <div className="vehicle-card-caption">
-          <Heading><Link to={to}>{vehicle.name}</Link></Heading>
+          <Heading><Link to={to} state={state}>{vehicle.name}</Link></Heading>
           <p><strong>{money(vehicle.price)}</strong> một ngày</p>
         </div>
       </div>
@@ -77,7 +80,7 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
       ) : null}
       <div className="vehicle-card-foot">
         {compareControl ? <div className="vehicle-card-actions">{compareControl}</div> : null}
-        <Link className="btn" to={to}>Xem chi tiết</Link>
+        <Link className="btn" to={to} state={state}>Xem chi tiết</Link>
       </div>
     </article>
   );

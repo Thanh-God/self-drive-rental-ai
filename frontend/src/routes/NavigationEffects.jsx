@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 export default function NavigationEffects() {
   const { pathname } = useLocation();
-  useEffect(() => {
+  // Before the new page is painted: a page change is photographed at its final scroll position.
+  useLayoutEffect(() => {
     const workspace = document.querySelector("[data-workspace-scroll]");
     if (workspace) workspace.scrollTop = 0;
     else window.scrollTo({ top: 0, behavior: "instant" });

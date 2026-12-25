@@ -43,7 +43,7 @@ export default function TripStarter({ vehicle, params, branches, children }) {
           {errors.start || errors.end ? <p role="alert" className="field-error">{errors.start || errors.end}</p> : null}
           <p className="trip-estimate" aria-live="polite">
             <span>{days ? `Tạm tính ${days} ngày` : "Giá một ngày"}</span>
-            <strong>{money(vehicle.price * (days || 1))}</strong>
+            <strong key={days} className={days ? "price-swap" : undefined}>{money(vehicle.price * (days || 1))}</strong>
           </p>
           <Link className="btn" to={`/user/bookings/new?vehicleId=${encodeURIComponent(vehicle.id)}${searchSuffix(next).replace(/^\?/, "&")}`}>
             Kiểm tra giá &amp; lịch

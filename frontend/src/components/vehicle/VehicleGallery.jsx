@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CarPhoto } from "../common/PageTransition";
 import { VehicleVisual } from "./VehicleCard";
 
 // Keying by vehicle prevents a previous vehicle's selection/error leaking into this gallery.
@@ -36,7 +37,7 @@ function Gallery({ vehicle, children }) {
   return (
     <section className="vehicle-gallery" aria-label={`Thư viện ảnh ${vehicle.name}`}>
       <div className="vehicle-stage-photo">
-        <VehicleVisual vehicle={vehicle} large customSrc={selected?.url} bare />
+        <CarPhoto vehicleId={vehicle.id}><VehicleVisual vehicle={vehicle} large customSrc={selected?.url} bare /></CarPhoto>
         {children}
       </div>
       <div className="vehicle-gallery-foot wrap">

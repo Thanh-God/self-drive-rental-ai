@@ -128,7 +128,17 @@ body {
     animation: none !important;
     transition: none !important;
   }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
+/* A dialog comes up from the bottom edge on a phone and from just below its place on a wide screen. */
+.dialog-layer > button { animation: dialog-shade .2s ease-out; }
+.dialog-box { animation: dialog-up .22s cubic-bezier(.2,.7,.2,1); }
+@keyframes dialog-shade { from { opacity: 0; } }
+@keyframes dialog-up { from { opacity: 0; transform: translateY(24px); } }
 
 /* Rental detail and request hierarchy; existing responsive columns remain. */
 .booking-identity { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1.25rem; font-size: .8125rem; color: var(--color-readable-muted); }

@@ -32,7 +32,10 @@ run('core', async browser => {
   await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).waitFor(); check('đang thuê', (await booking()).status, 'IN_PROGRESS');
 
   // 5. Extension by one day: only the recorded money moves the return day.
-  await user.goto(`${web}/user/bookings/${id}`); const more = page => page.getByRole('region', { name: 'Gia hạn thuê' });
+  await user.goto(`${web}/user/bookings/${id}`); await user.locator('.trip-steps').waitFor();
+  check('vạch tiến độ dừng ở bước nhận xe', [await user.locator('.trip-steps .is-done').count(), await user.locator('.trip-steps [aria-current=step]').innerText()], [3, 'Nhận xe']);
+  await shot(user, 'dang-thue'); await user.setViewportSize({ width: 390, height: 844 }); await shot(user, 'dang-thue-dien-thoai'); await user.setViewportSize({ width: 1440, height: 1000 });
+  const more = page => page.getByRole('region', { name: 'Gia hạn thuê' });
   await more(user).getByRole('textbox', { name: 'Ngày trả mới' }).fill(vn(day(3))); await more(user).getByRole('button', { name: 'Xem giá gia hạn' }).click();
   await more(user).getByRole('checkbox').check(); await more(user).getByRole('button', { name: 'Gửi yêu cầu gia hạn' }).click();
   await more(user).getByRole('heading', { name: /Chờ chi nhánh trả duyệt/ }).waitFor();

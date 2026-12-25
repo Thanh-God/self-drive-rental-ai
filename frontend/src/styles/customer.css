@@ -704,3 +704,76 @@
 .compare-column { min-width: 0; }
 .compare-specs dt { margin-top: 1rem; font-size: 14px; color: var(--c-muted); }
 .compare-specs dd { min-height: 1.5rem; margin-top: .25rem; overflow-wrap: anywhere; }
+
+/* Motion. The rules are in DESIGN.md; index.css turns all of it off when the device asks for less motion. */
+.site-header { view-transition-name: site-header; }
+.kdrive-assistant { view-transition-name: assistant; }
+::view-transition { pointer-events: none; }
+::view-transition-group(site-header), ::view-transition-group(assistant) { z-index: 2; animation: none; }
+/* The new page appears over the old one, which stays until it is covered: fading both would show the pale shell between two dark pages. */
+::view-transition-old(.page-out) { animation: page-out .22s linear both; }
+::view-transition-new(.page-in) { background: var(--color-page-background); animation: page-in .22s ease-out both; }
+::view-transition-group(.car-photo) { z-index: 1; animation-duration: .32s; animation-timing-function: cubic-bezier(.2,.7,.2,1); }
+::view-transition-image-pair(.car-photo) { overflow: clip; border-radius: 8px; }
+::view-transition-old(.car-photo), ::view-transition-new(.car-photo) { height: 100%; object-fit: cover; animation-duration: .32s; }
+@keyframes page-out { 70% { opacity: 1; } to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+.vehicle-stage-title { view-transition-name: car-title; }
+::view-transition-group(car-title) { z-index: 1; animation: none; }
+::view-transition-new(car-title) { animation: page-in .2s .12s ease-out both; }
+
+/* The photo that came from a card is already lit. */
+.vehicle-stage.is-continued .vehicle-visual img { animation: none; }
+
+/* One pass of headlights: each car in the strip lights up in turn, the first time the strip is on screen. */
+.film-strip .vehicle-visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, #ffe3ad8c 46%, #fff4dca6 52%, transparent 75%); mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
+.is-lit .vehicle-visual::after { animation: headlights .8s cubic-bezier(.45,.05,.35,1); }
+.is-lit .vehicle-visual img { animation: lit .9s ease-out; }
+.is-lit .vehicle-card:nth-child(2) .vehicle-visual img { animation-delay: .25s; }
+.is-lit .vehicle-card:nth-child(2) .vehicle-visual::after { animation-delay: .25s; }
+.is-lit .vehicle-card:nth-child(n+3) .vehicle-visual img { animation-delay: .5s; }
+.is-lit .vehicle-card:nth-child(n+3) .vehicle-visual::after { animation-delay: .5s; }
+@keyframes headlights { from { opacity: 1; transform: translateX(-100%); } to { opacity: 1; transform: translateX(100%); } }
+@keyframes lit { 45% { filter: saturate(1) brightness(1.12) contrast(1.05); } }
+
+/* Rows settle as they scroll in. Never fully hidden, and simply there in browsers without scroll timelines. */
+@supports (animation-timeline: view()) {
+  .price-row, .how li { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+}
+@keyframes settle { from { opacity: .4; transform: translateY(18px); } }
+
+/* What changed after an action */
+.price-swap { animation: rise .2s ease-out; }
+.quote-in { animation: rise .25s ease-out; }
+.urban-shell:not(.workspace) details[open] > :not(summary) { animation: rise .2s ease-out; }
+.vehicle-card-actions svg { transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+.vehicle-card-actions [aria-pressed="true"] svg { transform: scale(1.15); }
+
+/* Steps of a booking */
+.trip-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 24px; font-size: 14px; line-height: 1.3; color: var(--c-muted); }
+.trip-steps li { position: relative; padding-top: 12px; }
+.trip-steps li::before, .trip-steps .is-done::after { content: ""; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 2px; background: var(--c-line); }
+.trip-steps .is-done::after { background: var(--color-lamp); transform-origin: left; }
+.trip-steps [aria-current] { color: #ffffff; font-weight: 600; }
+.trip-steps [aria-current]::after { animation: reach .3s .25s ease-out backwards; }
+@keyframes reach { from { transform: scaleX(0); } }
+
+/* Loading outlines in the shape of what is coming */
+.skeleton-item { overflow: hidden; border-radius: 8px; background: var(--c-surface); }
+.skeleton-photo, .skeleton-lines i { background: var(--c-line); }
+.skeleton-lines { display: grid; gap: 14px; align-content: center; padding: 22px 20px 26px; }
+.skeleton-lines i { height: 14px; border-radius: 4px; }
+.skeleton-lines i:first-child { width: 60%; height: 24px; }
+.skeleton-lines i:last-child { width: 40%; }
+.skeleton-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 28px 20px; }
+.skeleton-cards .skeleton-photo { aspect-ratio: 16 / 10; }
+.skeleton-trips .skeleton-item { display: grid; grid-template-columns: 264px minmax(0, 1fr); padding: 24px 0; border-radius: 0; border-top: 1px solid var(--c-line); background: none; }
+.skeleton-trips .skeleton-photo { aspect-ratio: 3 / 2; border-radius: 8px; }
+.skeleton-ticket .skeleton-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); min-height: 340px; border-radius: 10px; background: var(--color-night); }
+.skeleton-ticket :is(.skeleton-photo, i) { background: var(--color-dusk); }
+@media (max-width: 760px) {
+  .skeleton-trips .skeleton-item, .skeleton-ticket .skeleton-item { grid-template-columns: minmax(0, 1fr); }
+  .skeleton-ticket .skeleton-photo { height: 210px; }
+}

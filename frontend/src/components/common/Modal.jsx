@@ -53,7 +53,7 @@ export default function Modal({ open, title, children, onClose, footer }) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="dialog-layer fixed inset-0 z-50 m-0 flex items-end justify-center sm:items-center">
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/50"
@@ -67,7 +67,7 @@ export default function Modal({ open, title, children, onClose, footer }) {
         tabIndex={-1}
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6"
+        className="dialog-box relative z-10 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">

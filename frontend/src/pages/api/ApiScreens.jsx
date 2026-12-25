@@ -27,6 +27,7 @@ import Tabs from "../../components/common/Tabs";
 import { contractAcceptance, handoverBlockedByContract } from "../../utils/contractAcceptance";
 import HandoverReadingsFields from "../../components/booking/HandoverReadingsFields";
 import { fuelLabel, handoverBaseline, km as kmLabel, readingsComparison, readingsInput } from "../../utils/handoverReadings";
+import { useFirstSight } from "../../hooks/useFirstSight";
 import { onePerModel, priceRows } from "../../utils/homeVehicles";
 import { quoteRemainderSentence } from "../../utils/paymentSchedule";
 import { nearPickup } from "../../utils/pickupTiming";
@@ -59,6 +60,7 @@ import {
 } from "react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -124,8 +126,8 @@ function StaffQrReconciliationSummary({ booking }) {
   );
 }
 
-function RequestState({ loading, error, onRetry, children }) {
-  if (loading) return <LoadingSkeleton rows={3} />;
+function RequestState({ loading, error, onRetry, shape, rows = 3, children }) {
+  if (loading) return <LoadingSkeleton rows={rows} shape={shape} />;
   if (error)
     return (
       <div>
@@ -580,6 +582,7 @@ export function ApiHomePage() {
 
   const loading = vehiclesRequest.loading || catalogRequest.loading;
   const error = vehiclesRequest.error || catalogRequest.error;
+  const lit = useFirstSight(strip, !loading && !error && shown.length > 0);
   const retry = () => {
     vehiclesRequest.reload();
     catalogRequest.reload();
@@ -611,12 +614,12 @@ export function ApiHomePage() {
           </div>
         </div>
         {!loading && !error && shown.length ? (
-          <div className="film-strip" ref={strip}>
+          <div className={lit ? "film-strip is-lit" : "film-strip"} ref={strip}>
             {shown.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} heading="h3" />)}
           </div>
         ) : (
           <div className="wrap mt-8">
-            <RequestState loading={loading} error={error} onRetry={retry}>
+            <RequestState loading={loading} error={error} onRetry={retry} shape="cards">
               <EmptyState
                 title="Chưa có xe nào trong hệ thống"
                 description="Hệ thống hiện chưa có danh sách xe khai thác."
@@ -751,7 +754,7 @@ export function ApiVehicleListPage() {
       </div>
       <details className="favorites-privacy"><summary>Về lưu xe yêu thích</summary><p>Chỉ lưu trên trình duyệt này, tách riêng khách và từng tài khoản. Không đồng bộ thiết bị.</p></details>
       <CompareTray compact vehicles={vehicles} onRemove={() => compareEntry.current?.focus()} />
-      <RequestState loading={loading} error={error} onRetry={retry}>
+      <RequestState loading={loading} error={error} onRetry={retry} shape="cards" rows={6}>
         {vehicles.length ? (
           <div className="vehicle-grid">
             {vehicles.map((vehicle) => (
@@ -773,6 +776,7 @@ export function ApiVehicleListPage() {
 export function ApiVehicleDetailPage() {
   const { vehicleId } = useParams();
   const [params] = useSearchParams();
+  const { state } = useLocation();
   const branchesRequest = useApiData("/branches");
   const selectedTrip = tripSearch(params);
   const branchName = id => (Array.isArray(branchesRequest.data) ? branchesRequest.data : []).find(branch => branch.id === id)?.name || "Chưa xác định";
@@ -792,6 +796,27 @@ export function ApiVehicleDetailPage() {
     vehicleRequest.reload();
     catalogRequest.reload();
   };
+  // Coming from a card, its photo and name stay on screen while the rest loads. The price waits for the server.
+  const preview = state?.preview?.id === vehicleId ? state.preview : null;
+  const stage = (car) => (
+    <div className={preview ? "vehicle-stage is-continued" : "vehicle-stage"}>
+      <VehicleGallery vehicle={car}>
+        <div className="vehicle-stage-title">
+          <div className="wrap">
+            <h1>{car.name}</h1>
+            <p>{car.price == null ? "Đang tải giá thuê" : <><strong>{money(car.price)}</strong> một ngày</>}</p>
+          </div>
+        </div>
+      </VehicleGallery>
+    </div>
+  );
+  if (loading && preview)
+    return (
+      <div className="night">
+        {stage(preview)}
+        <div className="wrap pb-24 pt-10"><LoadingSkeleton rows={3} /></div>
+      </div>
+    );
   if (loading || error || !vehicle) {
     return (
       <div className="night">
@@ -807,16 +832,7 @@ export function ApiVehicleDetailPage() {
   const currentBranch = branchesRequest.loading ? "Đang tải tên chi nhánh…" : branchesRequest.error ? "Chưa tải được tên chi nhánh" : branchName(vehicle.currentBranchId);
   return (
     <div className="night">
-      <div className="vehicle-stage">
-        <VehicleGallery vehicle={vehicle}>
-          <div className="vehicle-stage-title">
-            <div className="wrap">
-              <h1>{vehicle.name}</h1>
-              <p><strong>{money(vehicle.price)}</strong> một ngày</p>
-            </div>
-          </div>
-        </VehicleGallery>
-      </div>
+      {stage(vehicle)}
 
       <div className="vehicle-info wrap">
         <div>
@@ -1264,7 +1280,7 @@ export function ApiNewBookingPage() {
                 </button>
               </form>
               {quote ? (
-                <section className="panel space-y-4" aria-label="Báo giá chuyến đi">
+                <section className="panel quote-in space-y-4" aria-label="Báo giá chuyến đi">
                   <h2 className="text-lg font-semibold"><span className="rental-step">2</span>Báo giá chuyến đi</h2>
                   <dl className="receipt">
                     <div><dt>{quote.rentalDays} ngày × {money(quote.dailyPrice)}</dt><dd>{money(quote.rentalTotal)}</dd></div>
@@ -1493,6 +1509,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
         loading={request.loading}
         error={request.error}
         onRetry={request.reload}
+        shape={isUser ? "trips" : undefined}
       >
         {isUser && rows.length ? tripGroups(rows).map(([name, trips]) => (
           <section className="trip-group" key={name}>
@@ -2013,6 +2030,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
         loading={request.loading}
         error={request.error}
         onRetry={request.reload}
+        shape={isUser ? "ticket" : undefined}
+        rows={isUser ? 1 : 3}
       >
         {!booking ? (
           <Missing title="Không tìm thấy đơn" back={`/${area}/bookings`} />

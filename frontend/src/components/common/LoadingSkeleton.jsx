@@ -1,4 +1,13 @@
-export default function LoadingSkeleton({ rows = 4, className = "" }) {
+/** `shape` draws the outline of what is coming: "cards" for cars, "trips" for bookings, "ticket" for one booking. */
+export default function LoadingSkeleton({ rows = 4, className = "", shape = "" }) {
+  if (shape)
+    return (
+      <div className={`animate-pulse skeleton-${shape} ${className}`.trim()} aria-busy="true" aria-live="polite">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div key={index} className="skeleton-item"><div className="skeleton-photo" /><div className="skeleton-lines"><i /><i /><i /></div></div>
+        ))}
+      </div>
+    );
   return (
     <div
       className={`animate-pulse space-y-3 ${className}`}

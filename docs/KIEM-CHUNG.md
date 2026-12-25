@@ -62,7 +62,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 |---|---|---|
 | core | `scripts/verify/flow-core.cjs` | Bấm trên màn hình thật từ khai GPLX đến hóa đơn; đọc lại trạng thái, tiền, lịch xe; người lạ và chi nhánh khác không xem được đơn |
 | account | `scripts/verify/flow-account.cjs` | Đăng ký, nhập mã xác thực, quên mật khẩu, mã sai, đăng nhập lại; mã lấy từ nhật ký của bản tạm |
-| pages | `scripts/verify/flow-pages.cjs` | 27 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn |
+| pages | `scripts/verify/flow-pages.cjs` | 27 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn; ảnh xe chuyển động từ thẻ sang trang xe và tắt khi giảm chuyển động; hộp thoại sát mép dưới điện thoại |
 | deposit | `scripts/verify/flow-deposit.cjs` | Cọc QR chuyển làm hai lần, chuyển thiếu thì chưa xác nhận; khách hủy sớm được hoàn đủ và xe rảnh lại |
 | swap | `scripts/verify/flow-swap.cjs` | Xe bảo trì, khách đồng ý xe khác, hợp đồng phát hành lại; cửa hàng hủy thì hoàn đủ cọc |
 | late | `scripts/verify/flow-late.cjs` | Ảnh xe và phản hồi của khách, trả muộn 2 ngày, phụ phí theo bảng giá có khoản khách không đồng ý, thu đủ, hồ sơ hư hỏng đến khi đóng, hóa đơn |

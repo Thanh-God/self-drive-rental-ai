@@ -46,6 +46,21 @@ export function TripRow({ booking, vehicle, hasRoute }) {
   );
 }
 
+const STEPS = [["PENDING", "Gửi yêu cầu"], ["CONFIRMED", "Xác nhận"], ["IN_PROGRESS", "Nhận xe"], ["RETURNED", "Trả xe"], ["COMPLETED", "Hoàn tất"]];
+
+/** How far the booking has come. A cancelled, rejected or expired one has no steps left to show. */
+function TripSteps({ status }) {
+  const current = STEPS.findIndex(([step]) => step === status);
+  if (current < 0) return null;
+  return (
+    <ol className="trip-steps" aria-label="Các bước của đơn">
+      {STEPS.map(([step, label], index) => (
+        <li key={step} className={index <= current ? "is-done" : undefined} aria-current={index === current ? "step" : undefined}>{label}</li>
+      ))}
+    </ol>
+  );
+}
+
 /** Head of the customer's booking page: the car, where the booking stands, what to do next, and both ends of the trip. */
 export function TripTicket({ booking, vehicle, now }) {
   const guide = bookingGuide(booking, "USER", now);
@@ -61,6 +76,7 @@ export function TripTicket({ booking, vehicle, now }) {
         {booking.status === "PENDING" && booking.expiresAt && !booking.deposit?.required ? (
           <p className="trip-ticket-next">Yêu cầu giữ lịch đến {dateTime(booking.expiresAt)}.</p>
         ) : null}
+        <TripSteps status={booking.status} />
         <dl className="trip-ends">
           {ends.map(([label, at, place, hour]) => (
             <div key={label}>
