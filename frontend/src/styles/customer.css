@@ -560,6 +560,13 @@
   .workspace > header button:hover, .workspace aside nav a:hover { background: var(--c-hover); color: #ffffff; }
 }
 
+.workspace .incident-alerts { margin: 0 0 20px; padding: 16px 20px; }
+.incident-alerts h2 { color: inherit; font-size: 20px; }
+.incident-alerts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: start; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e58a90; }
+.incident-alerts li p { overflow-wrap: anywhere; }
+.incident-alerts-text { display: -webkit-box; margin-top: 4px; overflow: hidden; color: var(--color-night); white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.incident-alerts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .incident-alerts li { grid-template-columns: minmax(0, 1fr); } }
 .work-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.3fr) auto auto; gap: 12px 24px; align-items: start; padding: 18px 0; border-top: 1px solid var(--c-line); font-size: 15px; }
 .work-row h2 { font-size: 19px; }
 .work-row h2 + p { margin-top: 4px; }

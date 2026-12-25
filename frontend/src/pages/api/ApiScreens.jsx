@@ -391,8 +391,8 @@ function IncidentSection({ booking, records = [], area }) {
                       selectedEvents.map((item, index) => (
                         <li key={`${item.occurred_at}-${index}`}>
                           <p>
-                            {incidentStatusLabels[item.action] || "Cập nhật hồ sơ"} · {area === "admin" ? adminDateFormat(item.occurred_at, { withTime: true }) : dateTime(item.occurred_at)}
-                            {item.previous_status || item.next_status
+                            {item.action === "CONTACTED" ? "Đã liên hệ khách" : incidentStatusLabels[item.action] || "Cập nhật hồ sơ"} · {area === "admin" ? adminDateFormat(item.occurred_at, { withTime: true }) : dateTime(item.occurred_at)}
+                            {item.previous_status !== item.next_status
                               ? ` · ${incidentStatusLabels[item.previous_status] || "Mới"} → ${incidentStatusLabels[item.next_status] || "Cập nhật hồ sơ"}`
                               : ""}
                           </p>
@@ -1719,7 +1719,14 @@ export function ApiBookingDetailPage({ area = "user" }) {
   // RT-ROUTE-BTN: "?tab=route" (the list's route button) opens that tab; Tabs falls back to the first tab
   // when the order has no route tab.
   const [detailSearch] = useSearchParams();
-  const [detailTab, setDetailTab] = useState(() => (detailSearch.get("tab") === "route" ? "route" : undefined));
+  // INCIDENT-2: "?tab=incidents" (the staff alert) also works when this booking is already open.
+  const wantedTab = ["route", "incidents"].includes(detailSearch.get("tab")) ? detailSearch.get("tab") : undefined;
+  const [detailTab, setDetailTab] = useState(wantedTab);
+  const [seenTab, setSeenTab] = useState(wantedTab);
+  if (wantedTab !== seenTab) {
+    setSeenTab(wantedTab);
+    if (wantedTab) setDetailTab(wantedTab);
+  }
   const [next, setNext] = useState("");
   const [reason, setReason] = useState("");
   const [cancellationKind, setCancellationKind] = useState('');

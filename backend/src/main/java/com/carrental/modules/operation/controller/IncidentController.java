@@ -12,6 +12,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
  @GetMapping("/my-violations") public Object myNotices(@AuthenticationPrincipal Actor a){return service.myNotices(a);}
  @PostMapping("/{id}/fine-payment") public Object payFine(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody IncidentService.FinePayment i){return service.payFine(a,id,i);}
  @PostMapping("/{id}/resend-notice") public Object resendFine(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody IncidentService.Version i){return service.resendFine(a,id,i);}
+ @GetMapping("/waiting") public Object waiting(@AuthenticationPrincipal Actor a){return service.waiting(a);}
+ @PostMapping("/{id}/contacted") public Object contact(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody IncidentService.Version i){return service.contact(a,id,i);}
  @GetMapping public Object list(@AuthenticationPrincipal Actor a,@RequestParam String bookingId){return service.list(a,bookingId);}
  @PostMapping public Object create(@AuthenticationPrincipal Actor a,@RequestBody IncidentService.Input i){return service.create(a,i);}
  @PostMapping("/{id}/actions") public Object update(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody IncidentService.Update i){return service.update(a,id,i);}

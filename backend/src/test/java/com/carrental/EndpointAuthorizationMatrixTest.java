@@ -226,7 +226,10 @@ class EndpointAuthorizationMatrixTest {
     static final List<Row> B5 = List.of(
         r("API-109", "GET", "/incidents/my-claims", "/incidents/my-claims", "owned compensation claims", "401 401 200 200 200 403 403 403 403"),
         r("API-110", "POST", "/incidents/{id}/claim-payment", "/incidents/{id}/claim-payment", "CLAIMED compensation; full customer payment", "401 401 403 403 403 200 200 404 200"),
-        r("API-111", "POST", "/incidents/{id}/resend-claim", "/incidents/{id}/resend-claim", "claim with no successful email", "401 401 403 403 403 200 200 404 200")
+        r("API-111", "POST", "/incidents/{id}/resend-claim", "/incidents/{id}/resend-claim", "claim with no successful email", "401 401 403 403 403 200 200 404 200"),
+        // INCIDENT-2 (25/12/2026): what customers reported and no one has called about; staff of the two branches only.
+        r("INCIDENT2-LIST", "GET", "/incidents/waiting", "/incidents/waiting", "customer report on COMPLETED dn->hn", "401 401 403 403 403 200 200 200 403"),
+        r("INCIDENT2-CONTACT", "POST", "/incidents/{id}/contacted", "/incidents/{id}/contacted", "same", "401 401 403 403 403 200 200 404 403")
     );
     // NV3 (21/12/2026): condition photos. Each case builds its own car/booking (own parameterized test below).
     static final List<Row> B6 = List.of(
@@ -444,12 +447,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(154, actual.size()); assertEquals(154, declared.size());
+        assertEquals(156, actual.size()); assertEquals(156, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(58, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(2, B9.size()); assertEquals(6, B10.size()); assertEquals(154, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(6, B10.size()); assertEquals(156, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -744,6 +747,7 @@ class EndpointAuthorizationMatrixTest {
         Account caller=Set.of(Who.U0,Who.U1).contains(c.who)?owner:actors.get(c.who);
         Booking booking=booking(owner,"COMPLETED","dn","hn");String id=UUID.randomUUID().toString();
         jdbc.update("insert into incident_cases(id,booking_id,reported_by,kind,occurred_at,reported_at,description,status,assessed_damage,third_party_coverage,requested_amount,responsibility_basis,version,claim_due_date) values(?,?,?,'DAMAGE',?,?,'Matrix claim','CLAIMED',1500000,0,1500000,'Matrix basis',0,?)",id,booking.id,actors.get(Who.SP).id,java.sql.Timestamp.from(Instant.now().minusSeconds(3600)),java.sql.Timestamp.from(Instant.now()),java.sql.Date.valueOf(LocalDate.now(VN).plusDays(3)));
+        if(c.row.id.startsWith("INCIDENT2"))jdbc.update("update incident_cases set status='OPEN',claim_due_date=null,requested_amount=0,reported_by=? where id=?",owner.id,id);
         var request=request(HttpMethod.valueOf(c.row.method),"/api/v1"+c.row.url.replace("{id}",id));
         if(c.row.method.equals("POST"))request.contentType("application/json").content(json.writeValueAsString(c.row.id.equals("API-110")?Map.of("version",0,"next","CUSTOMER_PAID","amount",1500000,"evidence","Matrix claim receipt"):Map.of("version",0)));
         authenticate(request,c.who,caller);String before=businessState();var response=mvc.perform(request).andReturn().getResponse();
@@ -758,7 +762,11 @@ class EndpointAuthorizationMatrixTest {
             assertEquals("CUSTOMER_PAID",jdbc.queryForObject("select claim_payment_status from incident_cases where id=?",String.class,id));
             assertEquals("Matrix claim receipt",jdbc.queryForObject("select claim_payment_evidence from incident_cases where id=?",String.class,id));
             assertEquals(1,count("select count(*) from incident_events where case_id=? and actor_id=? and action='CUSTOMER_PAID'",id,caller.id));
-        }else assertNotNull(jdbc.queryForObject("select claim_email_sent_at from incident_cases where id=?",Object.class,id));
+        }else if(c.row.id.equals("INCIDENT2-LIST")){
+            boolean listed=java.util.stream.StreamSupport.stream(json.readTree(response.getContentAsByteArray()).spliterator(),false).anyMatch(item->id.equals(item.path("id").asText()));
+            assertEquals(Set.of(Who.SP,Who.SR).contains(c.who),listed);assertEquals(before,businessState());
+        }else if(c.row.id.equals("INCIDENT2-CONTACT"))assertEquals(1,count("select count(*) from incident_events where case_id=? and actor_id=? and action='CONTACTED'",id,caller.id));
+        else assertNotNull(jdbc.queryForObject("select claim_email_sent_at from incident_cases where id=?",Object.class,id));
     }
 
     String resolve(String url, Who who) {

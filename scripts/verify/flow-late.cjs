@@ -40,8 +40,17 @@ run('late', async browser => {
   await user.setViewportSize({ width: 375, height: 812 }); check('hộp hướng dẫn không tràn trên điện thoại', await guide.evaluate(box => box.scrollWidth <= box.clientWidth), true); await shot(user, 'su-co-dien-thoai'); await user.setViewportSize({ width: 1366, height: 900 });
   await guide.getByRole('button', { name: 'Gửi báo cáo' }).click(); await guide.getByRole('heading', { name: 'Đã gửi báo cáo' }).waitFor(); await guide.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await user.getByRole('heading', { name: /Xe hỏng kỹ thuật · Đã tiếp nhận/ }).waitFor();
+  // Staff of the branch are told on any page they have open, without looking for the booking.
+  const alerts = staff.getByRole('region', { name: 'Khách báo sự cố' }), waiting = async token => (await call(token, '/incidents/waiting')).body.length;
+  await staff.goto(`${web}/staff/fleet`); await alerts.waitFor();
+  check('trang khác của nhân viên vẫn hiện báo sự cố', ['Xe hỏng kỹ thuật: ', 'Km 5 đèo Hải Vân', 'Khách mẫu'].map((t => n => t.includes(n))(await alerts.innerText())), [true, true, true]);
+  check('chi nhánh không liên quan không thấy', [await waiting(staffToken), await waiting(s.otherStaff)], [1, 0]); await shot(staff, 'bao-su-co-nhan-vien');
+  await staff.setViewportSize({ width: 375, height: 812 }); check('khung báo sự cố không tràn trên điện thoại', await alerts.evaluate(box => box.scrollWidth <= box.clientWidth), true); await shot(staff, 'bao-su-co-dien-thoai'); await staff.setViewportSize({ width: 1366, height: 900 });
+  await alerts.getByRole('link', { name: 'Mở đơn' }).click(); await staff.getByRole('tab', { name: 'Sự cố', selected: true }).waitFor(); await staff.getByRole('heading', { name: /Xe hỏng kỹ thuật/ }).waitFor();
+  await alerts.getByRole('button', { name: 'Đã liên hệ khách' }).click(); await alerts.waitFor({ state: 'detached' });
   const cases = async () => (await call(staffToken, `/incidents?bookingId=${id}`)).body, broken = (await cases())[0];
   check('báo cáo của khách lưu đúng loại và nơi xảy ra', [broken.kind, broken.cause, broken.description.startsWith('Nơi xảy ra: Km 5 đèo Hải Vân')], ['DAMAGE', 'BREAKDOWN', true]);
+  check('đã liên hệ khách: hết nhắc, hồ sơ vẫn mở', [await waiting(staffToken), broken.status], [0, 'OPEN']);
   check('biên bản giao xe có đủ danh sách', (await call(userToken, `/bookings/${id}`)).body.records[0].handover_checklist, 'PAPERS,SPARE_TIRE,INTRODUCTION');
 
   // 2. Four days later the car comes back, two days late: 110% of the daily price for each late day.

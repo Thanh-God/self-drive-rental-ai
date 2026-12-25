@@ -165,5 +165,20 @@ import java.util.*;
  private void event(IncidentCase c,Actor a,String previous,String action,String note){
   jdbc.update("insert into incident_events(id,case_id,actor_id,occurred_at,action,note,previous_status,next_status,assessed_damage,third_party_coverage,requested_amount,responsibility_basis) values(?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),c.id,a.id(),java.sql.Timestamp.from(clock.instant()),action,note,previous,c.status,c.assessedDamage,c.thirdPartyCoverage,c.requestedAmount,c.responsibilityBasis);
  }
+ /** INCIDENT-2: what a branch still has to call the customer about. */
+ public record Waiting(String id,String bookingId,String kind,String cause,Instant occurredAt,Instant reportedAt,String description,String customerName,String vehicleName,String pickupName,String returnName,long version){}
+ @Transactional(readOnly=true) public List<Waiting> waiting(Actor a){
+  a.require("STAFF");var mine=branches.assignments(a);if(mine.isEmpty())return List.of();
+  return repo.findOpenCustomerReports(mine).stream().filter(c->!contacted(c)).map(c->{var b=bookings.require(a,c.bookingId);return new Waiting(c.id,c.bookingId,c.kind,c.cause,c.occurredAt,c.reportedAt,c.description,b.customerName,b.vehicleName,b.pickupName,b.returnName,c.version);}).toList();
+ }
+ /** Staff called the customer: the reminder stops for both branches; the case itself stays open and unchanged. */
+ @Transactional public View contact(Actor a,String id,Version i){
+  a.require("STAFF");var c=repo.lock(id).orElseThrow(DomainException::missing);var b=bookings.require(a,c.bookingId);
+  if(contacted(c))throw DomainException.conflict("Đã có nhân viên ghi nhận liên hệ khách về sự cố này.");
+  if(c.version!=i.version())throw DomainException.conflict("Hồ sơ đã thay đổi.");
+  if(!"OPEN".equals(c.status)||c.noticeNumber!=null||!b.userId.equals(c.reportedBy))throw DomainException.conflict("Hồ sơ này không còn chờ liên hệ khách.");
+  event(c,a,"OPEN","CONTACTED","Chi nhánh đã liên hệ khách về sự cố.");return view(c);
+ }
+ private boolean contacted(IncidentCase c){return jdbc.queryForObject("select count(*) from incident_events where case_id=? and action='CONTACTED'",Long.class,c.id)>0;}
  public Object events(Actor a,String id){var c=repo.findById(id).orElseThrow(DomainException::missing);bookings.require(a,c.bookingId);return jdbc.queryForList("select id,actor_id,occurred_at,action,note,previous_status,next_status,assessed_damage,third_party_coverage,requested_amount,responsibility_basis from incident_events where case_id=? order by occurred_at,id",id);}
 }
