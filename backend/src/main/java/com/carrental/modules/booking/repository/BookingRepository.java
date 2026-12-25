@@ -31,6 +31,11 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     java.util.List<java.time.Instant> findLapsedDepositHolds(@Param("userId") String userId, @Param("now") java.time.Instant now,
                                                            @Param("since") java.time.Instant since);
 
+    /** RENT-2: bookings whose mails depend on the date (pickup or return soon, return overdue) or on rent paid back at the branch. */
+    @Query("select e.id from Booking e where e.mailLog is not null and ((e.status = 'CONFIRMED' and e.startAt > :now and e.startAt < :soon)"
+        + " or (e.status = 'IN_PROGRESS' and e.endAt < :soon) or (e.status = 'CANCELLED' and e.endAt > :recent and e.rentalBalanceLog like '%REFUNDED%'))")
+    java.util.List<String> findMailDueByDate(@Param("now") java.time.Instant now, @Param("soon") java.time.Instant soon, @Param("recent") java.time.Instant recent);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Booking e where e.id = :id")
     java.util.Optional<Booking> lock(@Param("id") String id);

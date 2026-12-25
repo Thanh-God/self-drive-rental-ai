@@ -37,6 +37,7 @@ public class BookingService {
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
     private final LicenseService licenses;
     private final AccountService accounts;
+    @org.springframework.beans.factory.annotation.Value("${app.booking-mail-enabled:false}") private boolean bookingMailEnabled;
     private final JdbcTemplate jdbc;
     private final Clock clock;
     @org.springframework.beans.factory.annotation.Autowired private VerifiedEmailGuard emailVerification;
@@ -413,6 +414,7 @@ public class BookingService {
         }
         repo.saveAndFlush(b);
         history(b, null, a, "Tạo yêu cầu thuê");
+        if (bookingMailEnabled) jdbc.update("update bookings set mail_log='{}' where id=?", b.id);
         return view(b);
     }
 

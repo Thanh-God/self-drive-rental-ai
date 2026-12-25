@@ -12,7 +12,7 @@ class EmailOtpConfiguration {
     com.carrental.common.mail.TextEmailSender textEmailSender(EmailOtpSender sender) {
         if (sender instanceof SmtpEmailOtpSender smtp) return smtp::sendText;
         return (recipient, subject, body) -> org.slf4j.LoggerFactory.getLogger("ViolationMail")
-            .info("Notification delivery simulated in dev-log mode");
+            .info("Notification delivery simulated in dev-log mode: {}", subject);
     }
 
     @Bean

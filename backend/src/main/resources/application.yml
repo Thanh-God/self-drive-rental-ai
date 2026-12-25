@@ -4,6 +4,8 @@ server:
     include-message: never
     include-stacktrace: never
 spring:
+  # RENT-2: a slow mail server must not hold back deposit reconciliation.
+  task.scheduling.pool.size: 2
   servlet:
     multipart:
       max-file-size: 5MB
@@ -34,6 +36,9 @@ app:
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     from-name: ${MAIL_FROM_NAME:KDrive}
+  # RENT-2: mails about bookings (approval, confirmation, reminders...); only bookings made while on are covered.
+  booking-mail-enabled: ${BOOKING_MAIL_ENABLED:false}
+  booking-mail-ms: ${BOOKING_MAIL_MS:30000}
   email-otp-secret: ${EMAIL_OTP_SECRET:}
   return-settlement-demo: ${RETURN_SETTLEMENT_DEMO:true}
   return-policy-enabled: ${RETURN_POLICY_ENABLED:false}

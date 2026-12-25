@@ -47,5 +47,19 @@ async function run(name, body) {
 const jump = days => fs.writeFileSync(clock, String(days));
 /** The same for one page, for screens that offer an action by the browser's own date. Reload afterwards. */
 const jumpPage = (page, days) => page.clock.setSystemTime(Date.now() + days * 864e5);
+/** Mails about bookings from now on. The throwaway copy writes their subjects to backend.log instead of sending them. */
+function mailbox() {
+  const read = () => [...fs.readFileSync(path.join(out, 'backend.log'), 'utf8').matchAll(/dev-log mode: KDrive: (.+)/g)].map(m => m[1].trim());
+  const before = read().length, now = () => read().slice(before);
+  return {
+    /** Waits until `subject` was sent `times` times. */
+    async arrived(subject, times = 1) {
+      for (let i = 0; i < 60 && now().filter(s => s === subject).length < times; i++) await new Promise(done => setTimeout(done, 200));
+      check(`có mail "${subject}"`, now().filter(s => s === subject).length, times);
+    },
+    /** Everything sent, after the sender had time for two more rounds: a repeated mail would show here. */
+    async all() { await new Promise(done => setTimeout(done, 2500)); return now(); },
+  };
+}
 const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
-module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump, jumpPage };
+module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump, jumpPage, mailbox };

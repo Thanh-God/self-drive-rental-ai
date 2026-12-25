@@ -56,6 +56,7 @@ def backend_env(source, run_dir, password, full=False):
         DB_URL=f"jdbc:h2:file:{(run_dir / 'db').as_posix()};MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE",
         DB_USER="sa", DB_PASSWORD="", SEED_ENABLED="true", SEED_PASSWORD=password,
         JWT_SECRET=secrets.token_hex(32), EMAIL_OTP_SECRET=secrets.token_hex(32), MAIL_MODE="dev-log",
+        BOOKING_MAIL_ENABLED="true", BOOKING_MAIL_MS=1000,
         AI_CHAT_PROVIDER="none", AI_CRITERIA_PROVIDER="none", AI_ITINERARY_EXPLANATION="template",
         CONTRACT_ACCEPTANCE_ENABLED="true", RENTAL_BALANCE_ENABLED="true", RETURN_POLICY_ENABLED="true",
         CONDITION_PHOTOS_REQUIRED="false",
@@ -138,6 +139,12 @@ def build(java, run_dir):
                               "-cp", str(app / "BOOT-INF/lib/*"), str(ROOT / "scripts/verify/VerifyClock.java")], run_dir / "build-clock.log", env=env)
 
 
+def verify_sample_customer(javaexe, h2, env, run_dir):
+    """Booking mails only go to proven addresses; the sample customer never typed a code."""
+    step("Xác thực email khách mẫu", [javaexe, "-cp", str(h2), "org.h2.tools.Shell", "-url", env["DB_URL"], "-user", "sa", "-password", "",
+                                      "-sql", "update users set email_verified_at=current_timestamp where id='demo-user'"], run_dir / "verify-customer.log")
+
+
 def wait_ready(processes, seconds=90):
     waiting = [f"{API}/api/v1/branches", WEB]
     deadline = time.monotonic() + seconds
@@ -215,12 +222,13 @@ def run_group(args, run_dir, java, playwright, h2, flows, full):
         try:
             print("- Bật ứng dụng trên dữ liệu tạm...", flush=True)
             # UTC keeps H2 timestamps equal to what the backend writes.
-            processes.append(("backend", subprocess.Popen([javaexe, "-Duser.timezone=UTC", "-cp", classpath, "com.carrental.KDriveApplication"],
+            processes.append(("backend", subprocess.Popen([javaexe, "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-cp", classpath, "com.carrental.KDriveApplication"],
                                                           cwd=run_dir, env=env, stdout=api_log, stderr=subprocess.STDOUT)))
             processes.append(("giao diện", subprocess.Popen(
                 ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", str(WEB_PORT), "--strictPort", "--outDir", str(HOME / "dist")],
                 cwd=ROOT / "frontend", env=clean_env(os.environ, VITE_PROXY_TARGET=API), stdout=web_log, stderr=subprocess.STDOUT)))
             wait_ready(processes)
+            verify_sample_customer(javaexe, h2, env, run_dir)
             print(f"SẴN SÀNG: {WEB}", flush=True)
             if args.serve:
                 (run_dir / "accounts.txt").write_text(

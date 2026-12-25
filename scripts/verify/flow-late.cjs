@@ -1,11 +1,12 @@
 // Condition photos, a return two days late and a damage claim: six photos the customer answers -> handover -> the clock moves ->
 // late fee -> settlement -> incident assessed, claimed, paid, closed -> completion -> invoice. Moves the clock, so it runs last.
-const { web, check, day, dong, call, open, login, run, shot, jump } = require('./lib.cjs');
+const { web, check, day, dong, call, open, login, run, shot, jump, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive, acceptContract, payRent, handOver, previewReturn, sixPhotos } = require('./steps.cjs');
 const CAR = 'v1', DAILY = 650000, TOTAL = 2 * DAILY, LATE_RENT = 2 * DAILY, LATE = LATE_RENT * 1.1, DAMAGE = 500000;
 
 run('late', async browser => {
   const s = await start(browser), { user, staff, userToken, staffToken } = s; await licence(s);
+  const mails = mailbox();
   const id = await request(s, CAR, day(0), day(2)), booking = () => s.booking(id);
   await review(s, id); await askDeposit(s); await receive(s, TOTAL * 0.3, 'MAU-TREHAN'); await acceptContract(s, id); await payRent(s);
   check('phần còn lại là tiền thuê trừ cọc', (await booking()).rentalBalance.dueAmount, TOTAL * 0.7);
@@ -23,6 +24,7 @@ run('late', async browser => {
 
   // 2. Four days later the car comes back, two days late: 110% of the daily price for each late day.
   jump(4); await staff.reload();
+  if (new Date(Date.now() + 7 * 36e5).getUTCHours() >= 8) await mails.arrived('Xe đã quá ngày trả'); // reminders leave from 08:00
   let back = await previewReturn(s, 12400); const preview = await back.innerText();
   check('xem trước nêu tiền thuê trễ, phạt 10% và tổng', [LATE_RENT, LATE - LATE_RENT, LATE].map(n => preview.includes(dong(n))), [true, true, true]);
   await back.getByRole('button', { name: 'Xác nhận đã nhận xe' }).click(); await back.getByRole('alert').first().waitFor();

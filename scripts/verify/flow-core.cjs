@@ -1,6 +1,6 @@
 // Core rental flow, clicked through the real screens: licence -> booking -> approval -> contract -> rent -> handover ->
 // extension -> return -> completion -> invoice. The API is used only to read back what the screens claim.
-const { web, check, day, vn, dong, call, run, shot } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, run, shot, mailbox } = require('./lib.cjs');
 const { start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
 const DAILY = 650000, CAR = 'v1'; // Toyota Vios of the sample data
 
@@ -9,7 +9,7 @@ run('core', async browser => {
   let id; const booking = () => s.booking(id), free = (from, to) => s.free(CAR, from, to);
 
   // 1. The customer declares a licence and its two photos.
-  await licence(s);
+  await licence(s); const mails = mailbox();
 
   // 2. Quote and request: today, two days.
   check('xe rảnh trước khi đặt', await free(day(1), day(3)), true);
@@ -21,7 +21,7 @@ run('core', async browser => {
   await review(s, id);
   let form = await actOn(s, 'CONFIRMED'); await form.getByRole('button', { name: 'Xác nhận đơn thuê' }).click();
   await staff.locator('select option[value=IN_PROGRESS]').waitFor({ state: 'attached' });
-  check('đơn đã xác nhận', (await booking()).status, 'CONFIRMED');
+  check('đơn đã xác nhận', (await booking()).status, 'CONFIRMED'); await mails.arrived('Đơn thuê đã được xác nhận');
 
   // 4. No handover before the contract is accepted and the rent recorded.
   form = await actOn(s, 'IN_PROGRESS');
@@ -38,9 +38,9 @@ run('core', async browser => {
   await more(user).getByRole('heading', { name: /Chờ chi nhánh trả duyệt/ }).waitFor();
   await staff.reload(); await more(staff).getByRole('button', { name: 'Duyệt gia hạn' }).click();
   const pay = staff.getByRole('form', { name: 'Ghi nhận tiền gia hạn' }); await pay.waitFor();
-  check('duyệt xong ngày trả chưa đổi', (await booking()).endAt.slice(0, 10), day(2));
+  check('duyệt xong ngày trả chưa đổi', (await booking()).endAt.slice(0, 10), day(2)); await mails.arrived('Yêu cầu gia hạn đã được duyệt');
   await pay.getByRole('checkbox').check(); await pay.getByRole('button', { name: 'Ghi nhận và gia hạn' }).click(); await more(staff).getByRole('heading', { name: /Đã gia hạn/ }).waitFor();
-  let now = await booking(); check('gia hạn đổi ngày trả và tổng tiền', [now.endAt.slice(0, 10), now.rentalDays, now.total], [day(3), 3, 3 * DAILY]);
+  let now = await booking(); check('gia hạn đổi ngày trả và tổng tiền', [now.endAt.slice(0, 10), now.rentalDays, now.total], [day(3), 3, 3 * DAILY]); await mails.arrived('Đã gia hạn thuê xe');
 
   // 6. Return, completion, invoice.
   const back = await previewReturn(s, 12150); await back.getByRole('button', { name: 'Xác nhận đã nhận xe' }).click();
@@ -50,5 +50,6 @@ run('core', async browser => {
   await user.goto(`${web}/user/bookings/${id}/invoice`); await user.getByRole('heading', { level: 1, name: 'Hóa đơn thuê xe' }).waitFor(); await user.waitForLoadState('networkidle');
   check('hóa đơn đủ tiền 3 ngày', (await user.locator('main').innerText()).includes(dong(3 * DAILY)), true); await shot(user, 'hoa-don');
   check('quản trị thấy đúng một đơn', (await call(adminToken, '/bookings')).body.filter(b => b.id === id).length, 1);
+  check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn thuê đã được xác nhận', 'Yêu cầu gia hạn đã được duyệt', 'Đã gia hạn thuê xe']);
   check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems], []);
 });

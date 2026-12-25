@@ -23,6 +23,7 @@ class Isolation(unittest.TestCase):
         self.assertTrue(env["DB_URL"].startswith("jdbc:h2:file:C:/tmp/x/db;"))
         self.assertEqual("", env["DB_PASSWORD"])
         self.assertEqual("dev-log", env["MAIL_MODE"])
+        self.assertEqual("true", env["BOOKING_MAIL_ENABLED"])  # written to the log, never sent
         self.assertEqual("none", env["AI_CHAT_PROVIDER"])
         self.assertNotIn("real", env.values())
         self.assertFalse([v for v in env.values() if "33385" in v])

@@ -48,6 +48,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 | Khách không đến, hủy sát giờ | "bùng", "no-show" | chi tiết đơn → tab Thanh toán (sau ngày nhận); ô Thao tác được phép | Nhân viên nhận | `components/booking/NoShowForm.jsx`, `bk/booking/service/BookingService.java` | không đến thì giữ cọc, xe rảnh; hủy sát giờ do nhân viên, hoàn đủ | noshow |
 | Trả khác chi nhánh | "thuê một chiều" | chọn Chi nhánh trả khác khi báo giá | Khách, nhân viên trả | `bk/booking/service/BookingService.java` | có phí tuyến; xe chuyển sang chi nhánh trả | oneway |
 | Phạt giao thông | "phạt nguội" | chi tiết đơn → tab Sự cố → Vi phạm; khách xem ở `/user/profile` | Nhân viên trả, quản trị, khách | `components/booking/ViolationNotice.jsx`, `bk/operation/service/IncidentService.java` | quá hạn công ty mới nộp thay và đòi lại; khách phản đối được | oneway |
+| Email về đơn thuê | "mail nhắc nhận xe" | tự gửi; bật bằng `BOOKING_MAIL_ENABLED` (mặc định tắt) | Khách đã xác thực email | `bk/booking/service/BookingMail.java`, `BookingMailPolicy.java` | mỗi loại một lần; đơn đặt lúc tắt thì không gửi | core, deposit, swap, late |
 | Hóa đơn | "bill" | chi tiết đơn → Hóa đơn | Khách | `bk/invoice/service/InvoiceService.java` | tổng gồm cả ngày gia hạn | core |
 | Khu quản trị | "bảng bên trái", "dashboard" | `/admin` và menu trái | Quản trị | `api/Api*.jsx` | đúng tiêu đề, không lỗi tải; vai trò khác bị chặn | chỉ mở trang |
 | Lộ trình, trợ lý chat | "gợi ý lộ trình", "chatbot" | chi tiết đơn → Lộ trình; nút góc phải | Khách | `bk/ai/` | trang mở được | chỉ mở trang lộ trình |
@@ -80,4 +81,5 @@ Bước dùng chung nằm ở `scripts/verify/steps.cjs`. Thêm chức năng th�
 ## Chưa kiểm được
 
 - `mvnw verify` dùng H2 nên không chứng minh khóa, giao dịch đồng thời và migration trên MySQL; phần này do `mysql_tests.py` kiểm. Các test nghiệp vụ còn lại chỉ chạy trên H2.
+- Email nhắc trước ngày nhận, ngày trả chỉ có test backend kiểm; luồng `late` kiểm mail quá hạn khi chạy sau 08:00.
 - Chưa có trong luồng: gửi email thật, trợ lý chat với nhà cung cấp thật, tính đường OSRM.

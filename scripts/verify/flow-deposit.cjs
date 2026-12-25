@@ -1,16 +1,17 @@
 // Deposit by QR transfer, then a cancellation in time and its refund: file approved -> QR -> two transfers -> confirmed ->
 // customer cancels -> Admin pays the deposit back -> the customer sees it.
-const { web, check, day, dong, call, open, login, run, shot } = require('./lib.cjs');
+const { web, check, day, dong, call, open, login, run, shot, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, askDeposit, receive } = require('./steps.cjs');
 const CAR = 'v1', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3;
 
 run('deposit', async browser => {
   const s = await start(browser), { user, staff, userToken, adminToken } = s; await licence(s);
+  const mails = mailbox();
   const id = await request(s, CAR, day(3), day(5), async quote => check('báo giá nêu tiền cọc 30%', (await quote.innerText()).includes(dong(DEPOSIT)), true));
   const booking = () => s.booking(id);
 
   // 1. Staff approves the file; the customer sees the QR code, the amount and reports the transfer.
-  await review(s, id); await askDeposit(s);
+  await review(s, id); await askDeposit(s); await mails.arrived('Đơn đã được duyệt, mời đóng cọc');
   check('duyệt hồ sơ xong đơn vẫn chờ cọc', [(await booking()).status, (await booking()).deposit.amount], ['PENDING', DEPOSIT]);
   await detail(user, 'user', id); await user.getByRole('button', { name: 'Hiển thị mã QR cọc' }).click();
   await user.getByRole('img', { name: /Mã QR/ }).waitFor();
@@ -23,6 +24,7 @@ run('deposit', async browser => {
   check('chuyển thiếu thì đơn chưa xác nhận', [(await booking()).status, (await booking()).deposit.missingAmount], ['PENDING', DEPOSIT - 200000]);
   await receive(s, DEPOSIT - 200000, 'MAU-COC-2');
   check('đủ cọc thì đơn được xác nhận và xe bị giữ', [(await booking()).status, await s.free(CAR, day(3), day(5))], ['CONFIRMED', false]);
+  await mails.arrived('Đơn thuê đã được xác nhận');
 
   // 3. The customer cancels more than 24 hours before pickup: the whole deposit is to be paid back.
   await user.reload(); await user.getByLabel('Yêu cầu xử lý').selectOption('CANCELLED'); await user.getByLabel('Lý do').fill('Đổi kế hoạch');
@@ -32,6 +34,7 @@ run('deposit', async browser => {
   check('đã hủy, xe rảnh lại', [(await booking()).status, await s.free(CAR, day(3), day(5))], ['CANCELLED', true]);
   check('hủy sớm được hoàn toàn bộ cọc', sum(await refunds()), DEPOSIT);
   check('chưa chuyển tiền thì chưa ghi là đã hoàn', (await refunds()).filter(r => r.status === 'SUCCEEDED').length, 0);
+  await mails.arrived('Đơn thuê đã hủy');
 
   // 4. Admin sends each refund to the account the money came from.
   const admin = await open(browser); await login(admin, 'admin'); await admin.goto(`${web}/admin/payments`);
@@ -45,7 +48,9 @@ run('deposit', async browser => {
     await row.waitFor({ state: 'detached' });
   }
   check('đã hoàn đủ cọc', sum((await refunds()).filter(r => r.status === 'SUCCEEDED')), DEPOSIT);
+  await mails.arrived('Đã hoàn tiền cọc', mine.length);
   await user.reload(); await user.waitForLoadState('networkidle'); await shot(user, 'hoan-coc');
   check('khách thấy đã hoàn', /Đã hoàn/.test(await user.locator('main').innerText()), true);
+  check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn đã được duyệt, mời đóng cọc', 'Đơn thuê đã được xác nhận', 'Đơn thuê đã hủy', ...mine.map(() => 'Đã hoàn tiền cọc')]);
   check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems, ...admin.problems], []);
 });

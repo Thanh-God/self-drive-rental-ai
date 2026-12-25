@@ -1,14 +1,15 @@
 // The booked car breaks down before pickup: staff offers another car, the customer accepts, the contract is issued again;
 // then the shop cancels and the deposit goes back in full.
-const { web, check, day, call, run, shot } = require('./lib.cjs');
+const { web, check, day, call, run, shot, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive, acceptContract } = require('./steps.cjs');
 const CAR = 'v1', OTHER = 'v3', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3;
 
 run('swap', async browser => {
   const s = await start(browser), { user, staff, userToken } = s; await licence(s);
+  const mails = mailbox();
   const id = await request(s, CAR, day(3), day(5)), booking = () => s.booking(id);
-  await review(s, id); await askDeposit(s); await receive(s, DEPOSIT, 'MAU-DOIXE');
-  check('đơn đã xác nhận', (await booking()).status, 'CONFIRMED'); await acceptContract(s, id);
+  await review(s, id); await askDeposit(s); await mails.arrived('Đơn đã được duyệt, mời đóng cọc'); await receive(s, DEPOSIT, 'MAU-DOIXE');
+  check('đơn đã xác nhận', (await booking()).status, 'CONFIRMED'); await mails.arrived('Đơn thuê đã được xác nhận'); await acceptContract(s, id);
   const named = async () => { const text = JSON.stringify((await call(userToken, `/bookings/${id}/contract`)).body); return ['Toyota Vios', 'Hyundai Accent'].map(car => text.includes(car)); };
   const before = await named();
 
@@ -24,7 +25,7 @@ run('swap', async browser => {
   const offer = staff.getByRole('form', { name: 'Đề xuất xe thay thế' });
   await offer.getByRole('radio', { name: /Hyundai Accent/ }).check(); await offer.getByLabel('Lý do đổi xe').fill('Xe cũ đang sửa');
   await offer.getByRole('button', { name: 'Gửi đề xuất cho khách' }).click(); await offer.waitFor({ state: 'detached' });
-  check('khách chưa đồng ý thì đơn giữ xe cũ', (await booking()).vehicleId, CAR);
+  check('khách chưa đồng ý thì đơn giữ xe cũ', (await booking()).vehicleId, CAR); await mails.arrived('Đề nghị đổi sang xe khác');
   await detail(user, 'user', id); const answer = user.getByRole('region', { name: 'Đề xuất đổi xe' }); await answer.waitFor(); await shot(user, 'doi-xe');
   await answer.getByRole('button', { name: 'Đồng ý đổi xe' }).click(); await user.getByTestId('vehicle-swap-status').waitFor();
   check('đổi xe giữ nguyên tổng tiền', [(await booking()).vehicleId, (await booking()).total], [OTHER, TOTAL]);
@@ -42,5 +43,6 @@ run('swap', async browser => {
   await staff.goto(`${web}/staff/fleet`); await car.getByRole('button', { name: 'Hoạt động', exact: true }).click();
   await car.getByRole('button', { name: 'Bảo trì', exact: true }).and(staff.locator(':enabled')).waitFor();
   check('xe cũ hoạt động lại', await s.free(CAR, day(3), day(5)), true);
+  check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn đã được duyệt, mời đóng cọc', 'Đơn thuê đã được xác nhận', 'Đề nghị đổi sang xe khác', 'Đơn thuê đã hủy']);
   check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems], []);
 });
