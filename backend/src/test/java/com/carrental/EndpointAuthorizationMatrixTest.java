@@ -94,6 +94,8 @@ class EndpointAuthorizationMatrixTest {
         r("API-053", "POST", "/auth/login", "/auth/login", "fresh active account; correct password", "200 401 200 200 200 200 200 200 200"),
         r("API-054", "POST", "/auth/logout", "/auth/logout", "fresh active token", "401 401 204 204 204 204 204 204 204"),
         r("API-055", "GET", "/auth/me", "/auth/me", "own profile", "401 401 200 200 200 200 200 200 200"),
+        r("RENT1-FORGOT", "POST", "/auth/password/forgot", "/auth/password/forgot", "same answer for every role; only a customer gets a code", "204 401 204 204 204 204 204 204 204"),
+        r("RENT1-RESET", "POST", "/auth/password/reset", "/auth/password/reset", "code just requested; staff and admin never get one", "204 401 204 204 204 400 400 400 400"),
         r("API-056", "POST", "/auth/register", "/auth/register", "unique new email; valid password", "201 401 201 201 201 201 201 201 201"),
         r("API-057", "GET", "/bookings", "/bookings", "one-way booking visibility", "401 401 200 200 200 200 200 200 200"),
         r("API-060", "GET", "/bookings/{id}", "/bookings/{booking}", "one-way PENDING owner booking", "401 401 200 200 404 200 200 404 200"),
@@ -282,12 +284,13 @@ class EndpointAuthorizationMatrixTest {
         try { return Files.createTempDirectory("ts1-b1-synthetic-photos-"); }
         catch (Exception e) { throw new IllegalStateException(e); }
     }
+    @Autowired com.carrental.modules.auth.service.PasswordResetService passwordReset;
     @TestConfiguration static class Config {
         @Bean @Primary CaptureSender matrixSender() { return new CaptureSender(); }
     }
     static class CaptureSender implements EmailOtpSender {
-        final Map<String, String> codes = new HashMap<>();
-        int deliveries;
+        final Map<String, String> codes = new java.util.concurrent.ConcurrentHashMap<>();
+        volatile int deliveries;
         public void send(String recipient, String code) { codes.put(recipient, code); deliveries++; }
     }
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
@@ -422,12 +425,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(142, actual.size()); assertEquals(142, declared.size());
+        assertEquals(144, actual.size()); assertEquals(144, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(55, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
+        assertEquals(57, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(142, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(144, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -682,6 +685,7 @@ class EndpointAuthorizationMatrixTest {
         else if (response.getStatus() == 401) message = "Vui lòng đăng nhập.";
         else if (response.getStatus() == 404) message = "Không tìm thấy dữ liệu.";
         else if (response.getStatus() == 409) message = "Email đã được xác thực.";
+        else if (c.row.id.equals("RENT1-RESET")) message = "Mã không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc yêu cầu mã mới.";
         else if (c.who == Who.U0 && (c.row.pattern.contains("/deposit") || c.row.pattern.startsWith("/itineraries"))) {
             message = "Bạn cần xác thực email trước khi dùng chức năng này.";
             assertEquals("EMAIL_NOT_VERIFIED", body.path("code").asText());
@@ -777,6 +781,12 @@ class EndpointAuthorizationMatrixTest {
         return false;
     }
 
+    /** The reset mail leaves after the reply. */
+    void awaitDeliveries(int expected) throws Exception {
+        for (int i = 0; i < 200 && sender.deliveries < expected; i++) Thread.sleep(25);
+        assertEquals(expected, sender.deliveries);
+    }
+
     void mutation(Case c) throws Exception {
         // A new persisted actor and current token for EVERY write case, including denied cases.
         Account a = account(c.who == Who.ANON || c.who == Who.BAD ? Who.U1 : c.who);
@@ -786,12 +796,18 @@ class EndpointAuthorizationMatrixTest {
             var pending = accounts.findById(a.id).orElseThrow();
             pending.emailOtpSentAt = Instant.now().minusSeconds(120); accounts.saveAndFlush(pending);
         }
+        if (c.row.id.equals("RENT1-RESET")) {
+            int sent = sender.deliveries; passwordReset.request(a.email);
+            if (a.role.equals("USER")) awaitDeliveries(sent + 1);
+        }
         a = accounts.findById(a.id).orElseThrow();
         String registeredEmail = "matrix-new-" + UUID.randomUUID() + "@example.test";
         Map<String, Object> body = switch (c.row.id) {
             case "API-051", "API-054" -> Map.of();
             case "API-052" -> Map.of("code", sender.codes.getOrDefault(a.email, "123456"));
             case "API-053" -> Map.of("email", a.email, "password", PASSWORD);
+            case "RENT1-FORGOT" -> Map.of("email", a.email);
+            case "RENT1-RESET" -> Map.of("email", a.email, "code", sender.codes.getOrDefault(a.email, "123456"), "password", NEXT_PASSWORD);
             case "API-056" -> Map.of("email", registeredEmail, "password", PASSWORD, "fullName", "Matrix registration");
             case "API-093" -> Map.of("licenseNumber", "MATRIX-UPDATED", "scheme", "VN_2025", "licenseClass", "B", "expiresOn", LocalDate.now().plusYears(3).toString(), "automaticOnly", false, "version", 0);
             case "API-094" -> Map.of();
@@ -830,6 +846,12 @@ class EndpointAuthorizationMatrixTest {
                 assertEquals(a.id, result.at("/user/id").asText()); assertFalse(result.path("token").asText().isBlank());
                 assertEquals(a.id, tokens.decode(result.path("token").asText()).getSubject()); assertEquals(before, personalState());
             }
+            case "RENT1-FORGOT" -> {
+                if (a.role.equals("USER")) { awaitDeliveries(sentBefore + 1); assertNotNull(after.passwordResetHash); }
+                else { assertEquals(before, personalState()); assertEquals(sentBefore, sender.deliveries); }
+                assertEquals(a.tokenVersion, after.tokenVersion, "asking for a code must not sign anyone out");
+            }
+            case "RENT1-RESET" -> { assertTrue(encoder.matches(NEXT_PASSWORD, after.passwordHash)); assertNull(after.passwordResetHash); assertRevoked(oldToken); }
             case "API-054" -> { assertEquals(a.tokenVersion + 1, after.tokenVersion); assertRevoked(oldToken); }
             case "API-056" -> {
                 Account registered = accounts.findByEmail(registeredEmail).orElseThrow();

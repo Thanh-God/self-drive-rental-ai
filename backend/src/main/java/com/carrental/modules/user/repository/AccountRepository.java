@@ -10,4 +10,7 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Account e where e.id = :id")
     java.util.Optional<Account> lock(@Param("id") String id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Account e where e.email = :email")
+    java.util.Optional<Account> lockByEmail(@Param("email") String email);
 }

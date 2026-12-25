@@ -14,6 +14,11 @@ record SmtpEmailOtpSender(JavaMailSender mail, String from, String fromName) imp
             + EmailVerificationService.OTP_TTL.toMinutes() + " phút.\nNếu bạn không đăng ký, hãy bỏ qua email này.");
     }
 
+    @Override public void sendPasswordReset(String recipient, String code) {
+        sendText(recipient, "Đặt lại mật khẩu KDrive", "Mã đặt lại mật khẩu của bạn là " + code + ". Mã có hiệu lực trong "
+            + PasswordResetService.CODE_TTL.toMinutes() + " phút.\nKhông đưa mã này cho người khác. Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu vẫn như cũ.");
+    }
+
     public void sendText(String recipient, String subject, String body) {
         try {
             var message = mail.createMimeMessage();

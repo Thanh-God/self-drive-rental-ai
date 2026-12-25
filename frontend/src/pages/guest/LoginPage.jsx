@@ -53,6 +53,9 @@ export default function LoginPage() {
       {location.state?.registered ? (
         <p role="status" className="notice mt-4">Đã đăng ký tài khoản. Vui lòng đăng nhập.</p>
       ) : null}
+      {location.state?.passwordReset ? (
+        <p role="status" className="notice mt-4">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
+      ) : null}
       <form onSubmit={onSubmit}>
         {error ? <p role="alert" className="notice notice-error">{error}</p> : null}
         <Field label="Email">
@@ -63,6 +66,7 @@ export default function LoginPage() {
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
+      <p><Link to="/forgot-password" className="text-link">Quên mật khẩu?</Link></p>
       <p>Chưa có tài khoản? <Link to="/register" className="text-link">Đăng ký</Link></p>
     </AuthPage>
   );

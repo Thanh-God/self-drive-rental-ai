@@ -18,7 +18,7 @@ Chạy tại thư mục gốc dự án.
 | Test giao diện | `npm test`, `npm run lint` tại `frontend/` | `fail 0`, lint không báo gì |
 
 - **Dữ liệu thử:** cơ sở dữ liệu H2 mới tinh cho mỗi bản, có 4 tài khoản mẫu và 3 xe. Khi `--serve`, tài khoản nằm ở `.runtime/verify/<giờ chạy>/1/accounts.txt`.
-- **Ba bản chạy lần lượt:** bản cơ bản (`core`, `pages`, `oneway`) tắt cọc và ảnh xe; hai bản đủ (`deposit`, `swap`, `late` và `noshow`) bật cả hai. Bản tạm có đồng hồ chỉnh được (`VerifyClock.java`), không nằm trong sản phẩm.
+- **Ba bản chạy lần lượt:** bản cơ bản (`core`, `account`, `pages`, `oneway`) tắt cọc và ảnh xe; hai bản đủ (`deposit`, `swap`, `late` và `noshow`) bật cả hai. Bản tạm có đồng hồ chỉnh được (`VerifyClock.java`), không nằm trong sản phẩm.
 - **Website đang bật:** tắt trước khi chạy, vì bước dựng ghi đè file jar website đang dùng; bộ kiểm tự dừng và báo nếu gặp.
 - **Không được đụng:** MySQL website (cổng 33385), file `.env*`, dịch vụ ở cổng 8080/5173. Bộ kiểm tự đặt mọi biến môi trường nên không đọc các mục này.
 - **Cần sẵn:** JDK 21 (`KDRIVE_JAVA_HOME`), Playwright (`KDRIVE_PLAYWRIGHT`), thư viện Maven và npm đã tải.
@@ -31,6 +31,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 
 | Chức năng | Tên hay gọi | Cách đi tới | Vai trò | Code chính | Dấu hiệu chạy đúng | Kiểm |
 |---|---|---|---|---|---|---|
+| Đăng ký, xác thực email, quên mật khẩu | "đăng nhập không được" | `/login` → Quên mật khẩu? | Khách | `pages/guest/ForgotPasswordPage.jsx`, `bk/auth/service/PasswordResetService.java` | mật khẩu cũ bị từ chối, phiên cũ hết hiệu lực; email lạ hiện y như email thật | account |
 | Tìm xe, báo giá, đặt | "đặt xe", "chỗ chọn ngày" | `/vehicles` → xe → Kiểm tra giá & lịch | Khách | `api/ApiScreens.jsx`, `bk/booking/service/BookingService.java` | đúng số ngày × giá; đơn "Chờ xác nhận"; xe hết rảnh | core |
 | GPLX và ảnh | "bằng lái" | `/user/profile?tab=license` | Khách | `components/user/LicensePhotos.jsx`, `bk/user/service/LicenseService.java` | có nút "Xem hai mặt GPLX" | core |
 | Duyệt đơn | "hàng đợi" | `/staff/queue` → đơn; ảnh GPLX ở tab Giao–nhận & GPLX | Nhân viên nhận | `bk/operation/service/` | đơn "Đã xác nhận", có hợp đồng | core |
@@ -56,7 +57,8 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 | Luồng | File | Kiểm tra điều gì |
 |---|---|---|
 | core | `scripts/verify/flow-core.cjs` | Bấm trên màn hình thật từ khai GPLX đến hóa đơn; đọc lại trạng thái, tiền, lịch xe; người lạ và chi nhánh khác không xem được đơn |
-| pages | `scripts/verify/flow-pages.cjs` | 26 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn |
+| account | `scripts/verify/flow-account.cjs` | Đăng ký, nhập mã xác thực, quên mật khẩu, mã sai, đăng nhập lại; mã lấy từ nhật ký của bản tạm |
+| pages | `scripts/verify/flow-pages.cjs` | 27 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn |
 | deposit | `scripts/verify/flow-deposit.cjs` | Cọc QR chuyển làm hai lần, chuyển thiếu thì chưa xác nhận; khách hủy sớm được hoàn đủ và xe rảnh lại |
 | swap | `scripts/verify/flow-swap.cjs` | Xe bảo trì, khách đồng ý xe khác, hợp đồng phát hành lại; cửa hàng hủy thì hoàn đủ cọc |
 | late | `scripts/verify/flow-late.cjs` | Ảnh xe và phản hồi của khách, trả muộn 2 ngày, thu khoản trễ, hồ sơ hư hỏng đến khi đóng, hóa đơn |
@@ -72,7 +74,7 @@ Bước dùng chung nằm ở `scripts/verify/steps.cjs`. Thêm chức năng th�
 | `EndpointAuthorizationMatrixTest` | API mới quên khai báo quyền | Máy chặn |
 | Flyway + Hibernate `validate` | bảng lệch với code | Máy chặn |
 | `scripts/verify/test_run.py`, `test_mysql_tests.py` | bộ kiểm lỡ dùng dữ liệu hoặc khóa thật; test cần MySQL bị bỏ quên | Máy chặn |
-| `.github/workflows/tests.yml` | mỗi lần push: test backend, test trên MySQL, test giao diện, cả 7 luồng trình duyệt | Máy chặn |
+| `.github/workflows/tests.yml` | mỗi lần push: test backend, test trên MySQL, test giao diện, cả 8 luồng trình duyệt | Máy chặn |
 | Hook commit/push local | nội dung commit sai quy định | Máy chặn |
 
 ## Chưa kiểm được

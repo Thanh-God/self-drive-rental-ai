@@ -13,6 +13,8 @@ test("API session preserves email verification and has authenticated verificatio
   assert.match(auth, /post\("\/auth\/email\/verify", \{ code \}\)/);
   assert.match(auth, /post\("\/auth\/email\/resend"\)/);
   assert.match(context, /emailVerified: nextUser\.emailVerified === true/);
+  // A forgotten password is handled signed out: no stored token may be attached or judged expired.
+  for (const path of ["forgot", "reset"]) assert.match(client, new RegExp(`AUTH_SKIP_PATHS = \\[[^\\]]*/auth/password/${path}`));
   assert.doesNotMatch(client, /AUTH_SKIP_PATHS = \[[^\]]*email\/verify/);
 });
 

@@ -82,7 +82,7 @@ public class EmailVerificationService implements com.carrental.security.Verified
             clearOtp(account);
             throw DomainException.bad("Mã xác thực không còn hiệu lực. Vui lòng gửi lại mã.");
         }
-        if (!MessageDigest.isEqual(account.emailOtpHash.getBytes(StandardCharsets.US_ASCII), hash(account, code).getBytes(StandardCharsets.US_ASCII))) {
+        if (!MessageDigest.isEqual(account.emailOtpHash.getBytes(StandardCharsets.US_ASCII), hash(secret, DOMAIN, account.id, code).getBytes(StandardCharsets.US_ASCII))) {
             account.emailOtpAttempts++;
             if (account.emailOtpAttempts >= MAX_ATTEMPTS) clearOtp(account);
             throw DomainException.bad("Mã xác thực không đúng.");
@@ -101,8 +101,8 @@ public class EmailVerificationService implements com.carrental.security.Verified
         // A resend must invalidate the previous code even if the random draw repeats it.
         do {
             code = String.format("%06d", random.nextInt(1_000_000));
-        } while (hash(account, code).equals(account.emailOtpHash));
-        account.emailOtpHash = hash(account, code);
+        } while (hash(secret, DOMAIN, account.id, code).equals(account.emailOtpHash));
+        account.emailOtpHash = hash(secret, DOMAIN, account.id, code);
         account.emailOtpExpiresAt = now.plus(OTP_TTL);
         account.emailOtpAttempts = 0;
         account.emailOtpSentAt = now;
@@ -114,12 +114,13 @@ public class EmailVerificationService implements com.carrental.security.Verified
         }
     }
 
-    private String hash(Account account, String code) {
+    /** The domain keeps codes of different purposes apart even when their digits are equal. */
+    static String hash(byte[] secret, byte[] domain, String accountId, String code) {
         try {
             Mac mac = Mac.getInstance(HMAC_ALGORITHM);
             mac.init(new SecretKeySpec(secret, HMAC_ALGORITHM));
-            mac.update(DOMAIN);
-            mac.update(account.id.getBytes(StandardCharsets.UTF_8));
+            mac.update(domain);
+            mac.update(accountId.getBytes(StandardCharsets.UTF_8));
             mac.update((byte) ':');
             mac.update(code.getBytes(StandardCharsets.US_ASCII));
             return HexFormat.of().formatHex(mac.doFinal());

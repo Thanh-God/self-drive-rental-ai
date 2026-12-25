@@ -5,7 +5,7 @@ import { shouldClearUnauthorizedSession } from "../utils/requestGeneration";
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
 
-const AUTH_SKIP_PATHS = ["/auth/login", "/auth/register"];
+const AUTH_SKIP_PATHS = ["/auth/login", "/auth/register", "/auth/password/forgot", "/auth/password/reset"];
 
 let onUnauthorized = null;
 let onForbidden = null;

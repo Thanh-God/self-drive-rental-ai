@@ -62,7 +62,12 @@ public class AccountService {
   Account a=repo.lock(actor.id()).orElseThrow(DomainException::missing);
   if(!passwords.matches(current,a.passwordHash))throw DomainException.bad("Mật khẩu hiện tại không đúng.");
   if(passwords.matches(next,a.passwordHash))throw DomainException.bad("Mật khẩu mới phải khác mật khẩu cũ.");
-  a.passwordHash=passwords.encode(next);a.tokenVersion++;
+  setPassword(a,next);
+ }
+ /** The caller holds the row lock. Every session ends, and a reset code still on its way stops working. */
+ public void setPassword(Account a,String next){
+  com.carrental.security.PasswordPolicy.validate(next);
+  a.passwordHash=passwords.encode(next);a.tokenVersion++;a.clearPasswordReset();
  }
  public List<Profile> list(Actor actor){actor.require("ADMIN");return repo.findAll().stream().map(this::view).toList();}
  @Transactional public Profile staff(Actor actor,String email,String name,String password){

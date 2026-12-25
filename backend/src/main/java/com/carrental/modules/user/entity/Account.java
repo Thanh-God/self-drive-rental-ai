@@ -22,4 +22,14 @@ public class Account {
     public Instant emailOtpExpiresAt;
     public int emailOtpAttempts;
     public Instant emailOtpSentAt;
+    public String passwordResetHash;
+    public Instant passwordResetExpiresAt;
+    public int passwordResetAttempts;
+    public Instant passwordResetSentAt;
+
+    public void clearPasswordReset() {
+        passwordResetHash = null;
+        passwordResetExpiresAt = null;
+        passwordResetAttempts = 0;
+    }
 }

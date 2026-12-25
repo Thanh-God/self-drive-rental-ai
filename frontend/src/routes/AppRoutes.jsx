@@ -13,6 +13,7 @@ import UserLayout from "../layouts/UserLayout";
 import HomePage from "../pages/guest/HomePage";
 import LoginPage from "../pages/guest/LoginPage";
 import RegisterPage from "../pages/guest/RegisterPage";
+import ForgotPasswordPage from "../pages/guest/ForgotPasswordPage";
 import VerifyEmailPage from "../pages/user/VerifyEmailPage";
 import AccountsPage from "../pages/admin/AccountsPage";
 import CatalogPage from "../pages/admin/CatalogPage";
@@ -105,6 +106,7 @@ export default function AppRoutes() {
           path="/register"
           element={DEMO_MODE ? <DemoAccess register /> : <RegisterPage />}
         />
+        {!DEMO_MODE && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
         {!DEMO_MODE && <Route path="/verify-email" element={<ProtectedRoute roles={[ROLES.USER]}><VerifyEmailPage /></ProtectedRoute>} />}
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route path="*" element={<NotFoundPage />} />

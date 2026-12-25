@@ -31,6 +31,14 @@ export async function resendEmailCode() {
   await apiClient.post("/auth/email/resend");
 }
 
+export async function requestPasswordCode(email) {
+  await apiClient.post("/auth/password/forgot", { email });
+}
+
+export async function resetPassword({ email, code, password }) {
+  await apiClient.post("/auth/password/reset", { email, code, password });
+}
+
 export async function logoutRequest(token = getStoredToken()) {
   try {
     await apiClient.post(

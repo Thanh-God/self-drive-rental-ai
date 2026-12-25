@@ -11,7 +11,7 @@ import java.util.List;
 @Configuration public class SecurityConfig {
  @Bean SecurityFilterChain security(HttpSecurity http,TokenFilter filter)throws Exception{
   return http.csrf(c->c.disable()).cors(c->{}).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-   .authorizeHttpRequests(a->a.requestMatchers("/api/v1/auth/login","/api/v1/auth/register","/api/v1/health").permitAll()
+   .authorizeHttpRequests(a->a.requestMatchers("/api/v1/auth/login","/api/v1/auth/register","/api/v1/auth/password/forgot","/api/v1/auth/password/reset","/api/v1/health").permitAll()
     // NV3 (user decision 21/12/2026): condition photos need a signed-in user, unlike the rest of the vehicle catalogue.
     .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/vehicles/*/condition","/api/v1/vehicles/*/condition/*","/api/v1/vehicles/*/maintenance-impact").authenticated()
     .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/vehicles/**","/api/v1/branches","/api/v1/branch-routes","/api/v1/payments/vnpay/ipn").permitAll()
