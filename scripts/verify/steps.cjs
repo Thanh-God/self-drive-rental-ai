@@ -10,7 +10,7 @@ async function start(browser) {
   await login(user, 'user'); await login(staff, 'dn');
   const [userToken, staffToken, otherStaff, adminToken] = await Promise.all(['user', 'dn', 'hn', 'admin'].map(tokenOf));
   const booking = async id => (await call(userToken, `/bookings/${id}`)).body.booking;
-  const free = async (car, from, to) => (await call(null, `/vehicles/search?pickupDate=${from}&returnDate=${to}&pickupBranchId=dn&returnBranchId=dn`)).body.items.some(x => x.vehicle.id === car);
+  const free = async (car, from, to, branch = 'dn') => (await call(null, `/vehicles/search?pickupDate=${from}&returnDate=${to}&pickupBranchId=${branch}&returnBranchId=${branch}`)).body.items.some(x => x.vehicle.id === car);
   return { user, staff, userToken, staffToken, otherStaff, adminToken, booking, free };
 }
 /** The customer declares a licence and its two photos; a licence left by an earlier flow is kept. */
@@ -27,12 +27,12 @@ async function licence({ user, userToken }) {
   await photos.getByRole('button', { name: 'Lưu hai mặt ảnh GPLX' }).click();
   await photos.getByRole('button', { name: 'Xem hai mặt GPLX' }).waitFor();
 }
-/** Quote and request at Đà Nẵng. `seen(quote)` may check the quote first. Returns the booking id. */
-async function request({ user }, car, from, to, seen) {
+/** Quote and request, picked up at Đà Nẵng and returned at `back`. `seen(quote)` may check the quote first. Returns the booking id. */
+async function request({ user }, car, from, to, seen, back = 'dn') {
   await user.goto(`${web}/vehicles/${car}`); await user.getByRole('link', { name: 'Kiểm tra giá & lịch' }).or(user.getByRole('button', { name: 'Kiểm tra giá & lịch' })).click();
   const trip = user.getByRole('form', { name: 'Chuyến đi thuê xe' });
   await trip.getByLabel('Ngày nhận').fill(from); await trip.getByLabel('Ngày trả').fill(to);
-  await trip.getByLabel('Chi nhánh nhận xe').selectOption('dn'); await trip.getByLabel('Chi nhánh trả xe').selectOption('dn');
+  await trip.getByLabel('Chi nhánh nhận xe').selectOption('dn'); await trip.getByLabel('Chi nhánh trả xe').selectOption(back);
   await trip.getByRole('button', { name: 'Kiểm tra lịch & báo giá' }).click();
   const quote = user.getByRole('region', { name: 'Báo giá chuyến đi' }); await quote.waitFor();
   if (seen) await seen(quote);

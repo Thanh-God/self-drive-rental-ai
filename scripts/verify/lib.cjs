@@ -45,5 +45,7 @@ async function run(name, body) {
 }
 /** Moves the backend of the throwaway copy to the same time `days` later. The browser keeps the real date. */
 const jump = days => fs.writeFileSync(clock, String(days));
+/** The same for one page, for screens that offer an action by the browser's own date. Reload afterwards. */
+const jumpPage = (page, days) => page.clock.setSystemTime(Date.now() + days * 864e5);
 const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
-module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump };
+module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump, jumpPage };

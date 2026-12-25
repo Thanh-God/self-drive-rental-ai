@@ -1,7 +1,7 @@
 """Start KDrive on a throwaway H2 database, drive it in a real browser, then stop it.
 
     python scripts/verify/run.py                 build, run every flow, stop
-    python scripts/verify/run.py --flow core     one flow only (core, pages, deposit, swap, late)
+    python scripts/verify/run.py --flow core     one flow only (core, pages, oneway, deposit, swap, late, noshow)
     python scripts/verify/run.py --serve         build and keep running, for looking around by hand
                                                  (add --flow late for the copy with deposit and photos on)
     python scripts/verify/run.py --stop          stop the copy started with --serve (Ctrl+C works too)
@@ -27,9 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
-FLOWS = {"core": "flow-core.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs"}
-# Flows of one group share a running copy; every group starts on a new database. "late" moves the clock, so it comes last.
-GROUPS = {"cơ bản": ("core", "pages"), "có cọc và ảnh xe": ("deposit", "swap", "late")}
+FLOWS = {"core": "flow-core.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs",
+         "noshow": "flow-noshow.cjs", "oneway": "flow-oneway.cjs"}
+# Flows of one group share a running copy; every group starts on a new database. A flow that moves the clock comes last in its group.
+GROUPS = {"cơ bản": ("core", "pages", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "late"), "có cọc, khách không đến": ("noshow",)}
 STOPPED = "bị dừng giữa chừng"
 FULL = {"DEPOSIT_ENABLED": "true", "DEPOSIT_METHOD": "DEMO_QR_MANUAL", "CONDITION_PHOTOS_REQUIRED": "true"}
 # Only what programs need to start. Anything else (DB_URL, API keys, mail passwords) must not reach the test copy.
