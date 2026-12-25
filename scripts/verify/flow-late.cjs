@@ -46,8 +46,11 @@ run('late', async browser => {
   check('trang khác của nhân viên vẫn hiện báo sự cố', ['Xe hỏng kỹ thuật: ', 'Km 5 đèo Hải Vân', 'Khách mẫu'].map((t => n => t.includes(n))(await alerts.innerText())), [true, true, true]);
   check('chi nhánh không liên quan không thấy', [await waiting(staffToken), await waiting(s.otherStaff)], [1, 0]); await shot(staff, 'bao-su-co-nhan-vien');
   await staff.setViewportSize({ width: 375, height: 812 }); check('khung báo sự cố không tràn trên điện thoại', await alerts.evaluate(box => box.scrollWidth <= box.clientWidth), true); await shot(staff, 'bao-su-co-dien-thoai'); await staff.setViewportSize({ width: 1366, height: 900 });
+  await admin.goto(`${web}/admin`); const overview = admin.getByRole('region', { name: 'Khách báo sự cố' }); await overview.waitFor(); await shot(admin, 'bao-su-co-quan-tri');
+  await overview.getByRole('link', { name: 'Mở đơn' }).click(); await admin.getByRole('tab', { name: 'Sự cố', selected: true }).waitFor(); check('quản trị thấy báo sự cố và mở được đơn', admin.url().includes(`/admin/bookings/${id}`), true);
   await alerts.getByRole('link', { name: 'Mở đơn' }).click(); await staff.getByRole('tab', { name: 'Sự cố', selected: true }).waitFor(); await staff.getByRole('heading', { name: /Xe hỏng kỹ thuật/ }).waitFor();
   await alerts.getByRole('button', { name: 'Đã liên hệ khách' }).click(); await alerts.waitFor({ state: 'detached' });
+  await admin.goto(`${web}/admin/vehicles`); await admin.getByRole('heading', { level: 1 }).waitFor(); await admin.waitForLoadState('networkidle'); check('nhân viên đã liên hệ thì quản trị cũng hết nhắc', await overview.count(), 0);
   const cases = async () => (await call(staffToken, `/incidents?bookingId=${id}`)).body, broken = (await cases())[0];
   check('báo cáo của khách lưu đúng loại và nơi xảy ra', [broken.kind, broken.cause, broken.description.startsWith('Nơi xảy ra: Km 5 đèo Hải Vân')], ['DAMAGE', 'BREAKDOWN', true]);
   check('đã liên hệ khách: hết nhắc, hồ sơ vẫn mở', [await waiting(staffToken), broken.status], [0, 'OPEN']);

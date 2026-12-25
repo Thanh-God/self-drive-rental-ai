@@ -32,7 +32,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-/** INCIDENT-2: staff of both branches see what a customer reported until someone calls the customer or assesses the case. */
+/** INCIDENT-2: staff of both branches and Admin see what a customer reported until someone calls the customer or assesses the case. */
 @SpringBootTest(properties = {"app.jwt-secret=extension-test-secret-at-least-32-bytes-long", "app.seed-enabled=true",
     "app.seed-password=ExtensionTestOnly123!", "app.deposit-enabled=false", "app.payment-reconcile-ms=86400000",
     "app.contract-acceptance-enabled=true", "app.rental-balance-enabled=true", "app.return-policy-enabled=true", "app.condition-photos-required=false", "app.vehicle-documents-required=true",
@@ -140,14 +140,13 @@ class IncidentAlertHttpTest {
         assertEquals(List.of(booking, "ACCIDENT", "2026-10-27T03:00:00Z", "Km 5 đèo Hải Vân, máy nóng"),
             List.of(body.at("/0/bookingId").asText(), body.at("/0/kind").asText(), body.at("/0/reportedAt").asText(), body.at("/0/description").asText()));
         for (String field : List.of("customerName", "vehicleName", "pickupName", "returnName")) assertFalse(body.at("/0/" + field).asText().isBlank(), field);
-        for (String who : List.of("demo-user", "demo-admin")) {
-            assertEquals(403, send(get("/api/v1/incidents/waiting"), who)); assertEquals(403, contact(id, 0, who));
-        }
+        assertEquals(403, send(get("/api/v1/incidents/waiting"), "demo-user")); assertEquals(403, contact(id, 0, "demo-user"));
+        assertEquals(List.of(id), waiting("demo-admin"), "Admin sees every branch");
         assertEquals(409, contact(id, 9, "demo-staff-hn")); assertEquals(List.of(id), waiting("demo-staff-hn"));
         assertEquals(200, contact(id, 0, "demo-staff-hn"), String.valueOf(body));
         assertEquals("OPEN", body.path("status").asText(), "calling the customer decides nothing about the case");
-        for (String who : List.of("demo-staff-dn", "demo-staff-hn")) assertEquals(List.of(), waiting(who), who);
-        assertEquals(409, contact(id, 0, "demo-staff-dn")); assertTrue(body.path("message").asText().contains("Đã có nhân viên"));
+        for (String who : List.of("demo-staff-dn", "demo-staff-hn", "demo-admin")) assertEquals(List.of(), waiting(who), who);
+        assertEquals(409, contact(id, 0, "demo-staff-dn")); assertTrue(body.path("message").asText().contains("Đã có người"));
         assertEquals(1, jdbc.queryForObject("select count(*) from incident_events where case_id=? and action='CONTACTED' and actor_id='demo-staff-hn'", Integer.class, id));
     }
 
@@ -158,6 +157,13 @@ class IncidentAlertHttpTest {
         jdbc.update("delete from staff_branches where user_id='demo-staff-dn'");
         try { assertEquals(List.of(), waiting("demo-staff-dn"), "staff without a branch"); }
         finally { jdbc.update("insert into staff_branches(user_id,branch_id) values('demo-staff-dn','dn')"); }
+    }
+
+    @Test void adminCanCallTheCustomerWhenTheBranchHasNot() throws Exception {
+        String id = report(trip("dn"), "ACCIDENT", "demo-user");
+        assertEquals(200, contact(id, 0, "demo-admin"), String.valueOf(body)); assertEquals("OPEN", body.path("status").asText());
+        assertEquals(List.of(), waiting("demo-staff-dn")); assertEquals(409, contact(id, 0, "demo-staff-dn"));
+        assertEquals("demo-admin", jdbc.queryForObject("select actor_id from incident_events where case_id=? and action='CONTACTED'", String.class, id));
     }
 
     @Test void onlyCustomerReportsStillOpenAreListedNewestFirst() throws Exception {

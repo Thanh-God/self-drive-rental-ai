@@ -9,10 +9,10 @@ const EVERY_MS = 60_000;
 const places = ({ pickupName, returnName }) => pickupName === returnName ? `Nhận và trả tại ${pickupName}` : `Nhận tại ${pickupName}, trả tại ${returnName}`;
 
 /**
- * Incidents customers reported and no one has called about yet, on every staff page. Checked again each minute while the
- * tab is in view and when staff come back to it. A failed check keeps the reports already shown and says so.
+ * Incidents customers reported and no one has called about yet, on every staff page (their branches) and admin page (all branches). Checked again each minute while the
+ * tab is in view and when the reader comes back to it. A failed check keeps the reports already shown and says so.
  */
-export default function IncidentAlerts() {
+export default function IncidentAlerts({ area = "staff" }) {
   const [items, setItems] = useState([]);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +65,7 @@ export default function IncidentAlerts() {
                   <p className="incident-alerts-text">{item.description}</p>
                 </div>
                 <div className="incident-alerts-actions">
-                  <Link className="btn-secondary" to={`/staff/bookings/${encodeURIComponent(item.bookingId)}?tab=incidents`}>Mở đơn</Link>
+                  <Link className="btn-secondary" to={`/${area}/bookings/${encodeURIComponent(item.bookingId)}?tab=incidents`}>Mở đơn</Link>
                   <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => contacted(item)}>{busy === item.id ? "Đang ghi…" : "Đã liên hệ khách"}</button>
                 </div>
               </li>

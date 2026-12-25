@@ -43,12 +43,12 @@ function take(url, method) {
   return request;
 }
 
-async function mount() {
+async function mount(props) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   roots.add(root);
-  await act(async () => root.render(createElement(MemoryRouter, null, createElement(IncidentAlerts))));
+  await act(async () => root.render(createElement(MemoryRouter, null, createElement(IncidentAlerts, props))));
   return container;
 }
 
@@ -131,6 +131,11 @@ test("a report names the car, customer, time and branches and opens the booking 
   for (const text of ["Khách vừa báo sự cố", "Xe hỏng kỹ thuật: Toyota Vios", "Khách mẫu, báo lúc 10:00 25/12/2026", "Nhận tại Đà Nẵng, trả tại Hà Nội", "Km 5 đèo Hải Vân"]) assert.ok(c.textContent.includes(text), text);
   assert.equal(c.querySelector("a").getAttribute("href"), "/staff/bookings/b-a?tab=incidents");
   assert.equal(c.querySelector('[aria-live="polite"]').contains(c.querySelector("section")), true, "screen readers hear a new report");
+});
+
+test("Admin opens the booking in the admin area", async () => {
+  const c = await mount({ area: "admin" }); await answer([item("a")]);
+  assert.equal(c.querySelector("a").getAttribute("href"), "/admin/bookings/b-a?tab=incidents");
 });
 
 test("nothing is shown without reports, and coming back to the tab checks again", async () => {

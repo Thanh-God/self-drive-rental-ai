@@ -227,9 +227,9 @@ class EndpointAuthorizationMatrixTest {
         r("API-109", "GET", "/incidents/my-claims", "/incidents/my-claims", "owned compensation claims", "401 401 200 200 200 403 403 403 403"),
         r("API-110", "POST", "/incidents/{id}/claim-payment", "/incidents/{id}/claim-payment", "CLAIMED compensation; full customer payment", "401 401 403 403 403 200 200 404 200"),
         r("API-111", "POST", "/incidents/{id}/resend-claim", "/incidents/{id}/resend-claim", "claim with no successful email", "401 401 403 403 403 200 200 404 200"),
-        // INCIDENT-2 (25/12/2026): what customers reported and no one has called about; staff of the two branches only.
-        r("INCIDENT2-LIST", "GET", "/incidents/waiting", "/incidents/waiting", "customer report on COMPLETED dn->hn", "401 401 403 403 403 200 200 200 403"),
-        r("INCIDENT2-CONTACT", "POST", "/incidents/{id}/contacted", "/incidents/{id}/contacted", "same", "401 401 403 403 403 200 200 404 403")
+        // INCIDENT-2 (25/12/2026): what customers reported and no one has called about; staff of the two branches and Admin.
+        r("INCIDENT2-LIST", "GET", "/incidents/waiting", "/incidents/waiting", "customer report on COMPLETED dn->hn", "401 401 403 403 403 200 200 200 200"),
+        r("INCIDENT2-CONTACT", "POST", "/incidents/{id}/contacted", "/incidents/{id}/contacted", "same", "401 401 403 403 403 200 200 404 200")
     );
     // NV3 (21/12/2026): condition photos. Each case builds its own car/booking (own parameterized test below).
     static final List<Row> B6 = List.of(
@@ -764,7 +764,7 @@ class EndpointAuthorizationMatrixTest {
             assertEquals(1,count("select count(*) from incident_events where case_id=? and actor_id=? and action='CUSTOMER_PAID'",id,caller.id));
         }else if(c.row.id.equals("INCIDENT2-LIST")){
             boolean listed=java.util.stream.StreamSupport.stream(json.readTree(response.getContentAsByteArray()).spliterator(),false).anyMatch(item->id.equals(item.path("id").asText()));
-            assertEquals(Set.of(Who.SP,Who.SR).contains(c.who),listed);assertEquals(before,businessState());
+            assertEquals(Set.of(Who.SP,Who.SR,Who.ADMIN).contains(c.who),listed);assertEquals(before,businessState());
         }else if(c.row.id.equals("INCIDENT2-CONTACT"))assertEquals(1,count("select count(*) from incident_events where case_id=? and actor_id=? and action='CONTACTED'",id,caller.id));
         else assertNotNull(jdbc.queryForObject("select claim_email_sent_at from incident_cases where id=?",Object.class,id));
     }
