@@ -26,6 +26,14 @@ run('deposit', async browser => {
   check('đủ cọc thì đơn được xác nhận và xe bị giữ', [(await booking()).status, await s.free(CAR, day(3), day(5))], ['CONFIRMED', false]);
   await mails.arrived('Đơn thuê đã được xác nhận');
 
+  // The customer moves the agreed hours; staff sees them, dates and money stay.
+  check('giờ hẹn lúc đặt được giữ', [(await booking()).pickupTime, (await booking()).returnTime], ['18:00', '18:00']);
+  await user.reload(); await user.getByRole('button', { name: 'Đổi giờ hẹn' }).click(); const hours = user.getByRole('form', { name: 'Đổi giờ hẹn' });
+  await hours.getByLabel('Giờ nhận xe').selectOption('09:30'); await shot(user, 'gio-hen'); await hours.getByRole('button', { name: 'Lưu giờ hẹn' }).click(); await hours.waitFor({ state: 'detached' });
+  const moved = await booking(); check('đổi giờ không đổi ngày và tiền', [moved.pickupTime, moved.returnTime, moved.startAt.slice(0, 13), moved.total, moved.status], ['09:30', '18:00', `${day(2)}T17`, TOTAL, 'CONFIRMED']);
+  await staff.goto(`${web}/staff/handover`); const row = staff.locator('article', { hasText: id }); await row.waitFor(); await shot(staff, 'gio-hen-nhan-vien');
+  check('nhân viên thấy giờ hẹn mới', /Nhận: 09:30\. Trả: 18:00/.test(await row.innerText()), true);
+
   // 3. The customer cancels more than 24 hours before pickup: the whole deposit is to be paid back.
   await user.reload(); await user.getByLabel('Yêu cầu xử lý').selectOption('CANCELLED'); await user.getByLabel('Lý do').fill('Đổi kế hoạch');
   await user.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(); await user.getByLabel('Yêu cầu xử lý').waitFor({ state: 'detached' });

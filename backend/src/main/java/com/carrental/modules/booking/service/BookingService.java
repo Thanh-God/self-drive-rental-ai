@@ -98,7 +98,11 @@ public class BookingService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void storeConditionSet(Booking b, String json) { b.conditionSet = json; repo.flush(); }
 
-    public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted) {
+    public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
+                        String pickupTime, String returnTime) {
+        public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted) {
+            this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, returnPolicyVersion, returnPolicyAccepted, null, null);
+        }
         public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate) {
             this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, null, null);
         }
@@ -122,7 +126,13 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        java.util.Map<String, Object> vehicleSwap,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       java.util.Map<String, Object> extension) {}
+                       java.util.Map<String, Object> extension,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       String pickupTime,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       String returnTime) {}
+
+    public record Appointment(long version, String pickupTime, String returnTime) {}
 
     public record ScheduleWarnings(Instant checkedAt, List<ScheduleRiskPolicy.Risk> items) {}
 
@@ -170,7 +180,7 @@ public class BookingService {
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), returnPolicies.assessment(b.returnAssessment), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
-            ExtensionPolicy.view(b, now)
+            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime
         );
     }
 
@@ -358,6 +368,12 @@ public class BookingService {
         b.dailyPrice = v.dailyPrice;
         b.rentalTotal = RentalTerms.rent(b.dailyPrice, b.rentalDays);
         b.total = RentalTerms.total(b.rentalTotal, b.oneWayFee);
+        if (calendar) {
+            b.pickupTime = AppointmentPolicy.pickupSlot(i.pickupTime(), i.pickupDate(), now);
+            b.returnTime = AppointmentPolicy.slot(i.returnTime());
+        } else if (i.pickupTime() != null || i.returnTime() != null) {
+            throw DomainException.bad("Giờ hẹn chỉ dùng khi thuê theo ngày.");
+        }
         b.customerName = accounts.profile(a.id()).fullName();
         b.vehicleName = v.name;
         b.status = "PENDING";
@@ -797,6 +813,25 @@ public class BookingService {
         rentalBalances.refund(actor, b, input);
         repo.flush();
         return view(b, null, null, clock.instant(), true);
+    }
+
+    /** RENT-3: the customer changes when they plan to come; dates, money and status stay as they are. */
+    @Transactional
+    public View changeAppointment(Actor customer, String id, Appointment input) {
+        customer.require("USER");
+        var b = lockDepositBooking(id);
+        if (!b.userId.equals(customer.id())) throw DomainException.missing();
+        if (b.version != input.version()) throw DomainException.conflict("Đơn đã thay đổi. Vui lòng tải lại đơn.");
+        if (!AppointmentPolicy.open(b, effective(b), clock.instant()))
+            throw DomainException.conflict("Chỉ đổi giờ hẹn trước ngày nhận xe. Vui lòng liên hệ chi nhánh.");
+        String pickup = AppointmentPolicy.slot(input.pickupTime()), back = AppointmentPolicy.slot(input.returnTime());
+        if (Objects.equals(pickup, b.pickupTime) && Objects.equals(back, b.returnTime)) return view(b);
+        String change = "Khách đổi giờ hẹn: nhận " + AppointmentPolicy.describe(b.pickupTime) + " → " + AppointmentPolicy.describe(pickup)
+            + ", trả " + AppointmentPolicy.describe(b.returnTime) + " → " + AppointmentPolicy.describe(back) + ".";
+        b.pickupTime = pickup; b.returnTime = back;
+        repo.flush();
+        history(b, b.status, customer, change);
+        return view(b);
     }
 
     public Booking lockDepositBooking(String id) {

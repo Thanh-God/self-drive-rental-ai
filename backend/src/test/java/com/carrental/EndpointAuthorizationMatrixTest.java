@@ -149,6 +149,7 @@ class EndpointAuthorizationMatrixTest {
         r("API-059", "POST", "/bookings/quote", "/bookings/quote", "own vehicle dn->dn; calendar dates", "401 401 200 200 200 403 403 403 403"),
         r("API-061", "POST", "/bookings/{id}/actions", "/bookings/{b2}/actions", "PENDING dn->dn without deposit; REJECTED", "401 401 403 403 403 200 403 403 403"),
         r("API-063", "POST", "/bookings/{id}/contract/accept", "/bookings/{b2}/contract/accept", "CONFIRMED dn->hn with issued contract", "401 401 200 200 404 403 403 404 403"),
+        r("RENT3-APPOINTMENT", "POST", "/bookings/{id}/appointment", "/bookings/{b2}/appointment", "CONFIRMED dn->hn, three weeks before pickup", "401 401 200 200 404 403 403 403 403"),
         r("API-065", "POST", "/bookings/{id}/deposit/approve", "/bookings/{b2}/deposit/approve", "PENDING QR deposit not yet approved; photos approved", "401 401 403 403 403 200 403 403 403"),
         r("API-068", "POST", "/bookings/{id}/deposit/report", "/bookings/{b2}/deposit/report", "approved QR deposit before payment due", "401 401 403 200 404 403 403 403 403"),
         r("API-069", "POST", "/bookings/{id}/deposit/session", "/bookings/{b2}/deposit/session", "approved QR deposit dn->hn; QR creates no online session", "401 401 403 409 404 409 409 404 409"),
@@ -425,12 +426,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(144, actual.size()); assertEquals(144, declared.size());
+        assertEquals(145, actual.size()); assertEquals(145, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
-        assertEquals(57, B1.size()); assertEquals(27, B2.size()); assertEquals(36, B3.size());
+        assertEquals(57, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(144, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(145, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -896,7 +897,7 @@ class EndpointAuthorizationMatrixTest {
 
     // ---------------------------------------------------------------- TS1-B2
     static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
-    static final Set<String> BOOKING_ROWS = Set.of("TS6-PROPOSE", "TS6-DECIDE", "API-061", "API-063", "API-065", "API-068", "API-069", "API-070", "API-072",
+    static final Set<String> BOOKING_ROWS = Set.of("RENT3-APPOINTMENT", "TS6-PROPOSE", "TS6-DECIDE", "API-061", "API-063", "API-065", "API-068", "API-069", "API-070", "API-072",
         "API-074", "API-075", "API-076", "API-077", "API-079", "API-085", "API-086", "API-099");
     static final Set<String> APPROVED_PHOTOS = Set.of("API-065", "API-068", "API-069", "API-070");
     final java.util.concurrent.atomic.AtomicInteger b2Serial = new java.util.concurrent.atomic.AtomicInteger();
@@ -946,6 +947,11 @@ class EndpointAuthorizationMatrixTest {
             case "API-063" -> {
                 b = b2Booking(owner, "CONFIRMED", "dn", "hn", n); contracts.issue(b);
                 assertEquals(com.carrental.modules.contract.service.ContractTerms.VERSION, jdbc.queryForObject("select terms_version from contracts where booking_id=?", String.class, b.id));
+            }
+            case "RENT3-APPOINTMENT" -> {
+                b = b2Booking(owner, "CONFIRMED", "dn", "hn", n);
+                b.startAt = trip.atStartOfDay(VN).toInstant(); b.endAt = trip.plusDays(3).atStartOfDay(VN).toInstant().minusNanos(1000); b = bookings.saveAndFlush(b);
+                body.put("version", b.version); body.put("pickupTime", "09:30"); body.put("returnTime", "17:00");
             }
             case "API-065" -> { b = depositBooking(owner, n, "dn"); body.put("expectedVersion", version(b.id)); }
             case "API-068", "API-069", "API-070" -> {
@@ -1153,6 +1159,7 @@ class EndpointAuthorizationMatrixTest {
                 assertEquals(1, count("select count(*) from booking_status_history where booking_id=?", bid));
             }
             case "API-063" -> assertNotNull(jdbc.queryForObject("select accepted_at from contracts where booking_id=?", Object.class, bid));
+            case "RENT3-APPOINTMENT" -> { assertEquals("09:30", col(bid, "pickup_time")); assertEquals("17:00", col(bid, "return_time")); assertEquals("CONFIRMED", col(bid, "status")); }
             case "API-065" -> {
                 assertNotNull(col(bid, "deposit_approved_at")); assertEquals("PARTIAL", col(bid, "deposit_mode"));
                 assertEquals(1, count("select count(*) from payment_events where booking_id=? and kind='DEPOSIT_APPROVED_QR'", bid));

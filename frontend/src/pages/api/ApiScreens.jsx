@@ -15,6 +15,8 @@ import ContractDocument, { isNumberedContract } from "../../components/booking/C
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
 import BookingExtension from "../../components/booking/BookingExtension";
+import AppointmentTimes, { SlotField } from "../../components/booking/AppointmentTimes";
+import { NO_APPOINTMENT, appointmentLabel, slotsFor } from "../../utils/appointment";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
 import TripRoutePanel from "../../components/ai/TripRoutePanel";
 import TripPlanEntry from "../../components/booking/TripPlanEntry";
@@ -903,6 +905,9 @@ export function ApiNewBookingPage() {
   const [pickupChoice, setPickup] = useState(() => params.get("pickupBranchId"));
   // null follows pickup; an explicit empty value requires the customer to choose.
   const [dropoffChoice, setDropoff] = useState(() => params.get("returnBranchId"));
+  const [pickupTime, setPickupTime] = useState("");
+  const [returnTime, setReturnTime] = useState("");
+  const [now] = useState(() => Date.now());
   const [quoteValue, setQuote] = useState(null);
   const [quoteInput, setQuoteInput] = useState(null);
   const [error, setError] = useState("");
@@ -918,6 +923,7 @@ export function ApiNewBookingPage() {
   const normalized = vehicleRequest.data
     ? normalizeVehicle(vehicleRequest.data, null)
     : null;
+  const pickupSlots = slotsFor(start, now), pickupHour = pickupSlots.includes(pickupTime) ? pickupTime : "";
   const defaultPickup = vehicleRequest.data?.currentBranchId;
   const requestedPickup = pickupChoice ?? defaultPickup;
   const pickup = branches.some((branch) => branch.id === requestedPickup) ? requestedPickup : "";
@@ -1015,6 +1021,10 @@ export function ApiNewBookingPage() {
       setError("Bạn cần xác thực email trước khi gửi yêu cầu thuê.");
       return;
     }
+    if (!returnTime || (pickupSlots.length > 0 && !pickupHour)) {
+      setError("Hãy chọn giờ nhận và giờ trả xe.");
+      return;
+    }
     if (!quote || !accepted || busy || !readiness.canSubmit || (quote.returnPolicy && !returnPolicyAccepted)) return;
     if (inputChanged(getCurrentInput())) {
       setError("Thông tin đã thay đổi. Vui lòng kiểm tra lại báo giá.");
@@ -1032,6 +1042,8 @@ export function ApiNewBookingPage() {
       const booking = await createBooking({
         ...currentInput,
         expectedTotal: quote.total,
+        pickupTime: pickupHour,
+        returnTime,
         ...(quote.returnPolicy ? { returnPolicyVersion: quote.returnPolicy.version, returnPolicyAccepted } : {}),
       });
       navigate(`/user/bookings/${booking.id}`, {
@@ -1114,10 +1126,10 @@ export function ApiNewBookingPage() {
                 <p>{normalized.seats} chỗ, {normalized.transmission.toLocaleLowerCase("vi")}. {money(normalized.price)} một ngày.</p>
               </div>
               <dl>
-                {[["Nhận xe", start, pickup], ["Trả xe", end, dropoff]].map(([label, day, branchId]) => (
+                {[["Nhận xe", start, pickup, pickupHour], ["Trả xe", end, dropoff, returnTime]].map(([label, day, branchId, hour]) => (
                   <div key={label}>
                     <dt>{label}</dt>
-                    <dd><strong>{day ? dateOnly(day) : "Chưa chọn ngày"}</strong>{branches.find((branch) => branch.id === branchId)?.name || "Chưa chọn chi nhánh"}</dd>
+                    <dd><strong>{day ? dateOnly(day) : "Chưa chọn ngày"}</strong>{hour || NO_APPOINTMENT}<br />{branches.find((branch) => branch.id === branchId)?.name || "Chưa chọn chi nhánh"}</dd>
                   </div>
                 ))}
                 {quote ? <div><dt>Tổng báo giá</dt><dd><strong>{money(quote.total)}</strong>{quote.rentalDays} ngày thuê</dd></div> : null}
@@ -1151,6 +1163,9 @@ export function ApiNewBookingPage() {
                       }}
                     />
                   </Field>
+                  {/* Expected hours: they do not change the quote, so choosing them keeps it. */}
+                  <SlotField label="Giờ nhận xe" value={pickupHour} slots={pickupSlots} onChange={setPickupTime} required={pickupSlots.length > 0} disabled={submitting} />
+                  <SlotField label="Giờ trả xe" value={returnTime} onChange={setReturnTime} required disabled={submitting} />
                   <Field label="Chi nhánh nhận xe">
                     <select
                       required
@@ -1205,6 +1220,7 @@ export function ApiNewBookingPage() {
                     </select>
                   </Field>
                 </div>
+                <p className="text-sm text-muted">Giờ nhận và trả là giờ dự kiến để chi nhánh chuẩn bị, không làm thay đổi tiền thuê. Bạn đổi được trước ngày nhận xe.{pickupSlots.length ? "" : " Hôm nay đã hết khung giờ hẹn, hãy liên hệ chi nhánh trước khi đến."}</p>
                 {pickup && !dropoff && routes.length ? (
                   <Notice>Chưa có điểm trả hợp lệ được chọn. Vui lòng chủ động chọn chi nhánh trả; hệ thống không tự chọn tuyến có phí.</Notice>
                 ) : null}
@@ -1341,7 +1357,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
     date: queueDate,
     mode,
     now,
-    sort: isFilterActive ? sort : "createdAt_desc",
+    sort: isFilterActive ? sort : isUser ? "createdAt_desc" : "visit_asc",
     depositPhase,
     qrStage,
     returnDebt,
@@ -1467,7 +1483,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
             ? "Chưa tải được danh sách"
             : isFilterActive
               ? `Hiển thị ${pagedRows.length}/${rows.length} đơn · Trang ${activePage}/${totalPages} · ${bookingSortLabels[sort] || "Mới tạo trước"}`
-                : isUser ? `${rows.length} đơn, mới tạo trước` : `${rows.length} đơn phù hợp, mới tạo trước`}
+                : isUser ? `${rows.length} đơn, mới tạo trước` : `${rows.length} đơn phù hợp, xếp theo ngày và giờ hẹn`}
       </p>
       </>}
       <RequestState
@@ -2036,6 +2052,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           <VehicleSwap key={`swap-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                           {waiting ? depositPanel : null}
                           {confirmed ? conditionPanel : null}
+                          <AppointmentTimes key={`appointment-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingReviewSection
                             booking={booking}
@@ -2115,6 +2132,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                                 ["Xe", booking.vehicleName],
                                 [booking.policyVersion === 'calendar-2026-10-17' ? "Ngày nhận" : "Thời gian nhận", area === "admin" ? adminBookingDate(booking, booking.startAt) : bookingDate(booking, booking.startAt)],
                                 [booking.policyVersion === 'calendar-2026-10-17' ? "Ngày trả" : "Thời gian trả", area === "admin" ? adminBookingDate(booking, booking.endAt) : bookingDate(booking, booking.endAt)],
+                                ...(appointmentLabel(booking) ? [["Giờ hẹn nhận", appointmentLabel(booking)], ["Giờ hẹn trả", appointmentLabel(booking, "return")]] : []),
                                 ["Chi nhánh nhận", booking.pickupName],
                                 [
                                   "Chi nhánh trả",

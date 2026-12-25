@@ -3,6 +3,7 @@ import { adminBookingDate } from "../../utils/bookingQueue";
 import { bookingDate, dateTime, money, Status } from "../common/PageKit";
 import { depositPendingLabel } from "../../utils/qrReconciliation";
 import { ExtensionBadge } from "./BookingExtension";
+import { appointmentLabel } from "../../utils/appointment";
 import ScheduleWarnings from "./ScheduleWarnings";
 
 const places = ({ pickupName, returnName }) =>
@@ -26,6 +27,7 @@ export function WorkRow({ booking, mode, children }) {
       </div>
       <div>
         <p className="work-row-dates">{bookingDate(booking, booking.startAt)} đến {bookingDate(booking, booking.endAt)}</p>
+        {appointmentLabel(booking) ? <p>Nhận: <strong>{appointmentLabel(booking)}</strong>. Trả: <strong>{appointmentLabel(booking, "return")}</strong></p> : null}
         <p>{places(booking)}</p>
         {booking.createdAt ? <p className="work-row-small">Tạo lúc {dateTime(booking.createdAt)}</p> : null}
       </div>
@@ -54,8 +56,8 @@ export function WorkHead({ booking, role = "STAFF" }) {
       </div>
       <dl>
         <div><dt>Khách</dt><dd>{booking.customerName || "Chưa có tên"}</dd></div>
-        <div><dt>Nhận xe</dt><dd>{date(booking, booking.startAt)}<span>{booking.pickupName}</span></dd></div>
-        <div><dt>Trả xe</dt><dd>{date(booking, booking.endAt)}<span>{booking.returnName}</span></dd></div>
+        <div><dt>Nhận xe</dt><dd>{date(booking, booking.startAt)}<span>{appointmentLabel(booking)}</span><span>{booking.pickupName}</span></dd></div>
+        <div><dt>Trả xe</dt><dd>{date(booking, booking.endAt)}<span>{appointmentLabel(booking, "return")}</span><span>{booking.returnName}</span></dd></div>
         <div><dt>Tổng tiền</dt><dd>{money(booking.total)}</dd></div>
       </dl>
     </section>

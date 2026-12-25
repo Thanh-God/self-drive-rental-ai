@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import { bookingDate, dateTime, money, Status } from "../common/PageKit";
 import { VehicleVisual } from "../vehicle/VehicleCard";
 import { depositPendingLabel } from "../../utils/qrReconciliation";
 import { bookingGuide, bookingStageLabels } from "./BookingProgress";
 import { ExtensionBadge } from "./BookingExtension";
+import { appointmentLabel } from "../../utils/appointment";
 
 const ENDED = ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"];
 
@@ -48,7 +49,7 @@ export function TripRow({ booking, vehicle, hasRoute }) {
 /** Head of the customer's booking page: the car, where the booking stands, what to do next, and both ends of the trip. */
 export function TripTicket({ booking, vehicle, now }) {
   const guide = bookingGuide(booking, "USER", now);
-  const ends = [["Nhận xe", booking.startAt, booking.pickupName], [booking.actualReturnBranchId ? "Đã trả xe tại" : "Trả xe", booking.endAt, booking.returnName]];
+  const ends = [["Nhận xe", booking.startAt, booking.pickupName, appointmentLabel(booking)], [booking.actualReturnBranchId ? "Đã trả xe tại" : "Trả xe", booking.endAt, booking.returnName, appointmentLabel(booking, "return")]];
   return (
     <section className="trip-ticket night" aria-label="Tóm tắt chuyến đi">
       <VehicleVisual vehicle={photoOf(vehicle, booking)} large bare />
@@ -61,10 +62,10 @@ export function TripTicket({ booking, vehicle, now }) {
           <p className="trip-ticket-next">Yêu cầu giữ lịch đến {dateTime(booking.expiresAt)}.</p>
         ) : null}
         <dl className="trip-ends">
-          {ends.map(([label, at, place]) => (
+          {ends.map(([label, at, place, hour]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd><strong>{bookingDate(booking, at)}</strong><span><MapPin size={16} aria-hidden="true" />{place || "—"}</span></dd>
+              <dd><strong>{bookingDate(booking, at)}</strong>{hour ? <span><Clock size={16} aria-hidden="true" />{hour}</span> : null}<span><MapPin size={16} aria-hidden="true" />{place || "—"}</span></dd>
             </div>
           ))}
         </dl>

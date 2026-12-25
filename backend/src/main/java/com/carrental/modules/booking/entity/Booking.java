@@ -69,6 +69,9 @@ public class Booking {
     @Column(columnDefinition = "TEXT") public String extensionRequest;
     @Column(columnDefinition = "TEXT") public String extensionHistory;
     public long extensionTotal;
+    /** RENT-3: agreed hour on the pickup and return day (HH:mm, Vietnam); null when none was agreed. Never used for money or status. */
+    public String pickupTime;
+    public String returnTime;
     /** RENT-2: mails sent for this booking; written only by BookingMail with its own statement, so sending never changes {@link #version}. */
     @Column(columnDefinition = "TEXT", insertable = false, updatable = false) public String mailLog;
 }

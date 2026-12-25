@@ -17,6 +17,14 @@ export const bookingSortLabels = {
   startAt_asc: 'Ngày nhận gần trước',
 };
 
+/** When this booking next needs a branch: pickup, then return; empty once it is over. Bookings without an hour come last that day. */
+function nextVisit(booking) {
+  const [at, time] = ['PENDING', 'CONFIRMED'].includes(booking.status) ? [booking.startAt, booking.pickupTime]
+    : ['IN_PROGRESS', 'RETURNED'].includes(booking.status) ? [booking.endAt, booking.returnTime] : [];
+  const day = vietnamDay(at);
+  return day ? `${day} ${time || '99:99'}` : '';
+}
+
 export const adminDateFormat = formatVietnamDate;
 
 export function adminBookingDate(booking, value) {
@@ -41,6 +49,11 @@ export function visibleBookings(bookings, { query = '', status = '', queue = 'al
     (queue !== 'date' || (selectedDay && vietnamDay(booking[field]) === selectedDay)) &&
     `${booking.id} ${booking.vehicleName} ${booking.customerName || ''}`.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))
   ).sort((a, b) => {
+    // RENT-3: staff lists follow the agreed hours; finished bookings go below, newest first.
+    if (sort === 'visit_asc') {
+      const first = nextVisit(a), second = nextVisit(b);
+      if (first !== second && (first || second)) return !first ? 1 : !second ? -1 : first < second ? -1 : 1;
+    }
     if (sort === 'createdAt_asc') {
       const first = Date.parse(a.createdAt), second = Date.parse(b.createdAt);
       const firstValid = Number.isFinite(first), secondValid = Number.isFinite(second);

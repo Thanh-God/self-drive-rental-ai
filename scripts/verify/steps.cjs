@@ -33,6 +33,8 @@ async function request({ user }, car, from, to, seen, back = 'dn') {
   const trip = user.getByRole('form', { name: 'Chuyến đi thuê xe' });
   await trip.getByLabel('Ngày nhận').fill(from); await trip.getByLabel('Ngày trả').fill(to);
   await trip.getByLabel('Chi nhánh nhận xe').selectOption('dn'); await trip.getByLabel('Chi nhánh trả xe').selectOption(back);
+  // The last slot: for a pickup today the earlier ones have passed, and after 18:00 none is left.
+  for (const hour of ['Giờ nhận xe', 'Giờ trả xe']) { const slot = trip.getByLabel(hour); await slot.selectOption({ index: await slot.locator('option').count() - 1 }); }
   await trip.getByRole('button', { name: 'Kiểm tra lịch & báo giá' }).click();
   const quote = user.getByRole('region', { name: 'Báo giá chuyến đi' }); await quote.waitFor();
   if (seen) await seen(quote);

@@ -64,18 +64,18 @@ const selectField=(c,label)=>[...c.querySelectorAll('label')].find(e=>e.textCont
 const names=c=>[...c.querySelectorAll('article h2')].map(el=>el.textContent);
 test('Calendar on queue/handover/return defaults Vietnam today, supports selection, empty, refresh and All',async()=>{
  for(const mode of ['all','handover','return']){
-  const c=await mount(mode),queue=selectField(c,'Hàng đợi');assert.equal(c.querySelector('input[type="date"]'),null);await select(queue,'date');let calendar=c.querySelector('input[type="date"]');assert.equal(calendar.value,'2026-10-16');assert.deepEqual(names(c),mode==='all'?['Xe vừa tạo','Xe mới']:mode==='handover'?['Xe cũ']:['Xe trả']);
+  const c=await mount(mode),queue=selectField(c,'Hàng đợi');assert.equal(c.querySelector('input[type="date"]'),null);await select(queue,'date');let calendar=c.querySelector('input[type="date"]');assert.equal(calendar.value,'2026-10-16');assert.deepEqual(names(c),mode==='all'?['Xe mới','Xe vừa tạo']:mode==='handover'?['Xe cũ']:['Xe trả']);
   async function date(value){await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(calendar,value);calendar.dispatchEvent(new dom.window.Event('input',{bubbles:true}));calendar.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});}
   await date('2026-10-17');assert.deepEqual(names(c),mode==='handover'?['Xe mới']:[]);await act(async()=>[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách').click());assert.equal(queue.value,'date');assert.equal(calendar.value,'2026-10-17');
-  await date('');assert.deepEqual(names(c),[]);assert.match(c.textContent,/Vui lòng chọn ngày/);await date('2026-10-17');await select(queue,'all');assert.equal(c.querySelector('input[type="date"]'),null);assert.deepEqual(names(c),mode==='all'?['Xe vừa tạo','Xe mới','Xe cũ','Xe trả']:mode==='handover'?['Xe mới','Xe cũ']:['Xe trả']);await select(queue,'date');calendar=c.querySelector('input[type="date"]');assert.equal(calendar.value,'2026-10-17');await select(queue,'today');assert.deepEqual(names(c),mode==='all'?['Xe vừa tạo','Xe mới']:mode==='handover'?['Xe cũ']:['Xe trả']);
+  await date('');assert.deepEqual(names(c),[]);assert.match(c.textContent,/Vui lòng chọn ngày/);await date('2026-10-17');await select(queue,'all');assert.equal(c.querySelector('input[type="date"]'),null);assert.deepEqual(names(c),mode==='all'?['Xe cũ','Xe trả','Xe mới','Xe vừa tạo']:mode==='handover'?['Xe cũ','Xe mới']:['Xe trả']);await select(queue,'date');calendar=c.querySelector('input[type="date"]');assert.equal(calendar.value,'2026-10-17');await select(queue,'today');assert.deepEqual(names(c),mode==='all'?['Xe mới','Xe vừa tạo']:mode==='handover'?['Xe cũ']:['Xe trả']);
  }
 });
 test('Handover status list replaces buttons, scopes All and retains date/search/refresh/deep link',async()=>{
  const c=await mount('handover'),[status,queue]=[selectField(c,'Trạng thái'),selectField(c,'Hàng đợi')];
- assert.equal(c.querySelector('section[aria-label="Nhóm bàn giao xe"]'),null);assert.deepEqual([...status.options].map(o=>o.textContent),['Tất cả đơn bàn giao','Chờ bàn giao','Đã bàn giao · Đang thuê']);assert.equal(status.value,'CONFIRMED');assert.deepEqual(names(c),['Xe mới','Xe cũ']);
+ assert.equal(c.querySelector('section[aria-label="Nhóm bàn giao xe"]'),null);assert.deepEqual([...status.options].map(o=>o.textContent),['Tất cả đơn bàn giao','Chờ bàn giao','Đã bàn giao · Đang thuê']);assert.equal(status.value,'CONFIRMED');assert.deepEqual(names(c),['Xe cũ','Xe mới']);
  await select(status,'IN_PROGRESS');assert.deepEqual(names(c),['Xe trả']);assert.match(c.querySelector('article a').getAttribute('href'),/\/staff\/bookings\/return$/);
  await select(queue,'today');assert.deepEqual(names(c),[]);assert.match(c.textContent,/Không có đơn phù hợp/);await select(status,'CONFIRMED');assert.deepEqual(names(c),['Xe cũ']);assert.equal(queue.value,'today');
- await select(queue,'all');await select(status,'');assert.deepEqual(names(c),['Xe mới','Xe cũ','Xe trả']);
+ await select(queue,'all');await select(status,'');assert.deepEqual(names(c),['Xe cũ','Xe trả','Xe mới']);
  const search=c.querySelector('input');await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(search,'không khớp');search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});await select(status,'IN_PROGRESS');assert.deepEqual(names(c),[]);assert.equal(search.value,'không khớp');
  await act(async()=>[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách').click());assert.equal(status.value,'IN_PROGRESS');assert.equal(search.value,'không khớp');
  const d=await mount('handover','/staff/handover?group=delivered');assert.deepEqual(names(d),['Xe trả']);assert.equal(d.querySelector('select').value,'IN_PROGRESS');
@@ -91,10 +91,10 @@ test('Return offers only work statuses and scoped All; date, routes and refresh 
  for(const value of ['RETURNED','COMPLETED']){await select(status,value);assert.deepEqual(names(c),[]);assert.match(c.textContent,/Không có đơn phù hợp/);}
  await select(status,'');assert.deepEqual(names(c),['Xe trả']);await select(queue,'today');assert.deepEqual(names(c),['Xe trả']);await act(async()=>[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách').click());assert.equal(status.value,'');assert.equal(queue.value,'today');
 });
-test('Actual staff page renders Vietnamese enum labels, newest first, Today and refresh without losing filters',async()=>{
- const c=await mount();assert.deepEqual(names(c),['Xe vừa tạo','Xe mới','Xe cũ','Xe trả']);assert.match(c.querySelector('header').textContent,/Nhân viên/);assert.doesNotMatch(c.querySelector('header').textContent,/STAFF/);
+test('Actual staff page renders Vietnamese enum labels, next visit first, Today and refresh without losing filters',async()=>{
+ const c=await mount();assert.deepEqual(names(c),['Xe cũ','Xe trả','Xe mới','Xe vừa tạo']);assert.match(c.querySelector('header').textContent,/Nhân viên/);assert.doesNotMatch(c.querySelector('header').textContent,/STAFF/);
  const [status,queue]=[selectField(c,'Trạng thái'),selectField(c,'Hàng đợi')];assert.deepEqual([...status.options].slice(1).map(o=>o.textContent),Object.values(bookingStatusLabels));assert.equal(status.options[1].value,'PENDING');assert.equal(queue.value,'all');
- await select(queue,'today');assert.deepEqual(names(c),['Xe vừa tạo','Xe mới']);await select(status,'CONFIRMED');assert.deepEqual(names(c),['Xe mới']);await act(async()=>[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách').click());assert.equal(queue.value,'today');assert.equal(status.value,'CONFIRMED');assert.deepEqual(names(c),['Xe mới']);await select(queue,'all');assert.deepEqual(names(c),['Xe mới','Xe cũ']);assert.doesNotMatch(c.textContent,/Lọc theo ngày tạo đơn/);
+ await select(queue,'today');assert.deepEqual(names(c),['Xe mới','Xe vừa tạo']);await select(status,'CONFIRMED');assert.deepEqual(names(c),['Xe mới']);await act(async()=>[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lại danh sách').click());assert.equal(queue.value,'today');assert.equal(status.value,'CONFIRMED');assert.deepEqual(names(c),['Xe mới']);await select(queue,'all');assert.deepEqual(names(c),['Xe cũ','Xe mới']);assert.doesNotMatch(c.textContent,/Lọc theo ngày tạo đơn/);
  assert.equal(roleLabels.ADMIN,'Quản trị viên');
 });
 test('Staff QR approval queue shows backend reconciliation summary and composes filters',async()=>{
@@ -109,7 +109,7 @@ test('Staff QR approval queue shows backend reconciliation summary and composes 
  try {
   const c=await mount();
   assert.deepEqual(names(c),['Xe nhận chưa đủ','Xe chưa có summary','Xe không cọc','Xe đã áp dụng']);
-  assert.match(c.textContent,/4 đơn phù hợp, mới tạo trước/);
+  assert.match(c.textContent,/4 đơn phù hợp, xếp theo ngày và giờ hẹn/);
   assert.deepEqual([...selectField(c,'Tình trạng cọc').options].map(option=>option.value),['','AWAITING_APPROVAL','AWAITING_TRANSFER','REPORTED_NO_RECEIPT','RECEIVED_INCOMPLETE','AWAITING_APPLICATION','APPLIED','EXPIRED','CLOSED']);
   assert.match(c.textContent,/Tình trạng cọc: Cần đối soát khoản nhận/);
   assert.match(c.textContent,/Cọc yêu cầu: 600\.000/);
@@ -122,7 +122,7 @@ test('Staff QR approval queue shows backend reconciliation summary and composes 
   const stage=selectField(c,'Tình trạng cọc');
   await select(stage,'RECEIVED_INCOMPLETE');
   assert.deepEqual(names(c),['Xe nhận chưa đủ']);
-  assert.match(c.textContent,/1 đơn phù hợp, mới tạo trước/);
+  assert.match(c.textContent,/1 đơn phù hợp, xếp theo ngày và giờ hẹn/);
   await select(selectField(c,'Trạng thái'),'CONFIRMED');
   assert.deepEqual(names(c),[]);
   await select(selectField(c,'Trạng thái'),'');

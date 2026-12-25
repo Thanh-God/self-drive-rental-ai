@@ -42,6 +42,14 @@ class BookingMailPolicyTest {
         assertFalse(body.contains("Đồng ý"), "the contract was accepted already: " + body);
     }
 
+    @Test void anAgreedHourIsNamedAndAMissingOneIsNot() {
+        var b = booking("CONFIRMED"); var f = facts(Instant.parse("2026-10-20T02:00:00Z"), null, null);
+        assertFalse(BookingMailPolicy.due(b, f, MORNING).getFirst().body().contains("hẹn"));
+        b.pickupTime = "09:30"; b.returnTime = "17:00";
+        String body = BookingMailPolicy.due(b, f, MORNING).getFirst().body();
+        assertTrue(body.contains("28/10/2026, hẹn 09:30, tại Đà Nẵng") && body.contains("30/10/2026, hẹn 17:00, tại Hà Nội"), body);
+    }
+
     @Test void aBookingConfirmedTodayForTomorrowGetsOneMailNotTwo() {
         assertEquals(List.of("CONFIRMED"), keys(booking("CONFIRMED"), facts(MORNING.minusSeconds(60), null, null), MORNING.toString()));
     }

@@ -106,6 +106,15 @@ test('create sends policy version and consent, never authoritative policy price 
  const sent=JSON.parse(requests.find(c => c.url === '/bookings').data);
  assert.equal(sent.returnPolicyVersion, 'same-branch-return-v1'); assert.equal(sent.returnPolicyAccepted, true); assert.equal(sent.returnPolicy, undefined); assert.equal(sent.returnPolicyAcceptedAt, undefined);
 });
+test('the chosen hours are sent, keep the quote, and are asked for before sending', async () => {
+ await mount(); await getQuote(); await act(async () => checkbox('Tôi xác nhận thời gian').click());
+ await change('Giờ nhận xe', '10:30'); assert.equal(checkbox('Tôi xác nhận thời gian').checked, true, 'an expected hour does not change the price');
+ await change('Giờ trả xe', ''); await act(async () => button('Gửi yêu cầu thuê').click());
+ assert.match(container.textContent, /Hãy chọn giờ nhận và giờ trả xe/); assert.equal(requests.some(c => c.url === '/bookings'), false);
+ await change('Giờ trả xe', '17:00'); await act(async () => button('Gửi yêu cầu thuê').click());
+ const sent = JSON.parse(requests.find(c => c.url === '/bookings').data); assert.deepEqual([sent.pickupTime, sent.returnTime], ['10:30', '17:00']);
+ assert.equal('pickupTime' in JSON.parse(requests.find(c => c.url === '/bookings/quote').data), false);
+});
 test('policy refusal clears consent and requires a new quote without demo fallback', async () => {
  await mount('', c => { if(c.url === '/bookings/quote') return { ...quote, returnPolicy }; if(c.url === '/bookings') throw { response: { status: 409, data: { message: 'Chính sách đã thay đổi' } } }; return defaults(c); });
  await getQuote(); await act(async () => { checkbox('Tôi đã đọc chính sách').click(); checkbox('Tôi xác nhận thời gian').click(); }); await act(async () => button('Gửi yêu cầu thuê').click());
@@ -113,6 +122,8 @@ test('policy refusal clears consent and requires a new quote without demo fallba
  await getQuote(); assert.equal(checkbox('Tôi đã đọc chính sách').checked, false); assert.equal(requests.filter(c => c.url === '/bookings').length, 1);
 });
 async function getQuote() {
+  // The browser asks for both hours before it submits the form.
+  for (const hour of ['Giờ nhận xe', 'Giờ trả xe']) if (!field(hour).value) await change(hour, '09:00');
   await act(async () => container.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
 }
 

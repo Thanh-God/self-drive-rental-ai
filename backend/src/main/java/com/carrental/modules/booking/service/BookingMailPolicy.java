@@ -38,7 +38,7 @@ public final class BookingMailPolicy {
         LocalDate today = now.atZone(RentalTerms.VIETNAM).toLocalDate();
         LocalDate pickup = b.startAt.atZone(RentalTerms.VIETNAM).toLocalDate(), back = ExtensionPolicy.returnDate(b);
         boolean daytime = !now.atZone(RentalTerms.VIETNAM).toLocalTime().isBefore(REMIND_FROM);
-        String trip = b.vehicleName + ", nhận " + date(pickup) + " tại " + b.pickupName + ", trả " + date(back) + " tại " + b.returnName + ".";
+        String trip = b.vehicleName + ", nhận " + date(pickup) + hour(b.pickupTime) + " tại " + b.pickupName + ", trả " + date(back) + hour(b.returnTime) + " tại " + b.returnName + ".";
         switch (b.status) {
             case "PENDING" -> {
                 if (fresh(b.depositApprovedAt, now) && b.reportedAt == null && b.paymentDueAt != null && now.isBefore(b.paymentDueAt))
@@ -62,7 +62,7 @@ public final class BookingMailPolicy {
             case "IN_PROGRESS" -> {
                 extension(b, f, now, mails);
                 if (daytime && today.equals(back.minusDays(1)))
-                    add(mails, b, f, "RETURN:" + back, "Ngày mai bạn trả xe", "Xe " + b.vehicleName + " cần trả trong ngày " + date(back) + " tại " + b.returnName
+                    add(mails, b, f, "RETURN:" + back, "Ngày mai bạn trả xe", "Xe " + b.vehicleName + " cần trả trong ngày " + date(back) + hour(b.returnTime) + " tại " + b.returnName
                         + ".\nMuốn thuê thêm, hãy gửi yêu cầu gia hạn trong đơn trước khi hết ngày trả.");
                 if (daytime && today.isAfter(back))
                     add(mails, b, f, "OVERDUE:" + back, "Xe đã quá ngày trả", "Xe " + b.vehicleName + " phải trả trong ngày " + date(back) + " tại " + b.returnName
@@ -97,6 +97,8 @@ public final class BookingMailPolicy {
             add(mails, b, f, key, "Yêu cầu gia hạn không được duyệt", "Ngày trả của " + b.vehicleName + " vẫn là " + date(ExtensionPolicy.returnDate(b))
                 + ".\nLý do: " + r.get("closeReason"));
     }
+
+    private static String hour(String appointment) { return appointment == null ? "" : ", hẹn " + appointment + ","; }
 
     private static String prepare(Facts f) {
         return "\nKhi nhận xe, bạn cần:\n- Mang GPLX bản gốc."

@@ -56,7 +56,7 @@ test("server total is displayed and trip survives brand, detail, back link and b
  const back=[...c.querySelectorAll("a")].find(a=>a.textContent==="Về danh sách xe");assert.equal(new URL(back.href).searchParams.get("pickupBranchId"),"dn");
  const booking=[...c.querySelectorAll("a")].find(a=>a.getAttribute("href").startsWith("/user/bookings/new"));await act(async()=>booking.click());
  assert.deepEqual([...c.querySelectorAll('input[type="date"]')].map(i=>i.value),["2026-11-20","2026-11-21"]);
- assert.deepEqual([...c.querySelectorAll("select")].slice(0,2).map(i=>i.value),["dn","hn"]);
+ assert.deepEqual([...c.querySelectorAll("select")].map(i=>i.value),["","","dn","hn"]);
  const listBack=[...c.querySelectorAll("a")].find(a=>a.textContent==="Quay lại danh sách xe");assert.equal(new URL(listBack.href).searchParams.get("budget"),"2200000");
 });
 test("API error hides catalog and retry fetches real search; empty result remains empty",async()=>{

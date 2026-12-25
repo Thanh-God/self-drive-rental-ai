@@ -11,6 +11,7 @@ public class BookingController {
  @PostMapping("/quote") public Object quote(@AuthenticationPrincipal Actor a,@RequestBody BookingService.Input i){return service.quote(a,i);}
  @PostMapping @ResponseStatus(org.springframework.http.HttpStatus.CREATED) public Object create(@AuthenticationPrincipal Actor a,@RequestBody BookingService.Input i){return service.create(a,i);}
  @GetMapping("/{id}") public Object detail(@AuthenticationPrincipal Actor a,@PathVariable String id){return service.detail(a,id);}
+ @PostMapping("/{id}/appointment") public Object appointment(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody BookingService.Appointment input){return service.changeAppointment(a,id,input);}
  @GetMapping("/{id}/return-preview") public Object returnPreview(@AuthenticationPrincipal Actor a,@PathVariable String id){return service.returnPreview(a,id);}
  @PostMapping("/{id}/other-penalties") public Object proposePenalty(@AuthenticationPrincipal Actor a,@PathVariable String id,@RequestBody BookingService.PenaltyInput input){return service.proposePenalty(a,id,input);}
  @PostMapping("/{id}/other-penalties/{penaltyId}/decision") public Object decidePenalty(@AuthenticationPrincipal Actor a,@PathVariable String id,@PathVariable String penaltyId,@RequestBody BookingService.PenaltyDecision input){return service.decidePenalty(a,id,penaltyId,input);}

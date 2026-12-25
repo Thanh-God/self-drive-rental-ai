@@ -14,7 +14,7 @@ export default function AdminBookingTable({ bookings, onCopy, copyFeedback, manu
         {copyFeedback[booking.id] && <p role="status" className="text-xs text-slate-600 mt-1">{copyFeedback[booking.id]}</p>}
       </td>
       <td><p className="font-semibold">{booking.customerName || "Chưa có tên"}</p><p className="mt-1 text-slate-600">{booking.vehicleName}</p>{booking.createdAt && <p className="mt-2 text-xs text-slate-500">Tạo lúc {adminDateFormat(booking.createdAt, { withTime: true })}</p>}</td>
-      <td data-label="Ngày nhận, trả"><p>{adminBookingDate(booking, booking.startAt)}</p><p className="mt-1 text-slate-600">đến {adminBookingDate(booking, booking.endAt)}</p></td>
+      <td data-label="Ngày nhận, trả"><p>{adminBookingDate(booking, booking.startAt)} {booking.pickupTime}</p><p className="mt-1 text-slate-600">đến {adminBookingDate(booking, booking.endAt)} {booking.returnTime}</p></td>
       <td data-label="Chi nhánh"><p>{booking.pickupName}</p><p className="mt-1 text-slate-600">trả tại {booking.returnName}</p></td>
       <td><Status status={booking.status} /><ScheduleWarnings booking={booking} area="admin" /><ExtensionBadge booking={booking} /></td><td data-label="Tổng tiền" className="font-semibold whitespace-nowrap">{money(booking.total)}</td>
       <td><Link className="btn-secondary" to={`/admin/bookings/${booking.id}`}>Chi tiết</Link></td>
