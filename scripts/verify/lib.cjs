@@ -1,6 +1,6 @@
 // Shared helpers of the browser flows. run.py starts the app and passes the addresses; nothing here can reach another host.
-const assert = require('node:assert/strict'), path = require('node:path');
-const { VERIFY_WEB: web, VERIFY_API: api, VERIFY_PASSWORD: password, VERIFY_OUT: out, VERIFY_PLAYWRIGHT } = process.env;
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { VERIFY_WEB: web, VERIFY_API: api, VERIFY_PASSWORD: password, VERIFY_OUT: out, VERIFY_CLOCK: clock, VERIFY_PLAYWRIGHT } = process.env;
 for (const url of [web, api]) if (!/^http:\/\/127\.0\.0\.1:(5300|8300)(\/|$)/.test(url || '')) throw Error('Chạy qua scripts/verify/run.py; không chạy trực tiếp.');
 const { chromium } = require(VERIFY_PLAYWRIGHT);
 const EMAIL = { user: 'user@example.test', dn: 'staff.dn@example.test', hn: 'staff.hn@example.test', admin: 'admin@example.test' };
@@ -43,5 +43,7 @@ async function run(name, body) {
     console.error(`  HỎNG ${name}: ${String(error.message).slice(0, 1200)}`); process.exitCode = 1;
   } finally { await browser.close(); }
 }
+/** Moves the backend of the throwaway copy to the same time `days` later. The browser keeps the real date. */
+const jump = days => fs.writeFileSync(clock, String(days));
 const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
-module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot };
+module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, jump };

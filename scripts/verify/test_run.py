@@ -13,7 +13,11 @@ class Isolation(unittest.TestCase):
               "MAIL_PASSWORD": "real", "MAIL_MODE": "smtp", "SPRING_DATASOURCE_URL": "jdbc:mysql://127.0.0.1:33385/kdrive"}
 
     def test_the_callers_database_and_keys_never_reach_the_test_copy(self):
-        env = run.backend_env(self.CALLER, Path("C:/tmp/x"), "p")
+        for full in (False, True):
+            with self.subTest(full=full):
+                self.isolated(run.backend_env(self.CALLER, Path("C:/tmp/x"), "p", full))
+
+    def isolated(self, env):
         self.assertTrue(env["DB_URL"].startswith("jdbc:h2:file:C:/tmp/x/db;"))
         self.assertEqual("", env["DB_PASSWORD"])
         self.assertEqual("dev-log", env["MAIL_MODE"])
@@ -22,6 +26,22 @@ class Isolation(unittest.TestCase):
         self.assertFalse([v for v in env.values() if "33385" in v])
         self.assertEqual("x", env["Path"])
         self.assertTrue(env["LICENSE_PHOTO_DIRECTORY"].startswith("C:/tmp/x/"))
+
+    def test_every_flow_runs_exactly_once_and_the_clock_mover_runs_last(self):
+        planned = [flow for flows in run.groups_for("all").values() for flow in flows]
+        self.assertEqual(sorted(run.FLOWS), sorted(planned))
+        for flows in run.GROUPS.values():
+            for flow in flows[:-1]:
+                self.assertNotIn("jump(", (run.ROOT / "scripts/verify" / run.FLOWS[flow]).read_text(encoding="utf-8"))
+        self.assertEqual({"có cọc và ảnh xe": ["swap"]}, run.groups_for("swap"))
+
+    def test_only_the_full_copy_asks_for_a_deposit_and_photos(self):
+        basic, full = (run.backend_env({}, Path("C:/tmp/x"), "p", f) for f in (False, True))
+        self.assertEqual(["false", "true"], [e["CONDITION_PHOTOS_REQUIRED"] for e in (basic, full)])
+        self.assertEqual([None, "true"], [e.get("DEPOSIT_ENABLED") for e in (basic, full)])
+
+    def test_the_movable_clock_stays_out_of_the_product(self):
+        self.assertFalse([p for p in (run.ROOT / "backend/src").rglob("*.java") if "VERIFY_CLOCK" in p.read_text(encoding="utf-8")])
 
     def test_an_occupied_port_is_reported(self):
         with socket.socket() as s:

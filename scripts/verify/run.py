@@ -1,8 +1,9 @@
 """Start KDrive on a throwaway H2 database, drive it in a real browser, then stop it.
 
     python scripts/verify/run.py                 build, run every flow, stop
-    python scripts/verify/run.py --flow core     one flow only (core, pages)
+    python scripts/verify/run.py --flow core     one flow only (core, pages, deposit, swap, late)
     python scripts/verify/run.py --serve         build and keep running, for looking around by hand
+                                                 (add --flow late for the copy with deposit and photos on)
     python scripts/verify/run.py --stop          stop the copy started with --serve (Ctrl+C works too)
     python scripts/verify/run.py --skip-build    reuse the previous build (only when no source changed)
 
@@ -26,7 +27,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
-FLOWS = {"core": "flow-core.cjs", "pages": "flow-pages.cjs"}
+FLOWS = {"core": "flow-core.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs"}
+# Flows of one group share a running copy; every group starts on a new database. "late" moves the clock, so it comes last.
+GROUPS = {"cơ bản": ("core", "pages"), "có cọc và ảnh xe": ("deposit", "swap", "late")}
+STOPPED = "bị dừng giữa chừng"
+FULL = {"DEPOSIT_ENABLED": "true", "DEPOSIT_METHOD": "DEMO_QR_MANUAL", "CONDITION_PHOTOS_REQUIRED": "true"}
 # Only what programs need to start. Anything else (DB_URL, API keys, mail passwords) must not reach the test copy.
 KEEP = {"PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "HOME", "USERPROFILE",
         "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "APPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "LANG"}
@@ -38,10 +43,15 @@ def clean_env(source, **extra):
     return env
 
 
-def backend_env(source, run_dir, password):
+def groups_for(flow):
+    """Which copies to start, and which flows to run on each."""
+    return {name: [f for f in flows if flow in ("all", f)] for name, flows in GROUPS.items() if flow == "all" or flow in flows}
+
+
+def backend_env(source, run_dir, password, full=False):
     """Everything the test copy depends on is written here; provider keys are absent and AI falls back to local rules."""
-    return clean_env(
-        source, PORT=API_PORT, FRONTEND_ORIGIN=WEB,
+    env = clean_env(
+        source, PORT=API_PORT, FRONTEND_ORIGIN=WEB, VERIFY_CLOCK=run_dir / "clock",
         DB_URL=f"jdbc:h2:file:{(run_dir / 'db').as_posix()};MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE",
         DB_USER="sa", DB_PASSWORD="", SEED_ENABLED="true", SEED_PASSWORD=password,
         JWT_SECRET=secrets.token_hex(32), EMAIL_OTP_SECRET=secrets.token_hex(32), MAIL_MODE="dev-log",
@@ -49,6 +59,7 @@ def backend_env(source, run_dir, password):
         CONTRACT_ACCEPTANCE_ENABLED="true", RENTAL_BALANCE_ENABLED="true", RETURN_POLICY_ENABLED="true",
         CONDITION_PHOTOS_REQUIRED="false",
         LICENSE_PHOTO_DIRECTORY=(run_dir / "photos").as_posix(), CONDITION_PHOTO_DIRECTORY=(run_dir / "photos").as_posix())
+    return {**env, **FULL} if full else env
 
 
 def busy_ports(ports=(API_PORT, WEB_PORT)):
@@ -107,6 +118,9 @@ def build(java, run_dir):
         shutil.rmtree(app)
     with zipfile.ZipFile(jars[0]) as z:
         z.extractall(app, [n for n in z.namelist() if n.startswith("BOOT-INF/")])
+    # Only this copy gets a clock that a flow can move forward; the product's jar never contains it.
+    step("Thêm đồng hồ thử", [str(java / "bin" / ("javac.exe" if os.name == "nt" else "javac")), "-encoding", "UTF-8", "-d", str(app / "BOOT-INF/classes"),
+                              "-cp", str(app / "BOOT-INF/lib/*"), str(ROOT / "scripts/verify/VerifyClock.java")], run_dir / "build-clock.log", env=env)
 
 
 def wait_ready(processes, seconds=90):
@@ -156,8 +170,29 @@ def main():
         build(java, run_dir)
     elif not (HOME / "app/BOOT-INF/classes").is_dir() or not (HOME / "dist/index.html").is_file():
         raise SystemExit("Chưa có bản dựng trước đó; chạy lại không kèm --skip-build.")
+    failed = []
+    for number, (group, flows) in enumerate(groups_for("core" if args.serve and args.flow == "all" else args.flow).items(), 1):
+        part = run_dir / str(number)
+        part.mkdir()
+        print(f"\n=== Bản {group}", flush=True)
+        failed += run_group(args, part, java, playwright, h2, flows, full=group != "cơ bản")
+        if STOPPED in failed:
+            break
+        if not args.serve:
+            errors = [l for l in (part / "backend.log").read_text(encoding="utf-8", errors="replace").splitlines() if " ERROR " in l]
+            if errors:
+                failed.append("backend ghi lỗi")
+                print("\n".join(errors[:5]))
+    if not args.serve:
+        print(f"\n{'HỎNG: ' + ', '.join(failed) if failed else 'ĐẠT'} · ảnh và nhật ký: {run_dir}")
+    return 1 if failed else 0
+
+
+def run_group(args, run_dir, java, playwright, h2, flows, full):
+    """Start one copy, run its flows (or wait for --stop), stop it. Returns what failed."""
+    stop = HOME / "stop"
     password = f"Verify-{secrets.token_hex(8)}1!"
-    env = backend_env(os.environ, run_dir, password)
+    env = backend_env(os.environ, run_dir, password, full)
     javaexe = str(java / "bin" / ("java.exe" if os.name == "nt" else "java"))
     classpath = os.pathsep.join([str(HOME / "app/BOOT-INF/classes"), str(HOME / "app/BOOT-INF/lib/*"), str(h2)])
     processes, failed = [], []
@@ -184,13 +219,15 @@ def main():
                     time.sleep(0.5)
             else:
                 flow_env = clean_env(os.environ, VERIFY_WEB=WEB, VERIFY_API=f"{API}/api/v1", VERIFY_PASSWORD=password,
-                                     VERIFY_OUT=run_dir, VERIFY_PLAYWRIGHT=playwright)
-                for name in FLOWS if args.flow == "all" else [args.flow]:
+                                     VERIFY_OUT=run_dir, VERIFY_PLAYWRIGHT=playwright, VERIFY_CLOCK=run_dir / "clock")
+                for name in flows:
                     print(f"\n== Luồng {name}", flush=True)
                     if subprocess.run(["node", str(ROOT / "scripts/verify" / FLOWS[name])], env=flow_env, timeout=240).returncode:
                         failed.append(name)
         except KeyboardInterrupt:
             print("Đang tắt...")
+            if not args.serve:  # the normal way to end --serve
+                failed.append(STOPPED)
         except subprocess.TimeoutExpired:
             failed.append("quá 240 giây")
         finally:
@@ -202,13 +239,7 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
             stop.unlink(missing_ok=True)
-    if not args.serve:
-        errors = [l for l in (run_dir / "backend.log").read_text(encoding="utf-8", errors="replace").splitlines() if " ERROR " in l]
-        if errors:
-            failed.append("backend ghi lỗi")
-            print("\n".join(errors[:5]))
-        print(f"\n{'HỎNG: ' + ', '.join(failed) if failed else 'ĐẠT'} · ảnh và nhật ký: {run_dir}")
-    return 1 if failed else 0
+    return failed
 
 
 if __name__ == "__main__":
