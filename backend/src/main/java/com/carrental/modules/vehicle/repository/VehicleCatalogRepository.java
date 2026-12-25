@@ -1,6 +1,7 @@
 package com.carrental.modules.vehicle.repository;
 
 import com.carrental.exception.DomainException;
+import com.carrental.modules.vehicle.service.SurchargeRates;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,23 @@ public class VehicleCatalogRepository {
     public Optional<Row> lock(String kind, String id) {
         return jdbc.query("select id,name from " + table(kind) + " where id=? for update",
             (rs, index) -> new Row(rs.getString("id"), rs.getString("name")), id).stream().findFirst();
+    }
+    private static final String PRICES = "select id,fee_fuel_step,fee_cleaning,fee_odor from vehicle_categories";
+    /** RENT-5: price lists by category id; categories without any price are left out. */
+    public java.util.Map<String, SurchargeRates> surcharges() {
+        var result = new java.util.HashMap<String, SurchargeRates>();
+        jdbc.query(PRICES, rs -> { var rates = rates(rs); if (rates != null) result.put(rs.getString("id"), rates); });
+        return result;
+    }
+    public SurchargeRates surcharges(String categoryId) {
+        var found = jdbc.query(PRICES + " where id=?", (rs, index) -> Optional.ofNullable(rates(rs)), categoryId);
+        return found.isEmpty() ? null : found.getFirst().orElse(null);
+    }
+    public void updateSurcharges(String categoryId, SurchargeRates r) {
+        jdbc.update("update vehicle_categories set fee_fuel_step=?,fee_cleaning=?,fee_odor=? where id=?", r.fuelStepVnd(), r.cleaningVnd(), r.odorVnd(), categoryId);
+    }
+    private static SurchargeRates rates(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new SurchargeRates(rs.getObject("fee_fuel_step", Long.class), rs.getObject("fee_cleaning", Long.class), rs.getObject("fee_odor", Long.class)).orNull();
     }
     public void insert(String kind, String id, String name) {
         jdbc.update("insert into " + table(kind) + "(id,name) values (?,?)", id, name);

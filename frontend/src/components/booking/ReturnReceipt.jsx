@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../utils/roles';
 import { Field, Notice, dateOnly, dateTime, money } from '../common/PageKit';
 import HandoverReadingsFields from './HandoverReadingsFields';
 import { handoverBaseline, readingsInput } from '../../utils/handoverReadings';
+import { priceList } from '../../utils/surcharges';
 
 export function ReturnAssessmentSummary({ assessment, preview = false, settlement }) {
   if (!assessment) return null;
@@ -61,7 +62,7 @@ export default function ReturnReceipt({ booking, records = [], onSaved, onMainte
     <p>Chỉ xác nhận sau khi đã nhận xe thực tế. Ngày nhận trả do hệ thống ghi theo giờ Việt Nam.</p>
     <Field label="Tình trạng xe / ghi chú nhận trả"><textarea required maxLength={2000} value={condition} disabled={busy || sent} onChange={e => edit(setCondition, e.target.value)} /></Field>
     <HandoverReadingsFields kind="RETURN" fuel={fuel} odometer={odometer} onFuel={v => edit(setFuel, v)} onOdometer={v => edit(setOdometer, v)}
-      required={Boolean(baseline)} baseline={baseline} disabled={busy || sent} />
+      required={Boolean(baseline)} baseline={baseline} disabled={busy || sent} rates={priceList(booking)} />
     <label className="check-line"><input type="checkbox" checked={maintenance} disabled={busy || sent} onChange={e => edit(setMaintenance, e.target.checked)} />Xe cần bảo trì sau khi nhận.</label>
     {!sent && <button className="btn-secondary" disabled={busy || !condition.trim()}>Xem trước nhận trả</button>}
     {preview && <>

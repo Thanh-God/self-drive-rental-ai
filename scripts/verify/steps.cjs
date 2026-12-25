@@ -70,9 +70,9 @@ async function handOver(s, km) {
   await form.getByLabel('Số km').fill(String(km)); await form.getByRole('checkbox').check(); await form.getByRole('button', { name: 'Bàn giao xe' }).click();
 }
 /** Fills the return form up to its preview; the caller checks the preview and confirms. */
-async function previewReturn({ staff }, km) {
+async function previewReturn({ staff }, km, fuel = 6) {
   const back = staff.getByRole('form', { name: 'Ghi nhận trả xe' });
-  await back.getByLabel('Tình trạng xe').fill('Xe bình thường'); await back.getByLabel('Mức nhiên liệu').selectOption('6'); await back.getByLabel('Số km').fill(String(km));
+  await back.getByLabel('Tình trạng xe').fill('Xe bình thường'); await back.getByLabel('Mức nhiên liệu').selectOption(String(fuel)); await back.getByLabel('Số km').fill(String(km));
   await back.getByRole('button', { name: 'Xem trước nhận trả' }).click(); await back.getByRole('button', { name: 'Xác nhận đã nhận xe' }).waitFor(); return back;
 }
 /** Staff approves the file and asks for the deposit. */

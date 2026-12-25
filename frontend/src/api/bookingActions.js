@@ -27,7 +27,7 @@ export function getBookingActions(
       return ["RETURNED"];
     }
     if (status === "RETURNED" && assignedReturn) {
-      if (booking.returnAssessment?.otherPenalties?.some(p => p.status === 'PENDING_APPROVAL')) return [];
+      if (booking.returnAssessment?.otherPenalties?.some(p => ['PENDING_APPROVAL', 'DISPUTED'].includes(p.status))) return [];
       if (booking.returnSettlement ? booking.returnSettlement.outstandingAmount > 0 : booking.returnAssessment?.collectionStatus === 'UNPAID' && booking.returnAssessment.amountVnd > 0) return [];
       return ["COMPLETED"];
     }

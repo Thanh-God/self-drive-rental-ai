@@ -1,13 +1,15 @@
-import { Field } from "../common/PageKit";
+import { Field, money } from "../common/PageKit";
+import { missingFuel } from "../../utils/surcharges";
 import { FUEL_STEPS, km } from "../../utils/handoverReadings";
 
 /** L5: fuel gauge (0–8 steps) and odometer inputs for handover/return; shows the handover values at return. */
-export default function HandoverReadingsFields({ kind, fuel, odometer, onFuel, onOdometer, required, baseline, disabled }) {
-  const handover = kind === "HANDOVER";
+export default function HandoverReadingsFields({ kind, fuel, odometer, onFuel, onOdometer, required, baseline, disabled, rates = null }) {
+  const isHandover = kind === "HANDOVER";
+  const missing = isHandover ? null : missingFuel(rates, baseline?.fuelLevel, fuel);
   return (
-    <fieldset className="space-y-3" aria-label={handover ? "Số liệu lúc giao xe" : "Số liệu lúc nhận trả"}>
+    <fieldset className="space-y-3" aria-label={isHandover ? "Số liệu lúc giao xe" : "Số liệu lúc nhận trả"}>
       <legend className="text-sm font-semibold">
-        {handover ? "Số liệu lúc giao xe" : "Số liệu lúc nhận trả"}
+        {isHandover ? "Số liệu lúc giao xe" : "Số liệu lúc nhận trả"}
         {required ? " (bắt buộc)" : " (không bắt buộc — biên bản giao chưa có số liệu)"}
       </legend>
       {baseline ? (
@@ -29,7 +31,10 @@ export default function HandoverReadingsFields({ kind, fuel, odometer, onFuel, o
             value={odometer} disabled={disabled} onChange={(e) => onOdometer(e.target.value)} />
         </Field>
       </div>
-      <p className="text-xs text-muted">Chỉ ghi số liệu để đối chiếu; chưa tính phí nhiên liệu hoặc số km.</p>
+      <p className="text-xs text-muted">{!rates?.fuelStepVnd ? "Chỉ ghi số liệu để đối chiếu; đơn này không thu phí nhiên liệu hoặc số km."
+        : isHandover ? `Đây là mốc khi nhận trả: thiếu mỗi vạch thu ${money(rates.fuelStepVnd)}. Không thu phí theo số km.`
+          : "Trả thiếu so với lúc giao thì thu theo số vạch; trả dư không hoàn tiền. Không thu phí theo số km."}</p>
+      {missing ? <p className="font-semibold" role="status">Thiếu {missing.steps} vạch × {money(missing.unit)} = {money(missing.amount)}</p> : null}
     </fieldset>
   );
 }

@@ -186,7 +186,8 @@ import java.util.*;
   snapshot.put("depositAmount",deposit);snapshot.put("remainingRent",remaining);
   snapshot.put("policyVersion",s.policyVersion());
   if(s.returnPolicy()!=null)snapshot.put("returnPolicy",s.returnPolicy());
-  snapshot.put("articles",ContractTerms.articles(new ContractTerms.Facts(s.depositRequired(),deposit,s.depositPolicy(),remaining,s.rentalBalancePolicy(),s.returnPolicy()!=null,hotline,acceptanceRequired)));
+  snapshot.put("articles",ContractTerms.articles(new ContractTerms.Facts(s.depositRequired(),deposit,s.depositPolicy(),remaining,s.rentalBalancePolicy(),s.returnPolicy()!=null,hotline,acceptanceRequired,
+   s.returnPolicy() instanceof com.carrental.modules.booking.service.ReturnPolicy.View policy?com.carrental.modules.booking.service.SurchargePolicy.contractClauses(policy.terms().surcharges()):List.of())));
   snapshot.put("termsNote",ContractTerms.NOTE);
   return snapshot;
  }

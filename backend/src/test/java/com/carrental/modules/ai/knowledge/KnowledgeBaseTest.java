@@ -19,7 +19,7 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-25-v15", kb.version());
+        assertEquals("2026-12-25-v16", kb.version());
         assertEquals("2026-12-25", kb.approvedOn().toString());
         assertEquals(43, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
@@ -55,6 +55,8 @@ class KnowledgeBaseTest {
         // Approved wording is carried over unchanged.
         assertTrue(kb.find("K-B04").orElseThrow().answer().startsWith("Yêu cầu thuê được giữ lịch tối đa 2 giờ"));
         assertTrue(kb.find("K-H02").orElseThrow().answer().contains("50% nhiên liệu"));
+        // RENT-5: new bookings pay for missing fuel; the older "không tính chi phí nhiên liệu" is gone.
+        assertTrue(kb.find("K-H02").orElseThrow().answer().contains("tính theo số vạch thiếu"));
         assertTrue(kb.find("K-X01").isEmpty());
         assertTrue(kb.contentHash().matches("[0-9a-f]{64}"));
     }

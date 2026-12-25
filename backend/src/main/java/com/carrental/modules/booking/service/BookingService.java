@@ -99,7 +99,11 @@ public class BookingService {
     public void storeConditionSet(Booking b, String json) { b.conditionSet = json; repo.flush(); }
 
     public record Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
-                        String pickupTime, String returnTime) {
+                        String pickupTime, String returnTime, com.carrental.modules.vehicle.service.SurchargeRates surcharges) {
+        public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted,
+                     String pickupTime, String returnTime) {
+            this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, returnPolicyVersion, returnPolicyAccepted, pickupTime, returnTime, null);
+        }
         public Input(String vehicleId, String pickupBranchId, String returnBranchId, Instant startAt, Instant endAt, Long expectedTotal, LocalDate pickupDate, LocalDate returnDate, String returnPolicyVersion, Boolean returnPolicyAccepted) {
             this(vehicleId, pickupBranchId, returnBranchId, startAt, endAt, expectedTotal, pickupDate, returnDate, returnPolicyVersion, returnPolicyAccepted, null, null);
         }
@@ -179,7 +183,7 @@ public class BookingService {
                 b.depositApprovedAt, b.paymentDueAt, b.reviewDueAt, b.originalHoldUntil,
                 b.reportedAt, b.depositReceiverSnapshot, b.depositTxnRef, b.cancellationKind,
                 applied, received, missing, excess
-            ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), returnPolicies.assessment(b.returnAssessment), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
+            ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), shared(returnPolicies.assessment(b.returnAssessment)), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
             ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b)
@@ -382,7 +386,7 @@ public class BookingService {
         b.policyVersion = calendar ? RentalTerms.CALENDAR_POLICY : "rental-2026-09-28";
         if (returnPolicyEnabled && calendar) {
             b.returnPolicyVersion = ReturnPolicy.VERSION;
-            b.returnPolicySnapshot = returnPolicies.snapshot(b.dailyPrice);
+            b.returnPolicySnapshot = returnPolicies.snapshot(b.dailyPrice, vehicles.surcharges(v));
         }
         if (rentalBalanceEnabled) b.rentalBalancePolicy = RentalBalanceService.VERSION;
         if (depositEnabled) {
@@ -423,6 +427,9 @@ public class BookingService {
             throw DomainException.conflict("Giá đã thay đổi hoặc chưa xác nhận báo giá. Vui lòng kiểm tra lại.");
         if (!Objects.equals(i.returnPolicyVersion(), b.returnPolicyVersion))
             throw DomainException.conflict("Chính sách trả xe đã thay đổi. Vui lòng kiểm tra lại báo giá.");
+        // RENT-5: the customer agrees to the very prices on the quote, so a price list changed in between needs a new quote.
+        var shown = i.surcharges() == null ? null : i.surcharges().orNull();
+        if (!Objects.equals(shown, surcharges(b))) throw DomainException.conflict("Bảng phụ phí khi trả xe đã thay đổi. Vui lòng kiểm tra lại báo giá.");
         if (b.returnPolicyVersion != null) {
             if (!Boolean.TRUE.equals(i.returnPolicyAccepted()))
                 throw DomainException.bad("Cần xác nhận đã đọc chính sách trả xe sớm/muộn.");
@@ -464,6 +471,7 @@ public class BookingService {
         }
     }
 
+    private static ReturnPolicy.Assessment shared(ReturnPolicy.Assessment assessment) { return assessment == null ? null : assessment.shared(); }
     public record ReturnPreview(long version, ReturnPolicy.Assessment assessment) {}
     @Transactional(readOnly = true)
     public ReturnPreview returnPreview(Actor a, String id) {
@@ -581,6 +589,8 @@ public class BookingService {
                     if (!assessment.actualReturnDate().equals(action.returnPreviewDate()) || action.expectedLateAmount() == null
                         || assessment.amountVnd() != action.expectedLateAmount())
                         throw DomainException.conflict("Ngày hoặc khoản vượt hạn đã thay đổi. Vui lòng xem trước nhận trả lại.");
+                    var fuel = jdbc.queryForList("select fuel_level from vehicle_handover_records where booking_id=? and kind='HANDOVER'", Integer.class, b.id);
+                    assessment = SurchargePolicy.fuel(assessment, surcharges(b), fuel.isEmpty() ? null : fuel.getFirst(), action.fuelLevel(), a.id(), clock.instant());
                     b.returnAssessment = returnPolicies.snapshot(assessment);
                 }
                 vehicle.currentBranchId = b.returnBranchId;
@@ -594,6 +604,8 @@ public class BookingService {
                 var assessment = returnPolicies.assessment(b.returnAssessment);
                 if (assessment != null && assessment.pendingApproval())
                     throw DomainException.conflict("Còn khoản phạt khác chờ Admin duyệt. Chưa thể hoàn tất đơn.");
+                if (assessment != null && assessment.disputed())
+                    throw DomainException.conflict("Khách không đồng ý một khoản phụ phí. Chờ quản trị viên quyết định trước khi hoàn tất.");
                 if (assessment != null && settlements.summary(b.id, assessment).outstandingAmount() > 0)
                     throw DomainException.conflict("Khoản vượt hạn chưa thu. Chưa thể hoàn tất đơn; cần xử lý khoản còn phải thu.");
                 if (rentalBalances.missing(b))
@@ -679,6 +691,7 @@ public class BookingService {
         if(settlements.duplicate(actor,summary,input)) return view(b);
         if(!"RETURNED".equals(b.status)) throw DomainException.conflict("Chỉ xử lý trước khi hoàn tất đơn đã nhận trả.");
         if(b.version!=input.expectedVersion()) throw DomainException.conflict("Đơn đã thay đổi. Tải lại trước khi xử lý.");
+        if(assessment.disputed() && !"REVERSAL".equals(input.kind())) throw DomainException.conflict("Khách không đồng ý một khoản phụ phí. Chờ quản trị viên quyết định rồi mới ghi nhận.");
         settlements.append(actor,id,summary,input);
         // Invalidate stale previews without rewriting original booking snapshots.
         jdbc.update("update bookings set version=version+1 where id=?",id);
@@ -728,6 +741,17 @@ public class BookingService {
         b.returnAssessment = returnPolicies.snapshot(updated);
         repo.flush();
         return view(b);
+    }
+
+    /** RENT-5: one change to the surcharges of a returned booking the caller has locked and is allowed to change. */
+    public View changeReturnAssessment(Booking b, long version, java.util.function.UnaryOperator<ReturnPolicy.Assessment> change) {
+        b.returnAssessment = returnPolicies.snapshot(change.apply(penaltyAssessment(b, version)));
+        repo.flush();
+        return view(b);
+    }
+    public ReturnPolicy.Assessment returnAssessment(Booking b) { return returnPolicies.assessment(b.returnAssessment); }
+    private com.carrental.modules.vehicle.service.SurchargeRates surcharges(Booking b) {
+        return b.returnPolicySnapshot == null ? null : returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt).terms().surcharges();
     }
 
     private ReturnPolicy.Assessment penaltyAssessment(Booking b, long version) {

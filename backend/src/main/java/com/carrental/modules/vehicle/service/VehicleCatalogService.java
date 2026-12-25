@@ -18,7 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleCatalogService {
     private final VehicleCatalogRepository repository;
     public VehicleCatalogService(VehicleCatalogRepository repository) { this.repository = repository; }
-    public record Item(String id, String name, String revision) {}
+    /** RENT-5: {@code surcharges} is the price list of a vehicle category; absent when it has none and for other catalogs. */
+    public record Item(String id, String name, String revision,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) SurchargeRates surcharges) {}
+    static final String CATEGORIES = "vehicle-categories";
 
     public record NamedItem(String id, String name) {}
     public record PublicCatalog(List<NamedItem> brands, List<NamedItem> categories, List<NamedItem> amenities) {}
@@ -29,9 +32,12 @@ public class VehicleCatalogService {
         return new PublicCatalog(names("vehicle-brands"), names("vehicle-categories"), names("amenities"));
     }
     private Item view(String kind, String id, String name) {
+        return view(kind, id, name, CATEGORIES.equals(kind) ? repository.surcharges(id) : null);
+    }
+    private Item view(String kind, String id, String name, SurchargeRates rates) {
         try {
-            byte[] bytes = (kind + "\0" + id + "\0" + name).getBytes(StandardCharsets.UTF_8);
-            return new Item(id, name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+            byte[] bytes = (kind + "\0" + id + "\0" + name + (rates == null ? "" : "\0" + rates)).getBytes(StandardCharsets.UTF_8);
+            return new Item(id, name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), rates);
         } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     private String name(String name) {
@@ -41,7 +47,8 @@ public class VehicleCatalogService {
     }
     public List<Item> list(Actor actor, String kind) {
         actor.require("ADMIN");
-        return repository.list(kind).stream().map(row -> view(kind, row.id(), row.name())).toList();
+        var rates = CATEGORIES.equals(kind) ? repository.surcharges() : java.util.Map.<String, SurchargeRates>of();
+        return repository.list(kind).stream().map(row -> view(kind, row.id(), row.name(), rates.get(row.id()))).toList();
     }
     @Transactional
     public Item create(Actor actor, String kind, String input) {
@@ -64,6 +71,20 @@ public class VehicleCatalogService {
         catch (DuplicateKeyException e) { throw DomainException.conflict("Tên danh mục đã tồn tại."); }
         return view(kind, id, name);
     }
+    /** RENT-5: the prices apply to bookings made from now on; bookings already made keep the prices they were made with. */
+    @Transactional
+    public Item updateSurcharges(Actor actor, String id, java.math.BigDecimal fuelStep, java.math.BigDecimal cleaning, java.math.BigDecimal odor, String expectedRevision) {
+        actor.require("ADMIN");
+        var rates = SurchargeRates.of(fuelStep, cleaning, odor);
+        if (expectedRevision == null || !expectedRevision.matches("[a-f0-9]{64}"))
+            throw DomainException.bad("expectedRevision không hợp lệ.");
+        var row = repository.lock(CATEGORIES, id).orElseThrow(DomainException::missing);
+        if (!view(CATEGORIES, row.id(), row.name()).revision().equals(expectedRevision))
+            throw DomainException.conflict("Danh mục đã thay đổi. Vui lòng tải lại.");
+        repository.updateSurcharges(id, rates);
+        return view(CATEGORIES, row.id(), row.name(), rates.orNull());
+    }
+    public SurchargeRates surcharges(String categoryId) { return repository.surcharges(categoryId); }
     @Transactional
     public void delete(Actor actor, String kind, String id, String expectedRevision) {
         actor.require("ADMIN");

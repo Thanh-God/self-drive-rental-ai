@@ -50,6 +50,8 @@ import org.springframework.dao.DataIntegrityViolationException;
  /** NV3: replace the current condition photo set; the caller holds the vehicle lock in its transaction. */
  @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
  public void publishConditionPhotos(String id, String json) { lock(id).conditionPhotos = json; }
+ /** RENT-5: surcharge prices of the car's category, or null. */
+ public SurchargeRates surcharges(Vehicle v) { return catalogService.surcharges(v.categoryId); }
  public VehicleCatalogService.PublicCatalog catalog() { return catalogService.publicCatalog(); }
  @Transactional public View create(Actor a, View input) {
      a.require("ADMIN"); branches.active(input.homeBranchId());

@@ -250,5 +250,16 @@ test("catalog delete confirmation, revision, pending guard and successful reload
 test("catalog reference409 keeps item and never claims delete success",async()=>{
  const {container,unmount}=await renderCatalog(undefined,[{id:"category",name:"Used",revision:"b".repeat(64)}]);const section=container.querySelector('section[aria-label="Loại xe"]');
  await act(async()=>section.querySelector('button[aria-label="Xóa Used"]').click());await act(async()=>[...section.querySelectorAll("button")].find(b=>b.textContent==="Xác nhận").click());await act(async()=>rejectWithStatus(takeRequest("/admin/vehicle-categories/category"),409,{message:"Danh mục đang được 2 xe sử dụng."}));
- assert.match(section.textContent,/2 xe sử dụng/);assert.equal(section.querySelectorAll("li").length,1);assert.doesNotMatch(section.textContent,/Đã xóa/);await unmount();
+ assert.match(section.textContent,/2 xe sử dụng/);assert.equal(section.querySelectorAll('button[aria-label="Xóa Used"]').length,1);assert.doesNotMatch(section.textContent,/Đã xóa/);await unmount();
+});
+
+test("surcharge prices of a category: wrong amounts stay on the page, blank is sent as not charged, stale prices are reported",async()=>{
+ const {container,unmount}=await renderCatalog(undefined,[{id:"sedan",name:"Sedan",revision:"b".repeat(64),surcharges:{fuelStepVnd:130000,cleaningVnd:150000}}]);const section=container.querySelector('section[aria-label="Phụ phí khi trả xe"]');
+ assert.match(section.textContent,/vạch nhiên liệu\/pin: 130\.000.*Khử mùi: không thu/);assert.equal(container.querySelectorAll('section[aria-label="Phụ phí khi trả xe"]').length,1);
+ await act(async()=>section.querySelector('button[aria-label="Sửa phụ phí Sedan"]').click());
+ const form=section.querySelector("form"),[fuel,cleaning]=form.querySelectorAll("input");const submit=()=>act(async()=>{form.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));form.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));});
+ await act(async()=>changeValue(fuel,"1.5"));await submit();assert.equal(requests.filter(r=>r.config.method==="put").length,0);assert.match(section.textContent,/số tiền nguyên/);
+ await act(async()=>changeValue(fuel,"140000"));await act(async()=>changeValue(cleaning,""));await submit();
+ const put=takeRequest("/admin/vehicle-categories/sedan/surcharges");assert.equal(requests.filter(r=>r.config.method==="put").length,1);assert.deepEqual(JSON.parse(put.config.data),{fuelStepVnd:140000,cleaningVnd:null,odorVnd:null,expectedRevision:"b".repeat(64)});
+ await act(async()=>rejectWithStatus(put,409,{message:"Danh mục đã thay đổi"}));assert.match(section.textContent,/Danh mục đã thay đổi/);assert.equal(fuel.value,"140000");await unmount();
 });

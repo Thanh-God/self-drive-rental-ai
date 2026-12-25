@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25-v15",
+  "version": "2026-12-25-v16",
   "approvedOn": "2026-12-25",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
@@ -37,6 +37,11 @@
       "version": "2026-12-25-v15",
       "entries": ["K-D06"],
       "reason": "RENT-4 25/12/2026: khách tự dời ngày thuê được trên hệ thống khi đơn đã xác nhận, theo điều kiện chủ dự án duyệt."
+    },
+    {
+      "version": "2026-12-25-v16",
+      "entries": ["K-H02"],
+      "reason": "Chủ dự án duyệt 25/12/2026: đơn đặt mới có bảng phụ phí khi trả xe, nên thiếu nhiên liệu được tính theo số vạch thiếu; đơn cũ không bị thu."
     }
   ],
   "hotline": {
@@ -687,7 +692,7 @@
         "Bình xăng lúc nhận xe có đầy không?",
         "Trả xe có cần đổ xăng lại không?"
       ],
-      "answer": "Khi giao, xe có khoảng 50% nhiên liệu. KDrive không tính chi phí nhiên liệu khi bạn trả xe.",
+      "answer": "Khi giao, xe có khoảng 50% nhiên liệu. Bạn trả xe với mức nhiên liệu như lúc nhận; nếu trả thiếu, KDrive tính theo số vạch thiếu với giá ghi trong đơn thuê, trả dư không hoàn tiền. Đơn không ghi giá thì không thu khoản này.",
       "sources": [
         "chính sách chủ dự án chốt 11/11/2026"
       ]

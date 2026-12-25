@@ -1,4 +1,6 @@
 import OtherPenalties from '../../components/booking/OtherPenalties';
+import ReturnSurcharges from '../../components/booking/ReturnSurcharges';
+import { priceList } from '../../utils/surcharges';
 import { ClaimDetails, ClaimActions, MyCompensationClaims } from "../../components/booking/CompensationClaim";
 import { FineFields, FineDetails, FineActions, MyViolationNotices } from "../../components/booking/ViolationNotice";
 import ReturnSettlement, { SettlementSummary } from '../../components/booking/ReturnSettlement';
@@ -1045,7 +1047,7 @@ export function ApiNewBookingPage() {
         expectedTotal: quote.total,
         pickupTime: pickupHour,
         returnTime,
-        ...(quote.returnPolicy ? { returnPolicyVersion: quote.returnPolicy.version, returnPolicyAccepted } : {}),
+        ...(quote.returnPolicy ? { returnPolicyVersion: quote.returnPolicy.version, returnPolicyAccepted, surcharges: quote.returnPolicy.terms?.surcharges } : {}),
       });
       navigate(`/user/bookings/${booking.id}`, {
         replace: true,
@@ -1290,7 +1292,7 @@ export function ApiNewBookingPage() {
                   <ReturnPolicySummary policy={quote.returnPolicy} />
                   {quote.returnPolicy && <label className="check-line">
                     <input type="checkbox" checked={returnPolicyAccepted} onChange={event => setReturnPolicyAccepted(event.target.checked)} />
-                    Tôi đã đọc chính sách trả xe sớm/muộn.
+                    Tôi đã đọc chính sách trả xe{quote.returnPolicy.terms?.surcharges ? " và bảng phụ phí" : " sớm/muộn"}.
                   </label>}
                   <h2 className="rental-send-heading text-lg font-semibold"><span className="rental-step">3</span>Gửi yêu cầu</h2>
                   <label className="check-line">
@@ -1934,6 +1936,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
             onFuel={setFuelLevel}
             onOdometer={setOdometerKm}
             required={next === "IN_PROGRESS" || Boolean(handoverBaseline(detail.records))}
+            rates={priceList(booking)}
             baseline={next === "RETURNED" ? handoverBaseline(detail.records) : null}
             disabled={busy}
           />
@@ -2068,6 +2071,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                             reviewBusy={reviewBusy}
                           />
                           <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
+                          <ReturnSurcharges key={`surcharges-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <RentalBalance key={`rental-balance-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
@@ -2181,6 +2185,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                         <div className="booking-stack">
                           {booking.returnPolicy ? <div className="panel policy-panel"><ReturnPolicySummary policy={booking.returnPolicy} /></div> : null}
                           <ReturnAssessmentSummary assessment={booking.returnAssessment} settlement={booking.returnSettlement} />
+                          <ReturnSurcharges key={`surcharges-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <OtherPenalties key={`penalties-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <ReturnSettlement key={`settlement-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedReturn={assignedBranchIds.has(booking.returnBranchId)} onSaved={request.reload} />
                           <PaymentSchedule booking={booking} />

@@ -18,7 +18,7 @@ export const CONDITION_KINDS = {
 };
 const slotLabel = (slot) => CONDITION_SLOTS.find(([id]) => id === slot)?.[1] || slot;
 
-function ConditionImage({ url, label }) {
+export function ConditionImage({ url, label }) {
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {

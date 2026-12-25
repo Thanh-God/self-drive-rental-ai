@@ -260,12 +260,20 @@ class EndpointAuthorizationMatrixTest {
         r("RENT4-QUOTE", "GET", "/bookings/{id}/reschedule/quote", "/bookings/{id}/reschedule/quote?pickupDate={from}&returnDate={to}", "CONFIRMED dn->hn, weeks before pickup", "401 401 200 200 404 403 403 403 403"),
         r("RENT4-APPLY", "POST", "/bookings/{id}/reschedule", "/bookings/{id}/reschedule", "same with issued contract", "401 401 200 200 404 403 403 403 403")
     );
-    // B1 + B2 + B3 + B4 + B5 + B6 + B7 + B8 + B9 together declare every runtime mapping.
-    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6, B7, B8, B9).flatMap(List::stream).toList();
+    /** RENT-5: the price list and the surcharges of a returned booking (picked up at dn, returned at hn). */
+    static final List<Row> B10 = List.of(
+        r("RENT5-PRICES", "PUT", "/admin/vehicle-categories/{id}/surcharges", "/admin/vehicle-categories/{cat}/surcharges", "fresh category", ADMIN_ONLY + "200"),
+        r("RENT5-ADD", "POST", "/bookings/{id}/surcharges", "/bookings/{id}/surcharges", "RETURNED hn", "401 401 403 403 403 403 200 404 403"),
+        r("RENT5-PHOTO", "GET", "/bookings/{id}/surcharges/{itemId}/photo", "/bookings/{id}/surcharges/{t}/photo", "cleaning charge with photo", "401 401 200 200 404 200 200 404 200"),
+        r("RENT5-ANSWER", "POST", "/bookings/{id}/surcharges/{itemId}/answer", "/bookings/{id}/surcharges/{t}/answer", "unanswered charge", "401 401 200 200 404 403 403 403 403"),
+        r("RENT5-DECIDE", "POST", "/bookings/{id}/surcharges/{itemId}/decision", "/bookings/{id}/surcharges/{t}/decision", "charge the customer refused", "401 401 403 403 403 403 403 403 200")
+    );
+    // B1 + B2 + B3 + B4 + B5 + B6 + B7 + B8 + B9 + B10 together declare every runtime mapping.
+    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6, B7, B8, B9, B10).flatMap(List::stream).toList();
     static final List<Row> WRITES = Stream.concat(B2.stream(), B3.stream()).toList();
 
     static Stream<Case> cases() {
-        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row) && !B7.contains(row) && !B8.contains(row) && !B9.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
+        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row) && !B7.contains(row) && !B8.contains(row) && !B9.contains(row) && !B10.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
     }
 
     @Autowired MockMvc mvc;
@@ -424,19 +432,19 @@ class EndpointAuthorizationMatrixTest {
             for (var method : info.getMethodsCondition().getMethods()) for (var path : info.getPatternValues()) {
                 String key = method + " " + path;
                 Set<String> consumes = info.getConsumesCondition().getConsumableMediaTypes().stream().map(Object::toString).collect(java.util.stream.Collectors.toSet());
-                assertEquals(Set.of("PUT /api/v1/me/license/photos", "POST /api/v1/vehicles/{id}/condition", "POST /api/v1/bookings/{id}/condition-photos").contains(key)
+                assertEquals(Set.of("PUT /api/v1/me/license/photos", "POST /api/v1/vehicles/{id}/condition", "POST /api/v1/bookings/{id}/condition-photos", "POST /api/v1/bookings/{id}/surcharges").contains(key)
                     ? Set.of("multipart/form-data") : Set.of(), consumes, key);
                 actual.add(key);
             }
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(147, actual.size()); assertEquals(147, declared.size());
+        assertEquals(152, actual.size()); assertEquals(152, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(57, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(2, B9.size()); assertEquals(147, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(5, B10.size()); assertEquals(152, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -671,6 +679,50 @@ class EndpointAuthorizationMatrixTest {
         if (c.row.id.equals("RENT4-QUOTE")) { assertEquals(before, after, "reading changes nothing"); return; }
         assertEquals(total, ((Number) after.get("total")).longValue()); assertNotEquals(before.get("start_at"), after.get("start_at"));
         assertEquals(2, count("select revision from contracts where booking_id=?", b.id));
+    }
+    static Stream<Case> surchargeCases() { return B10.stream().flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who))); }
+    @Autowired com.carrental.modules.booking.service.ReturnPolicy surchargePolicy;
+    @Autowired com.carrental.modules.operation.service.ConditionPhotoStore surchargePhotos;
+    @ParameterizedTest(name = "{0}") @MethodSource("surchargeCases")
+    void surchargeAuthorizationMatrix(Case c) throws Exception {
+        int n = b2Serial.incrementAndGet();
+        Account owner = account(c.who == Who.U0 ? Who.U0 : Who.U1);
+        Account caller = Set.of(Who.U0, Who.U1).contains(c.who) ? owner : actors.get(c.who);
+        String op = c.row.id.substring("RENT5-".length()), category = "fee-" + n, item = "item-" + n;
+        jdbc.update("insert into vehicle_categories(id,name) values(?,?)", category, category);
+        var rates = new com.carrental.modules.vehicle.service.SurchargeRates(130000L, 150000L, 500000L);
+        var now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Booking b = booking(owner, "RETURNED", "dn", "hn");
+        b.vehicleId = vehicle("hn", 960000 + n); b.startAt = now.minus(Duration.ofDays(3)); b.endAt = now.minus(Duration.ofDays(1)); b.actualReturnBranchId = "hn";
+        b.returnPolicyVersion = ReturnPolicy.VERSION; b.returnPolicySnapshot = surchargePolicy.snapshot(650000, rates); b.returnPolicyAcceptedAt = now.minus(Duration.ofDays(5));
+        String key = op.equals("PHOTO") ? surchargePhotos.write(surchargePhotos.normalize(conditionPhoto("front"), "mẫu")) : "00000000-0000-0000-0000-000000000000.jpg";
+        var charge = new ReturnPolicy.OtherPenalty(item, 150000, "Bùn", op.equals("DECIDE") ? "DISPUTED" : "APPROVED", "x", now, null, null, null,
+            new ReturnPolicy.Surcharge("CLEANING", 150000, 1, key, op.equals("DECIDE") ? new ReturnPolicy.CustomerAnswer(false, "Không", now) : null));
+        var day = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        b.returnAssessment = surchargePolicy.snapshot(new ReturnPolicy.Assessment(day, day, now, "ON_TIME", 0, 650000, 0, "NOT_DUE", 0L, 0L, 0L, op.equals("ADD") ? List.of() : List.of(charge)));
+        b = bookings.saveAndFlush(b);
+        String state = "select return_assessment,version from bookings where id=?";
+        var before = jdbc.queryForMap(state, b.id);
+        String url = "/api/v1" + c.row.url.replace("{id}", b.id).replace("{cat}", category).replace("{t}", item);
+        String revision = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(("vehicle-categories\0" + category + "\0" + category).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        MockHttpServletRequestBuilder call = switch (op) {
+            case "PRICES" -> put(url).contentType("application/json").content(json.writeValueAsString(Map.of("fuelStepVnd", 1000, "expectedRevision", revision)));
+            case "ADD" -> { var up = multipart(url); up.file(new org.springframework.mock.web.MockMultipartFile("photo", "x.png", "image/png", conditionPhoto("front").getBytes()));
+                yield up.param("kind", "ODOR").param("note", "Mùi").param("version", String.valueOf(b.version)); }
+            case "PHOTO" -> get(url);
+            case "ANSWER" -> post(url).contentType("application/json").content(json.writeValueAsString(Map.of("agreed", true, "version", b.version)));
+            default -> post(url).contentType("application/json").content(json.writeValueAsString(Map.of("amountVnd", 0, "reason", "Bỏ", "version", b.version)));
+        };
+        authenticate(call, c.who, caller);
+        var response = mvc.perform(call).andReturn().getResponse();
+        assertEquals(c.row.status(c.who), response.getStatus(), c + " -> " + response.getContentAsString());
+        var after = jdbc.queryForMap(state, b.id);
+        if (response.getStatus() >= 400) { assertEquals(before, after, "a refused call leaves the booking unchanged"); denied(c, response); return; }
+        switch (op) {
+            case "PHOTO" -> assertEquals("image/jpeg", response.getContentType());
+            case "PRICES" -> assertEquals(1000L, jdbc.queryForObject("select fee_fuel_step from vehicle_categories where id=?", Long.class, category));
+            default -> assertNotEquals(before.get("return_assessment"), after.get("return_assessment"));
+        }
     }
     MockHttpServletRequestBuilder conditionUpload(String url) {
         var request = multipart(url);

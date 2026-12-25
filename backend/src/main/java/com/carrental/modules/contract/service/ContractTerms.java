@@ -22,7 +22,12 @@ public final class ContractTerms {
     public static final String LESSOR_NAME = "KDrive (dự án thử nghiệm, chưa đăng ký pháp nhân)";
 
     public record Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
-                        boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired) {
+                        boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired,
+                        List<String> surchargeClauses) {
+        public Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
+                     boolean rentalBalancePolicy, boolean returnPolicy, String hotline, boolean acceptanceRequired) {
+            this(depositRequired, depositAmount, depositPolicy, remainingRent, rentalBalancePolicy, returnPolicy, hotline, acceptanceRequired, List.of());
+        }
         /** Contracts without the website acceptance step (L7 terms). */
         public Facts(boolean depositRequired, long depositAmount, String depositPolicy, long remainingRent,
                      boolean rentalBalancePolicy, boolean returnPolicy, String hotline) {
@@ -51,7 +56,7 @@ public final class ContractTerms {
             "Không giao xe cho người khác lái; không cho thuê lại, cầm cố, thế chấp hoặc dùng xe làm tài sản bảo đảm.",
             "Không dùng xe vào mục đích trái pháp luật, chở hàng cấm hoặc đua xe; không điều khiển xe khi trong cơ thể có nồng độ cồn hoặc chất ma túy.",
             "Bên thuê giữ gìn xe và giấy tờ xe, không tự ý thay đổi kết cấu, phụ tùng của xe.");
-        add(list, "Trả xe", f.returnPolicy()
+        add(list, "Trả xe", with(f.surchargeClauses(), f.returnPolicy()
             ? new String[] {
                 "Bên thuê trả xe tại chi nhánh trả ghi trên hợp đồng.",
                 "Trả sớm hoặc trả muộn được xử lý theo chính sách trả xe đã lưu cùng đơn (phần Chính sách trả xe).",
@@ -59,7 +64,7 @@ public final class ContractTerms {
             : new String[] {
                 "Bên thuê trả xe đúng thời gian và chi nhánh trả ghi trên hợp đồng.",
                 "Muốn trả sớm hoặc trả muộn, Bên thuê liên hệ chi nhánh trước; thay đổi chỉ có hiệu lực khi chi nhánh xác nhận.",
-                "Xe được trả trong tình trạng như lúc nhận, trừ hao mòn tự nhiên." });
+                "Xe được trả trong tình trạng như lúc nhận, trừ hao mòn tự nhiên." }));
         add(list, "Vi phạm giao thông (phạt nguội)",
             "Bên thuê chịu trách nhiệm với vi phạm hành chính về giao thông xảy ra trong thời gian giữ xe thực tế, kể cả vi phạm được cơ quan chức năng thông báo sau khi trả xe.",
             "Bên cho thuê thông báo cho Bên thuê kèm thông tin vi phạm (thời điểm, địa điểm, căn cứ) để đối chiếu với thời gian giữ xe theo biên bản.",
@@ -146,6 +151,11 @@ public final class ContractTerms {
         return c.toArray(String[]::new);
     }
 
+    private static String[] with(List<String> more, String[] clauses) {
+        var all = new ArrayList<>(List.of(clauses));
+        all.addAll(more);
+        return all.toArray(String[]::new);
+    }
     private static void add(List<Article> list, String title, String... clauses) {
         list.add(new Article(list.size() + 1, title, List.of(clauses)));
     }

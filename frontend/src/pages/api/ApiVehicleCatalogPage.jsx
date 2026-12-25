@@ -3,9 +3,53 @@ import { useRef, useState } from "react";
 import apiClient from "../../api/client";
 import { useApiData } from "../../hooks/useApiData";
 import { getErrorMessage } from "../../utils/roles";
-import { Page, Notice, Field } from "../../components/common/PageKit";
+import { Page, Notice, Field, money } from "../../components/common/PageKit";
+import { PRICE_FIELDS, priceInput } from "../../utils/surcharges";
 
 const groups = [["vehicle-brands", "Hãng xe"], ["vehicle-categories", "Loại xe"], ["amenities", "Tiện nghi"]];
+
+/** RENT-5: surcharge prices per vehicle category, on the same list the names come from. Bookings already made keep their prices. */
+function SurchargePrices({ request }) {
+  const [editing, setEditing] = useState(null);
+  const [values, setValues] = useState({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  function start(item) {
+    setEditing(item); setError(""); setNotice("");
+    setValues(Object.fromEntries(PRICE_FIELDS.map(([key]) => [key, String(item.surcharges?.[key] ?? "")])));
+  }
+  async function save(event) {
+    event.preventDefault();
+    if (pending.current) return;
+    const prices = Object.fromEntries(PRICE_FIELDS.map(([key]) => [key, priceInput(values[key])]));
+    if (Object.values(prices).includes(undefined)) { setError("Giá phải là số tiền nguyên từ 1 đến 10.000.000 đ; để trống nếu không thu."); return; }
+    pending.current = true;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiClient.put(`/admin/vehicle-categories/${encodeURIComponent(editing.id)}/surcharges`, { ...prices, expectedRevision: editing.revision });
+      setNotice(`Đã lưu bảng giá cho loại xe “${editing.name}”.`); setEditing(null); request.reload();
+    } catch (failure) { setError(getErrorMessage(failure, "Không thể lưu bảng giá.")); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <section className="space-y-4 border-t pt-4" aria-label="Phụ phí khi trả xe">
+    <h3 className="text-lg font-semibold">Phụ phí khi trả xe</h3>
+    <p className="text-sm text-muted">Áp dụng cho đơn đặt từ lúc lưu; đơn đã đặt giữ giá cũ. Để trống thì không thu mục đó.</p>
+    {error && <Notice error toast>{error}</Notice>}{notice && <Notice toast>{notice}</Notice>}
+    {request.loading || request.error || !request.data?.length ? null : <ul className="space-y-3">{request.data.map(item => <li key={item.id} className="border-t pt-3">
+        {editing?.id === item.id ? <form onSubmit={save} className="space-y-3" aria-label={`Phụ phí ${item.name}`}>
+          <h4 className="font-semibold">{item.name}</h4>
+          <div className="grid gap-3">{PRICE_FIELDS.map(([key, label]) => <Field key={key} label={`${label} (VND)`}><input inputMode="numeric" value={values[key]} disabled={busy} onChange={event => setValues({ ...values, [key]: event.target.value })} /></Field>)}</div>
+          <div className="flex flex-wrap gap-3"><button className="btn" disabled={busy}>{busy ? "Đang lưu..." : "Lưu bảng giá"}</button><button type="button" className="btn-secondary" disabled={busy} onClick={() => { setEditing(null); setError(""); request.reload(); }}>Hủy sửa giá</button></div>
+        </form> : <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0"><h4 className="break-words font-semibold">{item.name}</h4>
+            <p className="text-sm">{PRICE_FIELDS.map(([key, label]) => `${label}: ${item.surcharges?.[key] ? money(item.surcharges[key]) : "không thu"}`).join("; ")}</p></div>
+          <button type="button" className="btn-secondary" aria-label={`Sửa phụ phí ${item.name}`} disabled={busy} onClick={() => start(item)}>Sửa giá</button>
+        </div>}
+      </li>)}</ul>}
+  </section>;
+}
 
 function CatalogGroup({ kind, title }) {
   const { confirm, confirmation } = useConfirmAction();
@@ -52,6 +96,7 @@ function CatalogGroup({ kind, title }) {
         {editing && <button type="button" className="btn-secondary" disabled={busy} onClick={() => { setEditing(null); request.reload(); }}>Tải lại bản mới</button>}
       </form>
     </>}
+    {kind === "vehicle-categories" && <SurchargePrices request={request} />}
   </section>;
 }
 export default function ApiVehicleCatalogPage() {

@@ -12,7 +12,7 @@ export default function OtherPenalties({ booking, role, assignedReturn, onSaved 
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const guard = useRef(false);
-  const penalties = booking.returnAssessment?.otherPenalties || [];
+  const penalties = (booking.returnAssessment?.otherPenalties || []).filter(p => !p.surcharge);
   const returned = booking.status === 'RETURNED';
   const canPropose = returned && role === 'STAFF' && assignedReturn;
   const canDecide = returned && role === 'ADMIN';

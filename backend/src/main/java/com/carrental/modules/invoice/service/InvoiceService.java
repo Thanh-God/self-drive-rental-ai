@@ -19,6 +19,7 @@ import java.util.*;
   var assessment=returnPolicy.assessment(b.returnAssessment);
   var settlement=settlements.summary(b.id,assessment);
   if(assessment!=null && assessment.pendingApproval()) throw com.carrental.exception.DomainException.conflict("Còn khoản phạt khác chờ Admin duyệt.");
+  if(assessment!=null && assessment.disputed()) throw com.carrental.exception.DomainException.conflict("Còn phụ phí khách không đồng ý, chờ quản trị viên quyết định.");
   if(settlement!=null && settlement.outstandingAmount()>0) throw com.carrental.exception.DomainException.conflict("Khoản vượt hạn chưa được xử lý đủ.");
   long total=settlement==null?b.total:Math.addExact(b.total,Math.subtractExact(settlement.originalAmount(),settlement.waivedAmount()));
   var snapshot=new LinkedHashMap<String,Object>(Map.of("customer",b.customerName,"vehicle",b.vehicleName,"pickup",b.pickupName,"return",b.returnName,"startAt",b.startAt,"endAt",b.endAt,"note","Tiền thuê và phí tuyến theo báo giá. Không xác nhận đã thanh toán; cọc, phụ phí hoặc sự cố theo hồ sơ riêng."));
@@ -34,7 +35,7 @@ import java.util.*;
    snapshot.put("rentalBalance",balance);
   }
   if(b.extensionTotal>0)snapshot.put("extension",Map.of("amount",b.extensionTotal,"note","Tiền thuê các ngày gia hạn, đã gồm trong tiền thuê xe; ghi nhận thủ công (mô phỏng)."));
-  if(settlement!=null){snapshot.put("returnAssessment",assessment);snapshot.put("returnSettlement",settlement);snapshot.put("note","Thu khoản vượt hạn không xác nhận toàn bộ tiền thuê đã thanh toán. Cọc giữ chỗ theo hồ sơ riêng.");}
+  if(settlement!=null){snapshot.put("returnAssessment",assessment.shared());snapshot.put("returnSettlement",settlement);snapshot.put("note","Thu khoản vượt hạn không xác nhận toàn bộ tiền thuê đã thanh toán. Cọc giữ chỗ theo hồ sơ riêng.");}
   try{jdbc.update("insert into invoices(id,booking_id,issued_at,total,snapshot) values(?,?,?,?,?)",id,b.id,java.sql.Timestamp.from(clock.instant()),total,json.writeValueAsString(snapshot));}
   catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
   item(id,"Tiền thuê xe",b.rentalDays,b.dailyPrice,b.rentalTotal);item(id,"Phí tuyến nhận/trả",1,b.oneWayFee,b.oneWayFee);
@@ -45,7 +46,7 @@ import java.util.*;
     waiver=netItem(id,"Phạt trả muộn 10%",assessment.latePenalty(),waiver);
    } else waiver=netItem(id,"Khoản vượt hạn sau miễn/giảm",assessment.amountVnd(),waiver);
    for(var penalty:assessment.otherPenalties()) if("APPROVED".equals(penalty.status())) {
-    String label="Phạt khác (đã duyệt): "+penalty.reason();
+    String label=penalty.surcharge()!=null?com.carrental.modules.booking.service.SurchargePolicy.label(penalty.surcharge()):"Phạt khác (đã duyệt): "+penalty.reason();
     waiver=netItem(id,label.length()>200?label.substring(0,197)+"...":label,penalty.amountVnd(),waiver);
    }
   }

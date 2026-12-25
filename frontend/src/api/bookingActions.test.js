@@ -197,5 +197,6 @@ test('Pending other penalty blocks completion even when current receivable is ze
  const b={status:'RETURNED',returnBranchId:'dn',returnSettlement:{outstandingAmount:0},returnAssessment:{otherPenalties:[{status:'PENDING_APPROVAL'}]}};
  const staff={role:'STAFF',assignedBranchIds:new Set(['dn'])};
  assert.deepEqual(getBookingActions(b,staff),[]);
+ assert.deepEqual(getBookingActions({...b,returnAssessment:{otherPenalties:[{status:'DISPUTED'}]}},staff),[],'a surcharge the customer refused waits for Admin');
  assert.deepEqual(getBookingActions({...b,returnAssessment:{otherPenalties:[{status:'REJECTED'}]}},staff),['COMPLETED']);
 });
