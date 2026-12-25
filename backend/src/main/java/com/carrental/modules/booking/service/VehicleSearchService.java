@@ -81,7 +81,7 @@ public class VehicleSearchService {
         }
         List<Item> items = new ArrayList<>();
         for (var vehicle : candidates) {
-            long rent = RentalTerms.rent(vehicle.dailyPrice(), days);
+            long rent = RentalTerms.rent(vehicle.dailyPrice(), days, com.carrental.modules.vehicle.service.LongRentalDiscounts.percent(vehicle.longRentalDiscounts(), days));
             long total = RentalTerms.total(rent, fee);
             if (input.budget() != null && total > input.budget()) continue;
             var slots = new ArrayList<>(schedules.getOrDefault(vehicle.id(), List.of()));

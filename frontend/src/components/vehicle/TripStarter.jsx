@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Field, money } from "../common/PageKit";
+import { NextDiscount } from "../booking/LongRental";
+import { discountPercent, estimateRent } from "../../utils/longRental";
 import { searchParams, searchSuffix, tripErrors } from "../../utils/vehicleSearch";
 
 /** Dates and branches chosen on the vehicle page. Only a rough price here; the quote page checks schedule, route and price. */
@@ -19,6 +21,7 @@ export default function TripStarter({ vehicle, params, branches, children }) {
   const errors = trip.start && trip.end ? tripErrors({ ...trip, pickupBranchId: "chosen" }) : {};
   const datesReady = Boolean(trip.start && trip.end && !errors.start && !errors.end);
   const days = datesReady ? Math.round((Date.parse(trip.end) - Date.parse(trip.start)) / 86400000) : 0;
+  const discount = discountPercent(vehicle.longRentalDiscounts, days);
   // An untouched trip is passed on exactly as it came. Half a trip would only show an error on the quote page.
   const next = touched ? searchParams(params, datesReady ? trip : { ...trip, start: "", end: "" }) : params;
   const branchField = (key, label, empty) => (
@@ -42,9 +45,10 @@ export default function TripStarter({ vehicle, params, branches, children }) {
           </div>
           {errors.start || errors.end ? <p role="alert" className="field-error">{errors.start || errors.end}</p> : null}
           <p className="trip-estimate" aria-live="polite">
-            <span>{days ? `Tạm tính ${days} ngày` : "Giá một ngày"}</span>
-            <strong key={days} className={days ? "price-swap" : undefined}>{money(vehicle.price * (days || 1))}</strong>
+            <span>{days ? `Tạm tính ${days} ngày${discount ? `, đã giảm ${discount}%` : ""}` : "Giá một ngày"}</span>
+            <strong key={days} className={days ? "price-swap" : undefined}>{money(estimateRent(vehicle.price, days || 1, vehicle.longRentalDiscounts))}</strong>
           </p>
+          <NextDiscount discounts={vehicle.longRentalDiscounts} days={days} daily={vehicle.price} />
           <Link className="btn" to={`/user/bookings/new?vehicleId=${encodeURIComponent(vehicle.id)}${searchSuffix(next).replace(/^\?/, "&")}`}>
             Kiểm tra giá &amp; lịch
           </Link>

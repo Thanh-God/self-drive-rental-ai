@@ -29,7 +29,7 @@ public class RescheduleWorkflow {
         var applied = reschedules.apply(customer, id, input);
         var view = bookings.view(applied.booking());
         contracts.reschedule(view, "Theo yêu cầu của Bên thuê, " + applied.clause()
-            + ". Tiền thuê tính lại theo giá ngày đã chốt; tiền cọc, xe, chi nhánh và các điều khoản khác giữ nguyên.", applied.agreedAt());
+            + ". Tiền thuê tính lại theo giá ngày và mức giảm thuê dài ngày đã chốt lúc đặt; tiền cọc, xe, chi nhánh và các điều khoản khác giữ nguyên.", applied.agreedAt());
         return view;
     }
 }

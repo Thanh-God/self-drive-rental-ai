@@ -84,7 +84,7 @@ export default function BookingReschedule({ booking, role, now = null, onSaved }
                 <div><dt>Ngày cũ</dt><dd>{displayCalendarDate(quote.currentPickupDate)} đến {displayCalendarDate(quote.currentReturnDate)}</dd></div>
                 <div><dt>Ngày mới</dt><dd>{displayCalendarDate(quote.pickupDate)} đến {displayCalendarDate(quote.returnDate)}</dd></div>
                 <div><dt>Tổng tiền cũ</dt><dd>{money(quote.currentTotal)}</dd></div>
-                <div><dt>Tổng tiền mới ({quote.rentalDays} ngày × {money(quote.dailyPrice)}{booking.oneWayFee ? ` + phí tuyến ${money(booking.oneWayFee)}` : ""})</dt><dd>{money(quote.total)}</dd></div>
+                <div><dt>Tổng tiền mới ({quote.rentalDays} ngày × {money(quote.dailyPrice)}{quote.discountPercent ? `, giảm ${quote.discountPercent}%` : ""}{booking.oneWayFee ? ` + phí tuyến ${money(booking.oneWayFee)}` : ""})</dt><dd>{money(quote.total)}</dd></div>
                 {quote.depositAmount ? <div><dt>Tiền cọc đã đóng</dt><dd>{money(quote.depositAmount)}</dd></div> : null}
                 <div className="receipt-total"><dt>Còn trả khi nhận xe</dt><dd>{money(quote.remaining)}</dd></div>
               </dl>

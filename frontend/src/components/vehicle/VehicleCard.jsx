@@ -3,6 +3,7 @@ import { CarFront } from "lucide-react";
 import { Link } from "react-router-dom";
 import { money } from "../common/PageKit";
 import { CarPhoto } from "../common/PageTransition";
+import { discountPercent } from "../../utils/longRental";
 import { getVehicleMedia } from "../../assets/images/vehicles";
 
 /** `bare` leaves out the "Ảnh minh họa" tag where the page already says so. */
@@ -52,6 +53,7 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
   const to = `/vehicles/${vehicle.id}${search}`;
   const total = vehicle.tripTotal ?? (rentalDays > 0 ? vehicle.price * rentalDays : null);
   const totalDays = vehicle.tripTotal != null ? vehicle.tripDays : rentalDays;
+  const discount = vehicle.tripTotal != null ? discountPercent(vehicle.longRentalDiscounts, totalDays) : 0;
   // The car page can show this photo and name at once, before its own data arrives.
   const state = vehicle.noLocalAsset ? { preview: { id: vehicle.id, name: vehicle.name, images: vehicle.images, noLocalAsset: true } } : undefined;
   const known = (value) => value && !["Chưa cập nhật", "Chưa phân loại"].includes(value);
@@ -76,7 +78,7 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
         <li className={vehicle.status === "ACTIVE" ? "" : "is-stopped"}>{statusLabel[vehicle.status] || "Tạm ngưng"}</li>
       </ul>
       {total != null ? (
-        <p className="vehicle-card-total">{vehicle.tripTotal != null ? "Tổng chuyến" : "Ước tính"}: {money(total)} ({totalDays} ngày)</p>
+        <p className="vehicle-card-total">{vehicle.tripTotal != null ? "Tổng chuyến" : "Ước tính"}: {money(total)} ({totalDays} ngày{discount ? `, đã giảm ${discount}%` : ""})</p>
       ) : null}
       <div className="vehicle-card-foot">
         {compareControl ? <div className="vehicle-card-actions">{compareControl}</div> : null}

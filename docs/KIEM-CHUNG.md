@@ -33,6 +33,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 |---|---|---|---|---|---|---|
 | Đăng ký, xác thực email, quên mật khẩu | "đăng nhập không được" | `/login` → Quên mật khẩu? | Khách | `pages/guest/ForgotPasswordPage.jsx`, `bk/auth/service/PasswordResetService.java` | mật khẩu cũ bị từ chối, phiên cũ hết hiệu lực; email lạ hiện y như email thật | account |
 | Tìm xe, báo giá, đặt | "đặt xe", "chỗ chọn ngày" | `/vehicles` → xe → Kiểm tra giá & lịch | Khách | `api/ApiScreens.jsx`, `bk/booking/service/BookingService.java` | đúng số ngày × giá; đơn "Chờ xác nhận"; xe hết rảnh | core |
+| Giảm thuê dài ngày, đã gồm/chưa gồm | "thuê lâu có giảm không" | mức giảm: `/admin/catalog` → Loại xe; khách xem ở trang xe và báo giá | Quản trị, khách | `components/booking/LongRental.jsx`, `bk/vehicle/service/LongRentalDiscounts.java`, `bk/booking/service/RentalTerms.java` | cọc, dời ngày, gia hạn, hợp đồng, hóa đơn cùng một mức; đơn cũ không đổi | deposit |
 | GPLX và ảnh | "bằng lái" | `/user/profile?tab=license` | Khách | `components/user/LicensePhotos.jsx`, `bk/user/service/LicenseService.java` | có nút "Xem hai mặt GPLX" | core |
 | Duyệt đơn | "hàng đợi" | `/staff/queue` → đơn; ảnh GPLX ở tab Giao–nhận & GPLX | Nhân viên nhận | `bk/operation/service/` | đơn "Đã xác nhận", có hợp đồng | core |
 | Hợp đồng, đồng ý | "ký hợp đồng" | chi tiết đơn → Hợp đồng | Khách | `components/booking/Contract*.jsx`, `bk/contract/service/ContractService.java` | có "Những điều cần nhớ", 16 điều, bản sao GPLX, nút In hoặc lưu PDF; chưa đồng ý thì không giao xe được | core |
@@ -63,7 +64,7 @@ Trang và tiêu đề đều được luồng `pages` mở thử; cột cuối c
 | core | `scripts/verify/flow-core.cjs` | Bấm trên màn hình thật từ khai GPLX đến hóa đơn; đọc lại trạng thái, tiền, lịch xe; người lạ và chi nhánh khác không xem được đơn và bản sao GPLX; bản in hợp đồng không dính menu |
 | account | `scripts/verify/flow-account.cjs` | Đăng ký, nhập mã xác thực, quên mật khẩu, mã sai, đăng nhập lại; mã lấy từ nhật ký của bản tạm |
 | pages | `scripts/verify/flow-pages.cjs` | 27 trang của 4 vai trò mở đúng tiêu đề, không lỗi script hay lỗi máy chủ; vai trò sai bị chặn; ảnh xe chuyển động từ thẻ sang trang xe và tắt khi giảm chuyển động; hộp thoại sát mép dưới điện thoại |
-| deposit | `scripts/verify/flow-deposit.cjs` | Cọc QR chuyển làm hai lần, chuyển thiếu thì chưa xác nhận; khách hủy sớm được hoàn đủ và xe rảnh lại |
+| deposit | `scripts/verify/flow-deposit.cjs` | Giảm thuê dài ngày: quản trị đặt mức, trang xe và báo giá, dời sang 7 ngày; cọc QR chuyển làm hai lần, chuyển thiếu thì chưa xác nhận; khách hủy sớm được hoàn đủ và xe rảnh lại |
 | swap | `scripts/verify/flow-swap.cjs` | Xe bảo trì, khách đồng ý xe khác, hợp đồng phát hành lại; cửa hàng hủy thì hoàn đủ cọc |
 | late | `scripts/verify/flow-late.cjs` | Ảnh xe và phản hồi của khách, trả muộn 2 ngày, phụ phí theo bảng giá có khoản khách không đồng ý, thu đủ, khách báo xe hỏng giữa chuyến, hồ sơ hư hỏng có ngày nằm xưởng đến khi đóng, hóa đơn |
 | noshow | `scripts/verify/flow-noshow.cjs` | Dưới 24 giờ khách không tự hủy được, nhân viên hủy hộ thì hoàn đủ; khách không đến thì mất cọc, xe rảnh lại |

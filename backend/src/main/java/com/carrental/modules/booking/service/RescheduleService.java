@@ -6,6 +6,7 @@ import com.carrental.modules.booking.repository.BookingRepository;
 import com.carrental.modules.user.service.LicensePolicy;
 import com.carrental.modules.user.service.LicenseService;
 import com.carrental.modules.vehicle.entity.Vehicle;
+import com.carrental.modules.vehicle.service.LongRentalDiscounts;
 import com.carrental.modules.vehicle.service.VehicleService;
 import com.carrental.security.Actor;
 import java.time.Clock;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RescheduleService {
     public record Quote(LocalDate currentPickupDate, LocalDate currentReturnDate, LocalDate pickupDate, LocalDate returnDate, int rentalDays,
-                        long dailyPrice, long currentTotal, long total, long depositAmount, long remaining, String problem) {}
+                        long dailyPrice, long currentTotal, long total, long depositAmount, long remaining, String problem, int discountPercent) {}
     public record Request(long version, LocalDate pickupDate, LocalDate returnDate, Long expectedTotal, boolean accepted) {}
     public record Applied(Booking booking, String clause, Instant agreedAt) {}
 
@@ -44,7 +45,7 @@ public class RescheduleService {
         this.bookings = bookings; this.repo = repo; this.vehicles = vehicles; this.licenses = licenses; this.clock = clock;
     }
 
-    private record Plan(RentalTerms.CalendarPeriod period, long rent, long total, long deposit) {}
+    private record Plan(RentalTerms.CalendarPeriod period, long rent, long total, long deposit, int discountPercent) {}
 
     /** Price and feasibility before confirming; nothing is reserved. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -58,7 +59,7 @@ public class RescheduleService {
         try { requireFits(b, vehicles.get(b.vehicleId), plan, now, false); }
         catch (DomainException e) { problem = e.getMessage(); }
         return new Quote(day(b.startAt), ExtensionPolicy.returnDate(b), pickup, returned, plan.period().days(), b.dailyPrice, b.total,
-            plan.total(), plan.deposit(), plan.total() - plan.deposit(), problem);
+            plan.total(), plan.deposit(), plan.total() - plan.deposit(), problem, plan.discountPercent());
     }
 
     /** The caller reissues the contract in the same transaction. */
@@ -92,6 +93,7 @@ public class RescheduleService {
         b.startAt = plan.period().start();
         b.endAt = plan.period().end();
         b.rentalDays = plan.period().days();
+        b.discountPercent = plan.discountPercent();
         b.rentalTotal = plan.rent();
         b.total = plan.total();
         if (passed(b.pickupTime, input.pickupDate(), now)) b.pickupTime = null;
@@ -111,10 +113,12 @@ public class RescheduleService {
     private static Plan plan(Booking b, LocalDate pickup, LocalDate returned, Instant now) {
         var period = RentalTerms.calendar(pickup, returned, now);
         if (pickup.equals(day(b.startAt)) && returned.equals(ExtensionPolicy.returnDate(b))) throw DomainException.bad("Chọn ngày khác với ngày thuê hiện tại.");
-        long rent = RentalTerms.rent(b.dailyPrice, period.days()), total = RentalTerms.total(rent, b.oneWayFee);
+        // The new number of days is priced with the discount list of the day the booking was made.
+        int percent = LongRentalDiscounts.percent(LongRentalDiscounts.read(b.longRentalDiscounts), period.days());
+        long rent = RentalTerms.rent(b.dailyPrice, period.days(), percent), total = RentalTerms.total(rent, b.oneWayFee);
         long deposit = b.depositRequired ? b.depositAmount : 0;
         if (total < deposit) throw DomainException.conflict("Tổng tiền mới thấp hơn tiền cọc đã đóng nên không dời ngày được. Hãy chọn thêm ngày hoặc liên hệ chi nhánh nhận.");
-        return new Plan(period, rent, total, deposit);
+        return new Plan(period, rent, total, deposit, percent);
     }
 
     /** Papers, licence, the customer's other bookings and the car's whole schedule must hold with the new dates. */

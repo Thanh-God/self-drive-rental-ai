@@ -22,6 +22,9 @@ public class Booking {
     public long dailyPrice;
     public int rentalDays;
     public long rentalTotal;
+    /** PRICE-1 (V34): discount list of the day the booking was made (LongRentalDiscounts.save), null for older ones, and the percent in rentalTotal. */
+    public String longRentalDiscounts;
+    public int discountPercent;
     public long oneWayFee;
     public long total;
     public String customerName;

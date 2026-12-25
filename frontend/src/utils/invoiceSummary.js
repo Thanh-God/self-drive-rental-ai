@@ -11,3 +11,12 @@ export function invoiceSummary(doc) {
     total: Number.isSafeInteger(total) ? total : null,
   };
 }
+
+/** Rent is stored after the long-rental discount. The page shows the full rent and what was taken off as two lines. */
+export function invoiceRows(doc) {
+  const { percent, amount } = doc.rentalDiscount || {};
+  return doc.items.flatMap((item, index) => !percent || index !== doc.items.findIndex((row) => row.name === "Tiền thuê xe") ? [item] : [
+    { ...item, amount: item.amount + amount },
+    { name: `Giảm thuê dài ngày ${percent}%`, amount, discount: true },
+  ]);
+}

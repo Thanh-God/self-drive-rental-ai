@@ -264,6 +264,7 @@ class EndpointAuthorizationMatrixTest {
     /** RENT-5: the price list and the surcharges of a returned booking (picked up at dn, returned at hn). */
     static final List<Row> B10 = List.of(
         r("RENT5-PRICES", "PUT", "/admin/vehicle-categories/{id}/surcharges", "/admin/vehicle-categories/{cat}/surcharges", "fresh category", ADMIN_ONLY + "200"),
+        r("RENT5-DISCOUNTS", "PUT", "/admin/vehicle-categories/{id}/discounts", "/admin/vehicle-categories/{cat}/discounts", "fresh category", ADMIN_ONLY + "200"),
         r("RENT5-ADD", "POST", "/bookings/{id}/surcharges", "/bookings/{id}/surcharges", "RETURNED hn", "401 401 403 403 403 403 200 404 403"),
         r("RENT5-PHOTO", "GET", "/bookings/{id}/surcharges/{itemId}/photo", "/bookings/{id}/surcharges/{t}/photo", "cleaning charge with photo", "401 401 200 200 404 200 200 404 200"),
         r("RENT5-ANSWER", "POST", "/bookings/{id}/surcharges/{itemId}/answer", "/bookings/{id}/surcharges/{t}/answer", "unanswered charge", "401 401 200 200 404 403 403 403 403"),
@@ -443,12 +444,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(153, actual.size()); assertEquals(153, declared.size());
+        assertEquals(154, actual.size()); assertEquals(154, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(58, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(2, B9.size()); assertEquals(5, B10.size()); assertEquals(153, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(6, B10.size()); assertEquals(154, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -711,6 +712,7 @@ class EndpointAuthorizationMatrixTest {
         String revision = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(("vehicle-categories\0" + category + "\0" + category).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         MockHttpServletRequestBuilder call = switch (op) {
             case "PRICES" -> put(url).contentType("application/json").content(json.writeValueAsString(Map.of("fuelStepVnd", 1000, "expectedRevision", revision)));
+            case "DISCOUNTS" -> put(url).contentType("application/json").content(json.writeValueAsString(Map.of("days7", 7, "expectedRevision", revision)));
             case "ADD" -> { var up = multipart(url); up.file(new org.springframework.mock.web.MockMultipartFile("photo", "x.png", "image/png", conditionPhoto("front").getBytes()));
                 yield up.param("kind", "ODOR").param("note", "Mùi").param("version", String.valueOf(b.version)); }
             case "PHOTO" -> get(url);
@@ -724,6 +726,7 @@ class EndpointAuthorizationMatrixTest {
         if (response.getStatus() >= 400) { assertEquals(before, after, "a refused call leaves the booking unchanged"); denied(c, response); return; }
         switch (op) {
             case "PHOTO" -> assertEquals("image/jpeg", response.getContentType());
+            case "DISCOUNTS" -> assertEquals(7, jdbc.queryForObject("select discount_7_days from vehicle_categories where id=?", Integer.class, category));
             case "PRICES" -> assertEquals(1000L, jdbc.queryForObject("select fee_fuel_step from vehicle_categories where id=?", Long.class, category));
             default -> assertNotEquals(before.get("return_assessment"), after.get("return_assessment"));
         }

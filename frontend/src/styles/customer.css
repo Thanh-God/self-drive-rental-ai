@@ -322,6 +322,10 @@
 .vehicle-more .wrap { display: grid; gap: 20px; }
 .vehicle-more .panel { grid-column: 1; }
 .vehicle-more h2 { font-size: 26px; }
+.price-coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 40px; }
+.price-coverage :is(h2, h3) { margin-bottom: 8px; }
+.price-coverage li { padding: 8px 0; border-top: 1px solid var(--c-line); }
+.price-coverage li:first-child { border-top: 0; }
 .review + .review { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--c-line); }
 @media (max-width: 860px) {
   .vehicle-stage { margin-top: -64px; }

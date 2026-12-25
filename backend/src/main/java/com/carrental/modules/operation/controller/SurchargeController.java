@@ -11,7 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-/** RENT-5: the price list per vehicle category and the surcharges of a returned booking. */
+/** RENT-5, PRICE-1: the price list and long-rental discounts per vehicle category, and the surcharges of a returned booking. */
 @RestController
 @RequestMapping("/api/v1")
 public class SurchargeController {
@@ -22,6 +22,12 @@ public class SurchargeController {
     @PutMapping("/admin/vehicle-categories/{id}/surcharges")
     public Object prices(@AuthenticationPrincipal Actor a, @PathVariable String id, @RequestBody Prices p) {
         return catalog.updateSurcharges(a, id, p.fuelStepVnd(), p.cleaningVnd(), p.odorVnd(), p.expectedRevision());
+    }
+    /** PRICE-1: percent off from 7, 14 and 30 days; blank = no discount. */
+    public record Discounts(BigDecimal days7, BigDecimal days14, BigDecimal days30, String expectedRevision) {}
+    @PutMapping("/admin/vehicle-categories/{id}/discounts")
+    public Object discounts(@AuthenticationPrincipal Actor a, @PathVariable String id, @RequestBody Discounts d) {
+        return catalog.updateDiscounts(a, id, d.days7(), d.days14(), d.days30(), d.expectedRevision());
     }
     @PostMapping(value = "/bookings/{id}/surcharges", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Object add(@AuthenticationPrincipal Actor a, @PathVariable String id, @RequestParam(required = false) String kind,

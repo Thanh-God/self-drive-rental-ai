@@ -4,6 +4,7 @@ import { priceList } from '../../utils/surcharges';
 import { ClaimDetails, ClaimActions, ClaimRequestFields, MyCompensationClaims } from "../../components/booking/CompensationClaim";
 import { FineFields, FineDetails, FineActions, MyViolationNotices } from "../../components/booking/ViolationNotice";
 import ReturnSettlement, { SettlementSummary } from '../../components/booking/ReturnSettlement';
+import { DiscountRow, NextDiscount, PriceCoverage } from '../../components/booking/LongRental';
 import ReturnPolicySummary from '../../components/booking/ReturnPolicySummary';
 import ReturnReceipt, { ReturnAssessmentSummary } from '../../components/booking/ReturnReceipt';
 import LicensePhotos, { ContractLicenseCopy } from "../../components/user/LicensePhotos";
@@ -12,7 +13,7 @@ import NoShowForm from "../../components/booking/NoShowForm";
 import { REPORT_CHANNELS, cancellationCauses, customerReportNeeded } from "../../utils/depositRules";
 import RentalBalance, { rentalBalanceBlocksHandover } from "../../components/booking/RentalBalance";
 import PaymentSchedule from "../../components/booking/PaymentSchedule";
-import { invoiceSummary } from "../../utils/invoiceSummary";
+import { invoiceRows, invoiceSummary } from "../../utils/invoiceSummary";
 import ContractDocument, { isNumberedContract } from "../../components/booking/ContractDocument";
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
@@ -878,6 +879,7 @@ export function ApiVehicleDetailPage() {
 
       <div className="vehicle-more day">
         <div className="wrap">
+          <div className="panel"><PriceCoverage discounts={vehicle.longRentalDiscounts} /></div>
           <VehicleConditionPanel vehicleId={vehicle.id} branchName={branchName} />
           <section className="panel">
             <h2 className="mb-4">Đánh giá của khách hàng</h2>
@@ -1289,10 +1291,12 @@ export function ApiNewBookingPage() {
                 <section className="panel quote-in space-y-4" aria-label="Báo giá chuyến đi">
                   <h2 className="text-lg font-semibold"><span className="rental-step">2</span>Báo giá chuyến đi</h2>
                   <dl className="receipt">
-                    <div><dt>{quote.rentalDays} ngày × {money(quote.dailyPrice)}</dt><dd>{money(quote.rentalTotal)}</dd></div>
+                    <div><dt>{quote.rentalDays} ngày × {money(quote.dailyPrice)}</dt><dd>{money(quote.rentalTotal + (quote.longRental?.amount || 0))}</dd></div>
+                    <DiscountRow {...quote.longRental} />
                     <div><dt>Phí tuyến một chiều</dt><dd>{money(quote.oneWayFee)}</dd></div>
                     <div className="receipt-total"><dt>Tổng báo giá</dt><dd>{money(quote.total)}</dd></div>
                   </dl>
+                  <NextDiscount discounts={quote.longRental?.discounts} days={quote.rentalDays} daily={quote.dailyPrice} />
                   {quote.deposit?.required ? (
                     <div className="space-y-3" aria-label="Cọc giữ chỗ dự kiến">
                       <dl className="receipt">
@@ -1304,6 +1308,7 @@ export function ApiNewBookingPage() {
                     </div>
                   ) : <p className="text-sm font-medium">Báo giá này không yêu cầu cọc giữ chỗ.</p>}
                   <p className="text-sm" data-testid="quote-remainder">{quoteRemainderSentence(quote, money)}</p>
+                  <PriceCoverage discounts={quote.longRental?.discounts} oneWayFee={quote.oneWayFee || 0} heading="h3" />
                   <p className="booking-quote-warning">
                     <CircleAlert size={20} aria-hidden="true" />
                     <span>{quote.deposit?.required
@@ -2132,7 +2137,8 @@ export function ApiBookingDetailPage({ area = "user" }) {
                             <h2 className="mb-3 text-lg font-semibold">Thông tin thuê</h2>
                             <dl className="receipt">
                               <div><dt>Người thuê</dt><dd>{booking.customerName || "—"}</dd></div>
-                              <div><dt>{booking.rentalDays} ngày × {money(booking.dailyPrice)}</dt><dd>{money(booking.rentalTotal ?? booking.rentalDays * booking.dailyPrice)}</dd></div>
+                              <div><dt>{booking.rentalDays} ngày × {money(booking.dailyPrice)}</dt><dd>{money((booking.rentalTotal ?? booking.rentalDays * booking.dailyPrice) + (booking.longRental?.amount || 0))}</dd></div>
+                              <DiscountRow {...booking.longRental} />
                               <div><dt>Phí tuyến</dt><dd>{money(booking.oneWayFee)}</dd></div>
                               <div className="receipt-total"><dt>{totalLabel(booking)}</dt><dd>{money(booking.total)}</dd></div>
                             </dl>
@@ -2195,7 +2201,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                                 ],
                                 [
                                   "Giá thuê",
-                                  `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}`,
+                                  `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}${booking.longRental?.percent ? `, giảm ${booking.longRental.percent}%` : ""}`,
                                 ],
                                 ["Phí tuyến", money(booking.oneWayFee)],
                                 [totalLabel(booking), money(booking.total)],
@@ -2495,15 +2501,15 @@ export function ApiDocumentPage({ kind, area }) {
             ) : null}
             {kind === "invoice" && Array.isArray(doc.items) ? (
               <div className="mt-6 space-y-3 border-t pt-4">
-                {doc.items.map((item, index) => (
+                {invoiceRows(doc).map((item, index) => (
                   <div
                     className="flex justify-between gap-3 text-sm"
                     key={`${item.name}-${index}`}
                   >
                     <span>
-                      {item.name} · {item.quantity} × {money(item.unitPrice)}
+                      {item.discount ? item.name : `${item.name} · ${item.quantity} × ${money(item.unitPrice)}`}
                     </span>
-                    <strong>{money(item.amount)}</strong>
+                    <strong>{item.discount ? "−" : ""}{money(item.amount)}</strong>
                   </div>
                 ))}
                 {invoiceSummary(doc).total != null ? (

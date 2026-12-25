@@ -19,7 +19,7 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-25-v16", kb.version());
+        assertEquals("2026-12-25-v17", kb.version());
         assertEquals("2026-12-25", kb.approvedOn().toString());
         assertEquals(43, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()

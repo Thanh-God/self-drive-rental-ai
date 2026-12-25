@@ -24,6 +24,8 @@ import java.util.*;
   long total=settlement==null?b.total:Math.addExact(b.total,Math.subtractExact(settlement.originalAmount(),settlement.waivedAmount()));
   var snapshot=new LinkedHashMap<String,Object>(Map.of("customer",b.customerName,"vehicle",b.vehicleName,"pickup",b.pickupName,"return",b.returnName,"startAt",b.startAt,"endAt",b.endAt,"note","Tiền thuê và phí tuyến theo báo giá. Không xác nhận đã thanh toán; cọc, phụ phí hoặc sự cố theo hồ sơ riêng."));
   snapshot.put("policyVersion",b.policyVersion);snapshot.put("rentalDays",b.rentalDays);
+  // PRICE-1: the rent line below is stored after the discount; this keeps what was taken off.
+  if(b.discountPercent>0)snapshot.put("rentalDiscount",Map.of("percent",b.discountPercent,"amount",com.carrental.modules.booking.service.RentalTerms.rent(b.dailyPrice,b.rentalDays)-b.rentalTotal));
   if(b.rentalBalancePolicy!=null){
    // L4: copy the remaining-rent record; it is a manual DEMO record, the invoice still does not prove payment.
    if(b.rentalBalanceAmount==null && b.total-b.extensionTotal-(b.depositRequired?Math.min(b.depositAmount,b.total-b.extensionTotal):0)>0)

@@ -36,7 +36,13 @@ public final class RentalTerms {
         return Math.toIntExact(seconds / 86400 + (seconds % 86400 != 0 || duration.getNano() != 0 ? 1 : 0));
     }
 
+    /** Rent before any discount. */
     public static long rent(long dailyPrice, int days) { return Math.multiplyExact(dailyPrice, days); }
+    /** PRICE-1: rent after the long-rental discount; the discount is rounded down to a whole dong. */
+    public static long rent(long dailyPrice, int days, int discountPercent) {
+        long full = rent(dailyPrice, days);
+        return full - Math.multiplyExact(full, discountPercent) / 100;
+    }
     public static long total(long rent, long routeFee) { return Math.addExact(rent, routeFee); }
     public static Instant holdUntil(Instant start, Instant now) {
         Instant limit = now.plus(Duration.ofHours(2));

@@ -2,6 +2,7 @@ package com.carrental.modules.booking.service;
 
 import com.carrental.modules.booking.entity.Booking;
 import com.carrental.modules.booking.repository.BookingRepository;
+import com.carrental.modules.vehicle.service.LongRentalDiscounts;
 import com.carrental.modules.vehicle.service.VehicleService;
 import com.carrental.modules.vehicle.entity.Vehicle;
 import com.carrental.modules.branch.service.BranchService;
@@ -144,7 +145,17 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        String returnTime,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       List<Map<String, Object>> reschedules) {}
+                       List<Map<String, Object>> reschedules,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       LongRental longRental) {}
+
+    /** PRICE-1: percent and amount already taken off rentalTotal, and the list kept with the booking. */
+    public record LongRental(int percent, long amount, LongRentalDiscounts discounts) {
+        static LongRental of(Booking b) {
+            var list = LongRentalDiscounts.read(b.longRentalDiscounts);
+            return list == null ? null : new LongRental(b.discountPercent, RentalTerms.rent(b.dailyPrice, b.rentalDays) - b.rentalTotal, list);
+        }
+    }
 
     public record Appointment(long version, String pickupTime, String returnTime) {}
 
@@ -194,7 +205,7 @@ public class BookingService {
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), shared(returnPolicies.assessment(b.returnAssessment)), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
-            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b)
+            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b)
         );
     }
 
@@ -382,7 +393,10 @@ public class BookingService {
         b.expiresAt = calendar ? period.holdUntil() : RentalTerms.holdUntil(b.startAt, now);
         b.rentalDays = rentalDays;
         b.dailyPrice = v.dailyPrice;
-        b.rentalTotal = RentalTerms.rent(b.dailyPrice, b.rentalDays);
+        var discounts = vehicles.longRentalDiscounts(v);
+        b.longRentalDiscounts = LongRentalDiscounts.save(discounts);
+        b.discountPercent = LongRentalDiscounts.percent(discounts, b.rentalDays);
+        b.rentalTotal = RentalTerms.rent(b.dailyPrice, b.rentalDays, b.discountPercent);
         b.total = RentalTerms.total(b.rentalTotal, b.oneWayFee);
         if (calendar) {
             b.pickupTime = AppointmentPolicy.pickupSlot(i.pickupTime(), i.pickupDate(), now);

@@ -1,6 +1,7 @@
 package com.carrental.modules.vehicle.repository;
 
 import com.carrental.exception.DomainException;
+import com.carrental.modules.vehicle.service.LongRentalDiscounts;
 import com.carrental.modules.vehicle.service.SurchargeRates;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +45,23 @@ public class VehicleCatalogRepository {
     }
     private static SurchargeRates rates(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new SurchargeRates(rs.getObject("fee_fuel_step", Long.class), rs.getObject("fee_cleaning", Long.class), rs.getObject("fee_odor", Long.class)).orNull();
+    }
+    private static final String DISCOUNTS = "select id,discount_7_days,discount_14_days,discount_30_days from vehicle_categories";
+    /** PRICE-1: long-rental discounts by category id; categories without any are left out. */
+    public java.util.Map<String, LongRentalDiscounts> discounts() {
+        var result = new java.util.HashMap<String, LongRentalDiscounts>();
+        jdbc.query(DISCOUNTS, rs -> { var list = discounts(rs); if (list != null) result.put(rs.getString("id"), list); });
+        return result;
+    }
+    public LongRentalDiscounts discounts(String categoryId) {
+        var found = jdbc.query(DISCOUNTS + " where id=?", (rs, index) -> Optional.ofNullable(discounts(rs)), categoryId);
+        return found.isEmpty() ? null : found.getFirst().orElse(null);
+    }
+    public void updateDiscounts(String categoryId, LongRentalDiscounts d) {
+        jdbc.update("update vehicle_categories set discount_7_days=?,discount_14_days=?,discount_30_days=? where id=?", d.days7(), d.days14(), d.days30(), categoryId);
+    }
+    private static LongRentalDiscounts discounts(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new LongRentalDiscounts(rs.getObject("discount_7_days", Integer.class), rs.getObject("discount_14_days", Integer.class), rs.getObject("discount_30_days", Integer.class)).orNull();
     }
     public void insert(String kind, String id, String name) {
         jdbc.update("insert into " + table(kind) + "(id,name) values (?,?)", id, name);
