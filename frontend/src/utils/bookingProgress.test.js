@@ -52,9 +52,9 @@ test("staff wrong branch and admin get no handover action; user links remain rol
 test("guide covers actual rental contract, FAQ and valid public entry points", () => {
   const html = renderToStaticMarkup(h(Router, null, h(Guide)));
   for (const text of ["4 ngày thuê", "ngày tiếp theo", "Đơn cũ", "block 24 giờ", "ít nhất 24 giờ", "tối đa 2 giờ", "GPLX bản gốc", "không xác nhận đã thanh toán", "hệ bằng cũ hoặc mới",
-    "hai mặt ảnh GPLX", "Có phải đặt cọc không?", "30% tiền thuê", "không phải tiền đảm bảo thiệt hại", "mã QR của đơn", "cho biết đơn của bạn có cần cọc", "Đang thuê có gia hạn được không?", "ghi nhận đủ tiền gia hạn"]) assert.ok(html.includes(text), text);
+    "hai mặt ảnh GPLX", "Có phải đặt cọc không?", "30% tiền thuê", "không phải tiền đảm bảo thiệt hại", "mã QR của đơn", "cho biết đơn của bạn có cần cọc", "Đã xác nhận đơn rồi có dời ngày được không?", "Đang thuê có gia hạn được không?", "ghi nhận đủ tiền gia hạn"]) assert.ok(html.includes(text), text);
   assert.match(html, /href="\/vehicles"/);assert.match(html, /href="\/media\/vehicles\/licenses.html"/);
-  assert.equal((html.match(/<details /g) || []).length, 9);
+  assert.equal((html.match(/<details /g) || []).length, 10);
   // The deposit FAQ repeats the owner-approved knowledge entry K-B07 word for word.
   const knowledge = JSON.parse(readFileSync(fileURLToPath(new URL("../../../backend/src/main/resources/ai/kdrive-knowledge.json", import.meta.url)), "utf8"));
   const approved = knowledge.entries.find(entry => entry.id === "K-B07");

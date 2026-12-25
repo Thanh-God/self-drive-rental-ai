@@ -255,12 +255,17 @@ class EndpointAuthorizationMatrixTest {
         r("NV8-REJECT", "POST", "/bookings/{id}/extension/{requestId}/reject", "/bookings/{id}/extension/{x}/reject", "same with an open request", "401 401 403 403 403 403 200 404 403"),
         r("NV8-PAYMENT", "POST", "/bookings/{id}/extension/{requestId}/payment", "/bookings/{id}/extension/{x}/payment", "same with an approved request and issued contract", "401 401 403 403 403 403 200 404 403")
     );
-    // B1 + B2 + B3 + B4 + B5 + B6 + B7 + B8 together declare every runtime mapping.
-    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6, B7, B8).flatMap(List::stream).toList();
+    // RENT-4 (25/12/2026): the customer moves the dates of a confirmed booking.
+    static final List<Row> B9 = List.of(
+        r("RENT4-QUOTE", "GET", "/bookings/{id}/reschedule/quote", "/bookings/{id}/reschedule/quote?pickupDate={from}&returnDate={to}", "CONFIRMED dn->hn, weeks before pickup", "401 401 200 200 404 403 403 403 403"),
+        r("RENT4-APPLY", "POST", "/bookings/{id}/reschedule", "/bookings/{id}/reschedule", "same with issued contract", "401 401 200 200 404 403 403 403 403")
+    );
+    // B1 + B2 + B3 + B4 + B5 + B6 + B7 + B8 + B9 together declare every runtime mapping.
+    static final List<Row> ALL = Stream.of(B1, B2, B3, B4, B5, B6, B7, B8, B9).flatMap(List::stream).toList();
     static final List<Row> WRITES = Stream.concat(B2.stream(), B3.stream()).toList();
 
     static Stream<Case> cases() {
-        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row) && !B7.contains(row) && !B8.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
+        return ALL.stream().filter(row -> !B4.contains(row) && !B5.contains(row) && !B6.contains(row) && !B7.contains(row) && !B8.contains(row) && !B9.contains(row)).flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who)));
     }
 
     @Autowired MockMvc mvc;
@@ -426,12 +431,12 @@ class EndpointAuthorizationMatrixTest {
         });
         List<String> declared = ALL.stream().map(Row::key).toList();
         // C-ITIN-AREA (14/12/2026): +1 mapping, GET /ai/locations/near-branch/{branchId} (API-112).
-        assertEquals(145, actual.size()); assertEquals(145, declared.size());
+        assertEquals(147, actual.size()); assertEquals(147, declared.size());
         assertEquals(declared.size(), new HashSet<>(declared).size(), "A mapping must occur exactly once");
         assertEquals(new TreeSet<>(declared), new TreeSet<>(actual));
         assertEquals(57, B1.size()); assertEquals(28, B2.size()); assertEquals(36, B3.size());
         assertEquals(3, B4.size()); assertEquals(8, B6.size()); assertEquals(4, B7.size()); assertEquals(6, B8.size());
-        assertEquals(145, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
+        assertEquals(2, B9.size()); assertEquals(147, ALL.stream().map(Row::id).distinct().count(), "API ids are unique");
         for (Row row : ALL) assertEquals(9, row.statuses.split(" ").length, row.id);
         assertTrue(WRITES.stream().allMatch(row -> !row.method.equals("GET")), "B2/B3 hold writes only");
         assertTrue(B3.stream().allMatch(row -> row.pattern.startsWith("/admin/") && row.statuses.startsWith(ADMIN_ONLY)), "B3 is admin-only");
@@ -637,6 +642,35 @@ class EndpointAuthorizationMatrixTest {
         String expected = Map.of("NV8-REQUEST", "REQUESTED", "NV8-WITHDRAW", "WITHDRAWN", "NV8-APPROVE", "APPROVED", "NV8-REJECT", "REJECTED", "NV8-PAYMENT", "APPLIED").get(c.row.id);
         assertEquals(expected, json.readTree((String) after.get("request")).path("status").asText());
         assertEquals(c.row.id.equals("NV8-PAYMENT"), !before.get("end_at").equals(after.get("end_at")), "only the recorded money moves the return day");
+    }
+    static Stream<Case> rescheduleCases() { return B9.stream().flatMap(row -> Arrays.stream(Who.values()).map(who -> new Case(row, who))); }
+    @ParameterizedTest(name = "{0}") @MethodSource("rescheduleCases")
+    void rescheduleAuthorizationMatrix(Case c) throws Exception {
+        int n = b2Serial.incrementAndGet();
+        Account owner = account(c.who == Who.U0 ? Who.U0 : Who.U1);
+        Account caller = Set.of(Who.U0, Who.U1).contains(c.who) ? owner : actors.get(c.who);
+        license(owner, false);
+        ZoneId vn = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate from = LocalDate.now(vn).plusDays(20);
+        Booking b = booking(owner, "CONFIRMED", "dn", "hn");
+        b.vehicleId = vehicle("dn", 950000 + n); b.startAt = from.atStartOfDay(vn).toInstant(); b.endAt = from.plusDays(3).atStartOfDay(vn).toInstant().minusNanos(1000); b.rentalDays = 2;
+        b = bookings.saveAndFlush(b);
+        contracts.issue(b);
+        LocalDate newFrom = from.plusDays(1), newTo = from.plusDays(2);
+        long total = b.dailyPrice + b.oneWayFee;
+        String state = "select start_at,end_at,total,coalesce(reschedule_log,'') log,version from bookings where id=?";
+        var before = jdbc.queryForMap(state, b.id);
+        String url = "/api/v1" + c.row.url.replace("{id}", b.id).replace("{from}", newFrom.toString()).replace("{to}", newTo.toString());
+        var call = c.row.method.equals("GET") ? get(url) : post(url).contentType("application/json").content(json.writeValueAsString(
+            Map.of("version", before.get("version"), "pickupDate", newFrom.toString(), "returnDate", newTo.toString(), "expectedTotal", total, "accepted", true)));
+        authenticate(call, c.who, caller);
+        var response = mvc.perform(call).andReturn().getResponse();
+        assertEquals(c.row.status(c.who), response.getStatus(), c + " -> " + response.getContentAsString());
+        var after = jdbc.queryForMap(state, b.id);
+        if (response.getStatus() >= 400) { assertEquals(before, after, "a refused call leaves the booking unchanged"); denied(c, response); return; }
+        if (c.row.id.equals("RENT4-QUOTE")) { assertEquals(before, after, "reading changes nothing"); return; }
+        assertEquals(total, ((Number) after.get("total")).longValue()); assertNotEquals(before.get("start_at"), after.get("start_at"));
+        assertEquals(2, count("select revision from contracts where booking_id=?", b.id));
     }
     MockHttpServletRequestBuilder conditionUpload(String url) {
         var request = multipart(url);

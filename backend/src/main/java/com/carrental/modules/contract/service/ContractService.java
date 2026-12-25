@@ -61,8 +61,25 @@ import java.util.*;
  public void extend(BookingService.View b,String clause,Instant agreedAt){
   revise(b.id(),clause,(snapshot,termsVersion,issuedAt)->{
    snapshot.put("endAt",b.endAt());snapshot.put("rentalDays",b.rentalDays());snapshot.put("rentalTotal",b.rentalTotal());snapshot.put("total",b.total());
-   snapshot.put("articles",withExtension(snapshot.get("articles"),clause));
+   snapshot.put("articles",withClause(snapshot.get("articles"),EXTENSION_TITLE,clause));
    return new Revision(termsVersion,ContractTerms.acceptanceRequired(termsVersion)?agreedAt:null);
+  });
+ }
+
+ /**
+  * RENT-4: the customer moved the dates before pickup. Dates, days, money and the payment article follow the booking; the deposit and every
+  * other article stay. A contract already accepted counts as accepted again, since the customer agreed to these dates and this total; one that
+  * was not yet accepted still waits for "Đồng ý".
+  */
+ public void reschedule(BookingService.View b,String clause,Instant agreedAt){
+  boolean accepted=!jdbc.queryForList("select id from contracts where booking_id=? and accepted_at is not null for update",b.id()).isEmpty();
+  revise(b.id(),clause,(snapshot,termsVersion,issuedAt)->{
+   long deposit=b.deposit().required()?b.deposit().amount():0,remaining=b.total()-deposit;
+   snapshot.put("startAt",b.startAt());snapshot.put("endAt",b.endAt());snapshot.put("rentalDays",b.rentalDays());snapshot.put("rentalTotal",b.rentalTotal());snapshot.put("total",b.total());
+   snapshot.put("remainingRent",remaining);
+   var facts=new ContractTerms.Facts(b.deposit().required(),deposit,b.deposit().policy(),remaining,b.rentalBalance()!=null,b.returnPolicy()!=null,hotline);
+   snapshot.put("articles",withClause(withPayment(snapshot.get("articles"),ContractTerms.rescheduledPayment(facts)),RESCHEDULE_TITLE,clause));
+   return new Revision(termsVersion,accepted&&ContractTerms.acceptanceRequired(termsVersion)?agreedAt:null);
   });
  }
 
@@ -92,15 +109,22 @@ import java.util.*;
     java.sql.Timestamp.from(issuedAt),json.writeValueAsString(snapshot),next.termsVersion(),next.acceptedAt()==null?null:java.sql.Timestamp.from(next.acceptedAt()),revision+1,historyJson,old.get("id"));
   }catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
  }
- private static final String EXTENSION_TITLE="Gia hạn thuê";
- private static List<Object> withExtension(Object stored,String clause){
+ private static final String EXTENSION_TITLE="Gia hạn thuê",RESCHEDULE_TITLE="Dời ngày thuê";
+ private static List<Object> withPayment(Object stored,List<String> clauses){
+  var articles=new ArrayList<Object>(stored instanceof List<?> l?l:List.of());
+  for(int i=0;i<articles.size();i++)if(articles.get(i) instanceof Map<?,?> m&&ContractTerms.PAYMENT_TITLE.equals(m.get("title"))){
+   var article=new LinkedHashMap<String,Object>();article.put("number",m.get("number"));article.put("title",m.get("title"));article.put("clauses",clauses);articles.set(i,article);
+  }
+  return articles;
+ }
+ private static List<Object> withClause(Object stored,String title,String clause){
   var articles=new ArrayList<Object>(stored instanceof List<?> l?l:List.of());
   var clauses=new ArrayList<Object>();Object number=articles.size()+1;
-  if(!articles.isEmpty()&&articles.get(articles.size()-1) instanceof Map<?,?> last&&EXTENSION_TITLE.equals(last.get("title"))){
+  if(!articles.isEmpty()&&articles.get(articles.size()-1) instanceof Map<?,?> last&&title.equals(last.get("title"))){
    clauses.addAll((List<?>)last.get("clauses"));number=last.get("number");articles.remove(articles.size()-1);
   }
   clauses.add(clause);
-  var article=new LinkedHashMap<String,Object>();article.put("number",number);article.put("title",EXTENSION_TITLE);article.put("clauses",clauses);
+  var article=new LinkedHashMap<String,Object>();article.put("number",number);article.put("title",title);article.put("clauses",clauses);
   articles.add(article);return articles;
  }
  @SuppressWarnings("unchecked")

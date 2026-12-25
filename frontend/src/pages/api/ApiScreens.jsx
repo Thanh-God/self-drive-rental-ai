@@ -15,6 +15,7 @@ import ContractDocument, { isNumberedContract } from "../../components/booking/C
 import ContractAcceptance from "../../components/booking/ContractAcceptance";
 import VehicleSwap from "../../components/booking/VehicleSwap";
 import BookingExtension from "../../components/booking/BookingExtension";
+import BookingReschedule, { totalLabel } from "../../components/booking/BookingReschedule";
 import AppointmentTimes, { SlotField } from "../../components/booking/AppointmentTimes";
 import { NO_APPOINTMENT, appointmentLabel, slotsFor } from "../../utils/appointment";
 import { BookingConditionPanel, VehicleConditionPanel } from "../../components/booking/ConditionPhotos";
@@ -2054,6 +2055,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           {confirmed ? conditionPanel : null}
                           <AppointmentTimes key={`appointment-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
+                          <BookingReschedule key={`reschedule-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingReviewSection
                             booking={booking}
                             area={area}
@@ -2081,7 +2083,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                               <div><dt>Người thuê</dt><dd>{booking.customerName || "—"}</dd></div>
                               <div><dt>{booking.rentalDays} ngày × {money(booking.dailyPrice)}</dt><dd>{money(booking.rentalTotal ?? booking.rentalDays * booking.dailyPrice)}</dd></div>
                               <div><dt>Phí tuyến</dt><dd>{money(booking.oneWayFee)}</dd></div>
-                              <div className="receipt-total"><dt>{booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt"}</dt><dd>{money(booking.total)}</dd></div>
+                              <div className="receipt-total"><dt>{totalLabel(booking)}</dt><dd>{money(booking.total)}</dd></div>
                             </dl>
                             <p className="mt-3 text-sm text-muted">Tổng tiền không xác nhận đã thanh toán.</p>
                           </section>
@@ -2145,7 +2147,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                                   `${booking.rentalDays} ngày × ${money(booking.dailyPrice)}`,
                                 ],
                                 ["Phí tuyến", money(booking.oneWayFee)],
-                                [booking.extension?.paidTotal ? "Tổng tiền (gồm gia hạn)" : "Tổng tiền lúc đặt", money(booking.total)],
+                                [totalLabel(booking), money(booking.total)],
                               ].map(([label, value]) => (
                                 <div key={label}>
                                   <dt className="text-slate-500">{label}</dt>

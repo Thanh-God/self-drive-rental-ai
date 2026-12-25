@@ -50,6 +50,10 @@ public final class BookingMailPolicy {
                 if (fresh(f.confirmedAt(), now))
                     add(mails, b, f, "CONFIRMED", "Đơn thuê đã được xác nhận", "Xe đã được giữ cho bạn.\n" + trip
                         + "\nTổng tiền: " + money(b.total) + (b.depositRequired ? "\nĐã đóng cọc: " + money(b.depositAmount) : "") + prepare(f));
+                var moves = ReschedulePolicy.view(b);
+                if (moves != null && fresh(instant(moves.getLast(), "at"), now))
+                    add(mails, b, f, "RESCHEDULED:" + moves.size(), "Đã dời ngày thuê xe", "Ngày thuê mới đã được ghi nhận.\n" + trip + "\nTổng tiền mới: " + money(b.total)
+                        + (b.depositRequired ? "\nTiền cọc đã đóng giữ nguyên: " + money(b.depositAmount) : "") + prepare(f));
                 // Confirmed today for tomorrow: the mail above already says what to bring.
                 if (daytime && today.equals(pickup.minusDays(1)) && (f.confirmedAt() == null || f.confirmedAt().atZone(RentalTerms.VIETNAM).toLocalDate().isBefore(today)))
                     add(mails, b, f, "PICKUP:" + pickup, "Ngày mai bạn nhận xe", trip + prepare(f));

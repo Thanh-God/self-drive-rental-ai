@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25-v14",
+  "version": "2026-12-25-v15",
   "approvedOn": "2026-12-25",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
@@ -32,6 +32,11 @@
       "version": "2026-12-25-v14",
       "entries": ["K-D06"],
       "reason": "NV8 25/12/2026: đơn đang thuê gia hạn được trên hệ thống theo quy tắc chủ dự án duyệt; dời ngày nhận vẫn chưa hỗ trợ."
+    },
+    {
+      "version": "2026-12-25-v15",
+      "entries": ["K-D06"],
+      "reason": "RENT-4 25/12/2026: khách tự dời ngày thuê được trên hệ thống khi đơn đã xác nhận, theo điều kiện chủ dự án duyệt."
     }
   ],
   "hotline": {
@@ -432,9 +437,9 @@
         "Kéo dài thời gian thuê xe như thế nào?",
         "Muốn dời ngày nhận xe được không?"
       ],
-      "answer": "Khi đang thuê và chưa hết ngày trả, bạn mở đơn thuê và gửi yêu cầu ở mục \"Gia hạn thuê\". Các ngày thêm tính theo giá ngày đã chốt trong đơn, không tính phạt trả muộn. Chi nhánh trả duyệt khi xe chưa có đơn kế tiếp và GPLX, giấy tờ xe còn hạn; ngày trả chỉ đổi sau khi chi nhánh ghi nhận đủ tiền gia hạn. Dời ngày nhận chưa hỗ trợ trên hệ thống; bạn liên hệ chi nhánh để được hướng dẫn.",
+      "answer": "Khi đang thuê và chưa hết ngày trả, bạn mở đơn thuê và gửi yêu cầu ở mục \"Gia hạn thuê\". Các ngày thêm tính theo giá ngày đã chốt trong đơn, không tính phạt trả muộn. Chi nhánh trả duyệt khi xe chưa có đơn kế tiếp và GPLX, giấy tờ xe còn hạn; ngày trả chỉ đổi sau khi chi nhánh ghi nhận đủ tiền gia hạn. Chưa nhận xe thì bạn tự dời ngày ở mục \"Dời ngày thuê\" khi đơn đã xác nhận, còn ít nhất 24 giờ và chưa trả phần còn lại, tối đa 2 lần.",
       "sources": [
-        "Quyết định chủ dự án 25/12/2026 (NV8 gia hạn thuê)"
+        "Quyết định chủ dự án 25/12/2026 (NV8 gia hạn thuê, RENT-4 dời ngày)"
       ]
     },
     {

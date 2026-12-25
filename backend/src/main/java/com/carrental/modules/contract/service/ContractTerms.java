@@ -40,7 +40,7 @@ public final class ContractTerms {
         add(list, "Đối tượng hợp đồng",
             "Bên cho thuê giao cho Bên thuê sử dụng chiếc xe nêu tại phần Thông tin xe trong thời gian thuê ghi trên hợp đồng; Bên thuê trả tiền thuê và trả lại xe theo thỏa thuận.",
             "Xe được nhận tại chi nhánh nhận và trả tại chi nhánh trả ghi trên hợp đồng; điểm trả không tự thay đổi trong chuyến.");
-        add(list, "Giá thuê và thanh toán", payment(f));
+        add(list, PAYMENT_TITLE, payment(f));
         add(list, "Hủy đơn và hoàn cọc", cancellation(f));
         add(list, "Giao và nhận xe",
             "Trước khi giao xe, nhân viên chi nhánh nhận đối chiếu bản gốc giấy phép lái xe (GPLX) với thông tin đã khai; không đủ điều kiện thì không giao xe.",
@@ -95,6 +95,13 @@ public final class ContractTerms {
             "Hợp đồng có hiệu lực từ thời điểm lập (khi đơn được xác nhận) đến khi đơn hoàn tất hoặc bị hủy.",
             unchanged);
         return List.copyOf(list);
+    }
+
+    static final String PAYMENT_TITLE = "Giá thuê và thanh toán";
+
+    /** RENT-4: the payment article after a date change; the deposit was 30% of the rent at the time of booking, not of the new rent. */
+    static List<String> rescheduledPayment(Facts f) {
+        return Arrays.stream(payment(f)).map(c -> c.replace("(30% tiền thuê)", "(30% tiền thuê lúc đặt)")).toList();
     }
 
     private static String[] payment(Facts f) {

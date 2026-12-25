@@ -1,6 +1,6 @@
 // Deposit by QR transfer, then a cancellation in time and its refund: file approved -> QR -> two transfers -> confirmed ->
 // customer cancels -> Admin pays the deposit back -> the customer sees it.
-const { web, check, day, dong, call, open, login, run, shot, mailbox } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, open, login, run, shot, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, askDeposit, receive } = require('./steps.cjs');
 const CAR = 'v1', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3;
 
@@ -34,12 +34,26 @@ run('deposit', async browser => {
   await staff.goto(`${web}/staff/handover`); const row = staff.locator('article', { hasText: id }); await row.waitFor(); await shot(staff, 'gio-hen-nhan-vien');
   check('nhân viên thấy giờ hẹn mới', /Nhận: 09:30\. Trả: 18:00/.test(await row.innerText()), true);
 
+  // The customer moves the dates: the old days are free, the deposit stays, the rent and the contract follow.
+  await user.reload(); await user.getByRole('button', { name: 'Dời ngày thuê' }).click(); const dates = user.getByRole('region', { name: 'Dời ngày thuê' });
+  await dates.getByRole('textbox', { name: 'Ngày trả mới' }).fill(vn(day(9))); await dates.getByRole('textbox', { name: 'Ngày nhận mới' }).fill(vn(day(6)));
+  await dates.getByRole('button', { name: 'Xem giá mới' }).click(); await dates.getByRole('checkbox').check(); await shot(user, 'doi-ngay');
+  check('xem trước chưa đổi đơn', (await booking()).startAt.slice(0, 13), `${day(2)}T17`);
+  await dates.getByRole('button', { name: 'Xác nhận dời ngày' }).click(); await user.getByText('Tổng tiền sau khi dời ngày').first().waitFor();
+  const later = await booking(), NEW = 3 * 650000;
+  check('dời ngày: ngày, tổng tiền và phần còn lại theo ngày mới, cọc giữ nguyên', [later.startAt.slice(0, 13), later.endAt.slice(0, 10), later.total, later.deposit.amount, later.rentalBalance.dueAmount, later.pickupTime],
+    [`${day(5)}T17`, day(9), NEW, DEPOSIT, NEW - DEPOSIT, '09:30']);
+  check('ngày cũ trống lại, ngày mới được giữ', [await s.free(CAR, day(3), day(5)), await s.free(CAR, day(6), day(9))], [true, false]);
+  const [paper] = (await call(userToken, `/bookings/${id}/contract`)).body, text = JSON.parse(paper.snapshot);
+  check('hợp đồng phát hành lại theo ngày và tiền mới', [paper.revision, text.total, text.remainingRent, text.articles.at(-1).title], [2, NEW, NEW - DEPOSIT, 'Dời ngày thuê']);
+  await mails.arrived('Đã dời ngày thuê xe');
+
   // 3. The customer cancels more than 24 hours before pickup: the whole deposit is to be paid back.
   await user.reload(); await user.getByLabel('Yêu cầu xử lý').selectOption('CANCELLED'); await user.getByLabel('Lý do').fill('Đổi kế hoạch');
   await user.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(); await user.getByLabel('Yêu cầu xử lý').waitFor({ state: 'detached' });
   const refunds = async () => (await call(userToken, `/bookings/${id}/deposit`)).body.refunds;
   const sum = rows => rows.reduce((total, row) => total + row.amount, 0);
-  check('đã hủy, xe rảnh lại', [(await booking()).status, await s.free(CAR, day(3), day(5))], ['CANCELLED', true]);
+  check('đã hủy, xe rảnh lại', [(await booking()).status, await s.free(CAR, day(6), day(9))], ['CANCELLED', true]);
   check('hủy sớm được hoàn toàn bộ cọc', sum(await refunds()), DEPOSIT);
   check('chưa chuyển tiền thì chưa ghi là đã hoàn', (await refunds()).filter(r => r.status === 'SUCCEEDED').length, 0);
   await mails.arrived('Đơn thuê đã hủy');
@@ -59,6 +73,6 @@ run('deposit', async browser => {
   await mails.arrived('Đã hoàn tiền cọc', mine.length);
   await user.reload(); await user.waitForLoadState('networkidle'); await shot(user, 'hoan-coc');
   check('khách thấy đã hoàn', /Đã hoàn/.test(await user.locator('main').innerText()), true);
-  check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn đã được duyệt, mời đóng cọc', 'Đơn thuê đã được xác nhận', 'Đơn thuê đã hủy', ...mine.map(() => 'Đã hoàn tiền cọc')]);
+  check('mỗi mail chỉ gửi một lần', await mails.all(), ['Đơn đã được duyệt, mời đóng cọc', 'Đơn thuê đã được xác nhận', 'Đã dời ngày thuê xe', 'Đơn thuê đã hủy', ...mine.map(() => 'Đã hoàn tiền cọc')]);
   check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems, ...admin.problems], []);
 });

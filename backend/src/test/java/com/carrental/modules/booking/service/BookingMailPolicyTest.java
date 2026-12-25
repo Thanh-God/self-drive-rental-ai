@@ -42,6 +42,15 @@ class BookingMailPolicyTest {
         assertFalse(body.contains("Đồng ý"), "the contract was accepted already: " + body);
     }
 
+    @Test void movingTheDatesIsConfirmedOnceForEachChange() {
+        var b = booking("CONFIRMED"); var f = facts(Instant.parse("2026-10-10T02:00:00Z"), null, null);
+        b.rescheduleLog = "[{\"at\":\"" + MORNING.minusSeconds(60) + "\"}]";
+        var mail = BookingMailPolicy.due(b, f, MORNING).getFirst();
+        assertEquals("RESCHEDULED:1", mail.key()); assertEquals("KDrive: Đã dời ngày thuê xe", mail.subject()); assertTrue(mail.body().contains("28/10/2026"), mail.body());
+        b.rescheduleLog = "[{\"at\":\"2026-10-01T00:00:00Z\"}]";
+        assertTrue(BookingMailPolicy.due(b, f, MORNING).stream().noneMatch(m -> m.key().startsWith("RESCHEDULED")), "old news is not sent");
+    }
+
     @Test void anAgreedHourIsNamedAndAMissingOneIsNot() {
         var b = booking("CONFIRMED"); var f = facts(Instant.parse("2026-10-20T02:00:00Z"), null, null);
         assertFalse(BookingMailPolicy.due(b, f, MORNING).getFirst().body().contains("hẹn"));
