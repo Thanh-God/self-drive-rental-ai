@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="KDRIVE_MIGRATION_MYSQL_URL", matches="jdbc:mysql:.*")
 class MySqlMigrationTest {
  /** Newest migration; raise it with every new one and strip its columns in data(). */
- private static final int LATEST=26;
+ static final int LATEST=31;
  private final String base=System.getenv("KDRIVE_MIGRATION_MYSQL_URL");
  private final String user=System.getenv("KDRIVE_MIGRATION_MYSQL_USER");
  private final String password=System.getenv("KDRIVE_MIGRATION_MYSQL_PASSWORD");
@@ -36,7 +36,7 @@ class MySqlMigrationTest {
  }
  private JdbcTemplate jdbc(String schema){return new JdbcTemplate(new DriverManagerDataSource(base.replace("/mysql?","/"+schema+"?"),user,password));}
  private Flyway flyway(String schema,String target){var config=Flyway.configure().dataSource(jdbc(schema).getDataSource()).locations("classpath:db/migration").cleanDisabled(true).baselineOnMigrate(false);if(target!=null)config.target(target);return config.load();}
- private List<Map<String,Object>> data(JdbcTemplate j){var result=new ArrayList<Map<String,Object>>();for(String table:j.queryForList("select table_name from information_schema.tables where table_schema=database() and table_name <> 'flyway_schema_history' order by table_name",String.class)){for(var row:j.queryForList("select * from `"+table+"` order by 1")){var copy=new TreeMap<String,Object>(row);copy.put("_table",table);if("users".equals(table))stripEmailVerification(copy);if("incident_cases".equals(table))stripViolationNotice(copy);if("branches".equals(table))stripBranchCoordinates(copy);if("vehicles".equals(table) && copy.containsKey("spec_history"))assertNull(copy.remove("spec_history"),"Legacy spec history");if("vehicles".equals(table) && copy.containsKey("inspection_expires_on")){assertNull(copy.remove("inspection_expires_on"),"Legacy inspection expiry");assertNull(copy.remove("insurance_expires_on"),"Legacy insurance expiry");}if("vehicles".equals(table) && copy.containsKey("transfer_history"))assertNull(copy.remove("transfer_history"),"Legacy transfer history");if("vehicles".equals(table) && copy.containsKey("condition_photos"))assertNull(copy.remove("condition_photos"),"Legacy vehicle condition photos");if("bookings".equals(table) && copy.containsKey("condition_set"))assertNull(copy.remove("condition_set"),"Legacy booking condition set");if("vehicle_handover_records".equals(table) && copy.containsKey("condition_photos"))assertNull(copy.remove("condition_photos"),"Legacy record condition photos");if("bookings".equals(table) && copy.containsKey("vehicle_swap_proposal")){assertNull(copy.remove("vehicle_swap_proposal"),"Legacy swap proposal");assertNull(copy.remove("vehicle_swap_history"),"Legacy swap history");}if("bookings".equals(table) && copy.containsKey("extension_total")){assertNull(copy.remove("extension_request"),"Legacy extension request");assertNull(copy.remove("extension_history"),"Legacy extension history");assertEquals(0L,((Number)copy.remove("extension_total")).longValue(),"Legacy extension total");}if("contracts".equals(table) && copy.containsKey("revision")){assertEquals(1,((Number)copy.remove("revision")).intValue(),"Legacy contract revision");assertNull(copy.remove("revision_history"),"Legacy contract revisions");}result.add(copy);}}return result;}
+ private List<Map<String,Object>> data(JdbcTemplate j){var result=new ArrayList<Map<String,Object>>();for(String table:j.queryForList("select table_name from information_schema.tables where table_schema=database() and table_name <> 'flyway_schema_history' order by table_name",String.class)){for(var row:j.queryForList("select * from `"+table+"` order by 1")){var copy=new TreeMap<String,Object>(row);copy.put("_table",table);if("users".equals(table))stripEmailVerification(copy);if("incident_cases".equals(table))stripViolationNotice(copy);if("branches".equals(table))stripBranchCoordinates(copy);if("vehicles".equals(table) && copy.containsKey("spec_history"))assertNull(copy.remove("spec_history"),"Legacy spec history");if("vehicles".equals(table) && copy.containsKey("inspection_expires_on")){assertNull(copy.remove("inspection_expires_on"),"Legacy inspection expiry");assertNull(copy.remove("insurance_expires_on"),"Legacy insurance expiry");}if("vehicles".equals(table) && copy.containsKey("transfer_history"))assertNull(copy.remove("transfer_history"),"Legacy transfer history");if("vehicles".equals(table) && copy.containsKey("condition_photos"))assertNull(copy.remove("condition_photos"),"Legacy vehicle condition photos");if("bookings".equals(table) && copy.containsKey("condition_set"))assertNull(copy.remove("condition_set"),"Legacy booking condition set");if("vehicle_handover_records".equals(table) && copy.containsKey("condition_photos"))assertNull(copy.remove("condition_photos"),"Legacy record condition photos");if("bookings".equals(table) && copy.containsKey("vehicle_swap_proposal")){assertNull(copy.remove("vehicle_swap_proposal"),"Legacy swap proposal");assertNull(copy.remove("vehicle_swap_history"),"Legacy swap history");}if("bookings".equals(table) && copy.containsKey("extension_total")){assertNull(copy.remove("extension_request"),"Legacy extension request");assertNull(copy.remove("extension_history"),"Legacy extension history");assertEquals(0L,((Number)copy.remove("extension_total")).longValue(),"Legacy extension total");}if("contracts".equals(table) && copy.containsKey("revision")){assertEquals(1,((Number)copy.remove("revision")).intValue(),"Legacy contract revision");assertNull(copy.remove("revision_history"),"Legacy contract revisions");}stripRentalFlow(table,copy);result.add(copy);}}return result;}
  // EV1 (V17): accounts that existed before V17 keep the defaults (not required, nothing issued), then the columns are left out of the comparison.
  // V18: legacy incidents retain null notice fields; assert each value before comparing the old columns.
  private static void stripViolationNotice(Map<String,Object> row){
@@ -44,6 +44,13 @@ class MySqlMigrationTest {
   if(!row.containsKey("notice_number"))return;
   for(String c:List.of("notice_number","issuing_authority","violation_act","fine_amount","fine_due_date","fine_payment_status","fine_payment_evidence","email_sent_at"))assertNull(row.remove(c),c);
  }
+ // RENT-1..5 (V27-V31): older rows gain empty columns only; a category with no approved price stays not charged.
+ private static void stripRentalFlow(String table,Map<String,Object> row){
+  if("users".equals(table) && row.containsKey("password_reset_attempts")){assertEquals(0,((Number)row.remove("password_reset_attempts")).intValue());for(String c:List.of("password_reset_hash","password_reset_expires_at","password_reset_sent_at"))assertNull(row.remove(c),c);}
+  if("bookings".equals(table))for(String c:List.of("mail_log","pickup_time","return_time","reschedule_log"))if(row.containsKey(c))assertNull(row.remove(c),c);
+  if("vehicle_categories".equals(table) && !PRICED.contains(String.valueOf(row.get("name"))))for(String c:PRICES)if(row.containsKey(c))assertNull(row.remove(c),c);
+ }
+ private static final List<String> PRICED=List.of("Hatchback","Sedan","SUV","MPV"),PRICES=List.of("fee_fuel_step","fee_cleaning","fee_odor");
  // TS8 (V20): branches that existed before V20 have no coordinates until an Admin enters them.
  private static void stripBranchCoordinates(Map<String,Object> row){for(String c:List.of("latitude","longitude"))if(row.containsKey(c))assertNull(row.remove(c),c);}
  private static void stripEmailVerification(Map<String,Object> row){if(!row.containsKey("email_verification_required"))return;Object required=row.remove("email_verification_required");assertTrue(Boolean.FALSE.equals(required)||Integer.valueOf(0).equals(required)||Long.valueOf(0).equals(required),"email_verification_required="+required);for(String c:List.of("email_verified_at","email_otp_hash","email_otp_expires_at","email_otp_sent_at"))assertNull(row.remove(c),c);assertEquals(0,((Number)row.remove("email_otp_attempts")).intValue());}
@@ -375,4 +382,21 @@ class MySqlMigrationTest {
   assertEquals(0,upgraded.migrate().migrationsExecuted);
  }
 
+ // RENT-1..5: the step the website takes, V26 to the newest: nothing existing changes, only the approved prices are filled in.
+ @Test void v26UpgradeAddsEmptyRentalFlowColumnsAndOnlyTheApprovedPrices()throws Exception{
+  String schema="phase5_v26_"+UUID.randomUUID().toString().replace("-","");jdbc("mysql").execute("create database `"+schema+"` character set utf8mb4 collate utf8mb4_0900_ai_ci");
+  flyway(schema,"26").migrate();var j=jdbc(schema);
+  try(var connection=j.getDataSource().getConnection()){ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/fixture/phase5-v1-data.sql"));}
+  for(String name:PRICED)j.update("insert into vehicle_categories(id,name) values(?,?)","v26-"+name,name);
+  var before=data(j);var history=j.queryForList("select version,checksum,success from flyway_schema_history order by installed_rank");
+  var upgraded=flyway(schema,null);assertEquals(LATEST-26,upgraded.migrate().migrationsExecuted);upgraded.validate();
+  var after=data(j);var prices=new TreeMap<String,List<Long>>();
+  for(var row:after)if("vehicle_categories".equals(row.get("_table")) && PRICED.contains(row.get("name")))prices.put((String)row.get("name"),PRICES.stream().map(c->((Number)row.remove(c)).longValue()).toList());
+  assertEquals(before,after);
+  assertEquals(Map.of("Hatchback",List.of(130000L,150000L,500000L),"Sedan",List.of(130000L,150000L,500000L),"SUV",List.of(180000L,200000L,500000L),"MPV",List.of(180000L,200000L,500000L)),prices);
+  assertEquals(history,j.queryForList("select version,checksum,success from flyway_schema_history where cast(version as unsigned)<=26 order by installed_rank"));
+  assertEquals(30,j.queryForObject("select count(*) from information_schema.tables where table_schema=database()",Integer.class));
+  assertEquals(51,j.queryForObject("select count(*) from information_schema.referential_constraints where constraint_schema=database()",Integer.class));
+  assertEquals(0,upgraded.migrate().migrationsExecuted);
+ }
 }
