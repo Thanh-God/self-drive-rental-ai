@@ -26,6 +26,14 @@ test("all main and terminal statuses explain actual state without inventing hist
   }
   assert.match(render("NEW_UNKNOWN"), /Trạng thái chưa xác định/);
 });
+test("staff and admin read about the customer, never as the customer", () => {
+  for (const status of ["PENDING", "CONFIRMED", "IN_PROGRESS", "RETURNED", "COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"]) for (const role of ["STAFF", "ADMIN"]) {
+    const text = render(status, { role }).replace(/<[^>]+>/g, " ");
+    assert.doesNotMatch(text, /Bạn |đến chi nhánh nhận đúng thời gian|báo giá lại|chọn chuyến khác/, `${role} ${status}`);
+  }
+  assert.match(render("IN_PROGRESS", { role: "STAFF" }), /Khách đang giữ xe/);
+  assert.match(render("IN_PROGRESS", { role: "USER" }), /Bạn đang giữ xe/);
+});
 test("history uses actual Vietnamese timestamps/reasons, escaped content and API expiry distinct from recorded pending", () => {
   const html = render("EXPIRED", { history: [{ previous_status: null, next_status: "PENDING", occurred_at: "2026-10-15T03:04:00Z", reason: "<script>bad</script>" }] });
   assert.match(html, /10:04/);assert.match(html, /15\/10\/2026/);

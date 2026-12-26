@@ -16,6 +16,16 @@ const explanations = {
   REJECTED: "Yêu cầu đã bị từ chối. Xem lý do trong lịch sử trước khi chọn chuyến khác.",
   EXPIRED: "Thời hạn giữ lịch đã hết theo phản hồi hệ thống. Tìm và báo giá lại nếu vẫn cần thuê xe.",
 };
+// Staff and Admin read the same stage about the customer, not as the customer.
+const officeExplanations = {
+  ...explanations,
+  CONFIRMED: "Chờ khách đến nhận xe. Nhân viên chi nhánh nhận đối chiếu GPLX bản gốc trước khi giao xe.",
+  IN_PROGRESS: "Khách đang giữ xe. Nhân viên chi nhánh trả ghi nhận khi khách trả xe.",
+  COMPLETED: "Đơn đã hoàn tất, hóa đơn đã phát hành. Hóa đơn không xác nhận đã thanh toán.",
+  CANCELLED: "Đơn đã hủy. Lý do nằm trong lịch sử trạng thái.",
+  REJECTED: "Yêu cầu đã bị từ chối. Lý do nằm trong lịch sử trạng thái.",
+  EXPIRED: "Thời hạn giữ lịch đã hết theo phản hồi hệ thống. Đơn không còn giữ xe.",
+};
 /** Where the booking stands and what the reader should do about it. */
 export function bookingGuide(booking, role, now = null) {
   const label = status => bookingStageLabels[status] || "Trạng thái chưa xác định";
@@ -25,7 +35,7 @@ export function bookingGuide(booking, role, now = null) {
   const overdueForUser = role === "USER" && booking.status === "CONFIRMED" && now != null && pickupDayPassed(booking, now);
   const overdueExplanation = `Đã qua ngày nhận xe (${pickupDayLabel(booking)}) nhưng hệ thống chưa ghi nhận bàn giao xe. Liên hệ chi nhánh nhận${booking.pickupName ? ` ${booking.pickupName}` : ""} để biết cách xử lý; hệ thống không tự hủy đơn.`;
   const currentLabel = depositPending ? depositPendingLabel(booking, role) : label(booking.status);
-  const explanation = userQr?.stage ? userQr.message : depositPending ? (booking.deposit.reportedAt ? 'Khách đã báo chuyển khoản. Đơn vẫn chờ xử lý; chỉ xác nhận sau khi nhân viên đối soát đủ cọc. Xem hạn đối soát trong phần cọc giữ chỗ.' : booking.deposit.approvedAt ? 'Hồ sơ đã được duyệt. Thanh toán cọc trong thời hạn hiển thị; hệ thống xác nhận đơn sau khi xác minh khoản cọc.' : 'Nhân viên chi nhánh nhận kiểm tra hồ sơ trước khi mở bước đóng cọc.') : overdueForUser ? overdueExplanation : explanations[booking.status];
+  const explanation = userQr?.stage ? userQr.message : depositPending ? (booking.deposit.reportedAt ? 'Khách đã báo chuyển khoản. Đơn vẫn chờ xử lý; chỉ xác nhận sau khi nhân viên đối soát đủ cọc. Xem hạn đối soát trong phần cọc giữ chỗ.' : booking.deposit.approvedAt ? 'Hồ sơ đã được duyệt. Thanh toán cọc trong thời hạn hiển thị; hệ thống xác nhận đơn sau khi xác minh khoản cọc.' : 'Nhân viên chi nhánh nhận kiểm tra hồ sơ trước khi mở bước đóng cọc.') : overdueForUser ? overdueExplanation : (role === "STAFF" || role === "ADMIN" ? officeExplanations : explanations)[booking.status];
   return { label: currentLabel, explanation, overdueForUser };
 }
 
