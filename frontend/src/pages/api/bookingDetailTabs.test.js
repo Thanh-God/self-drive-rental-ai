@@ -6,8 +6,8 @@ import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
 // RT-TABS: the booking detail is split into tabs; status, warnings and the staff action column stay outside them.
-let dom, vite, root, container, createRoot, Router, Routes, Route, Auth, Detail, List, client;
-let handler;
+let dom, vite, root, container, createRoot, Router, Routes, Route, Auth, Detail, List, Doc, client;
+let handler, down = false, calls = [];
 const globals = new Map();
 const due = { policy: 'rental-balance-v1', dueAmount: 1300000, status: 'DUE', demo: true, recorded: null };
 const base = { id: 'b1', version: 7, status: 'CONFIRMED', total: 1300000, rentalTotal: 1300000, oneWayFee: 0, vehicleName: 'Xe fixture', customerName: 'Khách fixture', pickupName: 'KDrive Đà Nẵng', returnName: 'KDrive Đà Nẵng', pickupBranchId: 'dn', returnBranchId: 'dn', createdAt: '2020-01-01T00:00:00Z', policyVersion: 'rental-2026-09-28', deposit: { required: false, amount: 0 }, rentalBalance: due,
@@ -24,7 +24,7 @@ before(async () => {
   ({ MemoryRouter: Router, Routes, Route } = await import('react-router-dom'));
   const dir = fileURLToPath(new URL('../../..', import.meta.url));
   vite = await createServer({ root: dir, configFile: `${dir}/vite.config.js`, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true } });
-  ({ ApiBookingDetailPage: Detail, ApiBookingListPage: List } = await vite.ssrLoadModule('/src/pages/api/ApiScreens.jsx'));
+  ({ ApiBookingDetailPage: Detail, ApiBookingListPage: List, ApiDocumentPage: Doc } = await vite.ssrLoadModule('/src/pages/api/ApiScreens.jsx'));
   ({ default: Auth } = await vite.ssrLoadModule('/src/context/AuthContext.jsx'));
   ({ default: client } = await vite.ssrLoadModule('/src/api/client.js'));
   client.defaults.adapter = async config => ({ config, data: await handler(config), status: 200, statusText: 'OK', headers: {} });
@@ -35,9 +35,11 @@ after(async () => {
   dom?.window.close();
 });
 
-async function mountDetail(role, booking, extra = {}, search = '') {
+async function mountDetail(role, booking, extra = {}, search = '', failing = false, page = null) {
+  down = failing;
   const area = role === 'USER' ? 'user' : role === 'ADMIN' ? 'admin' : 'staff';
   handler = config => {
+    calls.push(config.url); if (down) throw new Error('down');
     if (config.url === '/me/branches') return ['dn'];
     if (config.url === '/bookings/b1') return { booking, history: [], records: [], ...extra };
     if (config.url.includes('/review')) return null;
@@ -47,7 +49,7 @@ async function mountDetail(role, booking, extra = {}, search = '') {
   document.body.replaceChildren(); container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(h(Router, { initialEntries: [`/${area}/bookings/b1${search}`] },
     h(Auth.Provider, { value: { user: { id: 'x1', role } } },
-      h(Routes, null, h(Route, { path: `/${area}/bookings/:bookingId`, element: h(Detail, { area }) }))))));
+      h(Routes, null, h(Route, { path: `/${area}/bookings/:bookingId`, element: page || h(Detail, { area }) }))))));
 }
 const tabs = () => [...container.querySelectorAll('[role="tab"]')];
 const tab = name => tabs().find(t => t.textContent === name);
@@ -56,6 +58,16 @@ const panelFor = name => container.querySelector(`#${CSS.escape(tab(name).getAtt
 const CSS = { escape: s => s.replace(/[^\w-]/g, c => `\\${c}`) };
 const heading = text => [...container.querySelectorAll('h2')].find(x => x.textContent.trim() === text);
 
+test('when the whole page failed, one press of retry also brings back what the page needs besides the order', async () => {
+  const again = () => [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'Thử tải lại');
+  await mountDetail('STAFF', base, {}, '', true);
+  assert.ok(container.querySelector('[role="alert"]'));
+  down = false; await act(async () => again().click());
+  assert.ok(heading('Thông tin thuê')); assert.ok(!container.querySelector('[role="alert"]'), 'branch assignments too');
+  await mountDetail('USER', base, {}, '', true, h(Doc, { kind: 'contract', area: 'user' }));
+  calls = []; down = false; await act(async () => again().click());
+  assert.deepEqual(calls.sort(), ['/bookings/b1', '/bookings/b1/contract'], 'the order decides whether the customer can agree');
+});
 test('customer: "Thông tin đơn thuê" is open first and the trip route waits in its own tab', async () => {
   await mountDetail('USER', base);
   const list = container.querySelector('[role="tablist"]');

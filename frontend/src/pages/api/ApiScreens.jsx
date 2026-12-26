@@ -805,11 +805,8 @@ export function ApiVehicleDetailPage() {
   const loading = vehicleRequest.loading || catalogRequest.loading;
   const error = vehicleRequest.error || catalogRequest.error;
   const retry = () => {
-    vehicleRequest.reload();
     catalogRequest.reload();
-    // One press brings the whole page back, not only the part that hid the rest.
-    if (branchesRequest.error) branchesRequest.reload();
-    if (vehicleReviewsRequest.error) vehicleReviewsRequest.reload();
+    reloadAll(vehicleRequest, branchesRequest, vehicleReviewsRequest);
   };
   // Coming from a card, its photo and name stay on screen while the rest loads. The price waits for the server.
   const preview = state?.preview?.id === vehicleId ? state.preview : null;
@@ -1371,6 +1368,12 @@ export function ApiNewBookingPage() {
 /** Orders whose customer can plan the trip route (tab "Lộ trình chuyến đi" of the booking detail page). */
 const TRIP_ROUTE_STATUSES = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
 
+/** A page-wide retry: the main request, and whichever of the others failed with it. */
+function reloadAll(main, ...others) {
+  main.reload();
+  others.forEach((other) => { if (other.error) other.reload(); });
+}
+
 export function ApiBookingListPage({ area = "user", mode = "all" }) {
   const request = useApiData("/bookings");
   const isUser = area === "user";
@@ -1458,7 +1461,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
   return (
     <Page
       title={title}
-      actions={<button type="button" className="btn-secondary" disabled={request.loading} onClick={request.reload}>Tải lại danh sách</button>}
+      actions={<button type="button" className="btn-secondary" disabled={request.loading} onClick={() => reloadAll(request, carsRequest)}>Tải lại danh sách</button>}
     >
       {noTripYet ? null : <>
       <div className={`urban-filter mb-6 grid gap-4 sm:grid-cols-2 ${isFilterActive ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
@@ -1533,7 +1536,7 @@ export function ApiBookingListPage({ area = "user", mode = "all" }) {
       <RequestState
         loading={request.loading}
         error={request.error}
-        onRetry={request.reload}
+        onRetry={() => reloadAll(request, carsRequest)}
         shape={isUser ? "trips" : undefined}
       >
         {isUser && rows.length ? tripGroups(rows).map(([name, trips]) => (
@@ -1727,6 +1730,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
     `/bookings/${encodeURIComponent(bookingId)}/contract`,
     request.data?.booking?.status === "CONFIRMED",
   );
+  const reloadPage = () => reloadAll(request, bookingReviewRequest, carsRequest, branchAssignmentsRequest, contractRequest);
   // RT-FIX-RECEIPT: the deposit card is unmounted while the order reloads (RequestState), so the page keeps
   // Staff's "deposit recorded" message; it is tied to the booking id it was recorded for.
   const [depositRecorded, setDepositRecorded] = useState({ bookingId: null, text: "" });
@@ -2080,7 +2084,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
       title={!booking ? "Chi tiết đơn thuê" : isUser ? booking.vehicleName : `Đơn thuê ${booking.id.slice(0, 8)}`}
       description={isUser ? undefined : booking?.vehicleName}
       actions={
-        <div className="flex flex-wrap gap-3"><button type="button" className="btn-secondary" onClick={request.reload} disabled={request.loading}>Tải lại đơn</button>
+        <div className="flex flex-wrap gap-3"><button type="button" className="btn-secondary" onClick={reloadPage} disabled={request.loading}>Tải lại đơn</button>
         <Link className="btn-secondary" to={`/${area}/bookings`}>
           Quay lại danh sách
         </Link></div>
@@ -2089,7 +2093,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
       <RequestState
         loading={request.loading}
         error={request.error}
-        onRetry={request.reload}
+        onRetry={reloadPage}
         shape={isUser ? "ticket" : undefined}
         rows={isUser ? 1 : 3}
       >
@@ -2454,7 +2458,7 @@ export function ApiDocumentPage({ kind, area }) {
       <RequestState
         loading={request.loading}
         error={request.error || documentError}
-        onRetry={request.reload}
+        onRetry={() => reloadAll(request, ownBookingRequest)}
       >
         {!doc ? (
           <EmptyState
