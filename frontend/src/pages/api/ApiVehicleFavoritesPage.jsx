@@ -16,8 +16,10 @@ export default function ApiVehicleFavoritesPage() {
   return <section className="page-shell">
     <h1 className="text-3xl font-bold">Xe yêu thích</h1>
     <p className="my-3 text-sm text-muted">Chỉ lưu trên trình duyệt này, tách riêng khách và từng tài khoản. Giá và trạng thái được lấy mới; xe chưa được giữ chỗ.</p>
+    <div className="flex flex-wrap gap-2">
     <Link className="btn-secondary" to={`/vehicles${searchSuffix(params)}`}>Về danh sách xe</Link>
-    <button type="button" className="btn-secondary ml-2" disabled={!ready || vehicles.loading || catalog.loading} onClick={() => { vehicles.reload(); catalog.reload(); }}>Tải lại danh sách</button>
+    <button type="button" className="btn-secondary" disabled={!ready || vehicles.loading || catalog.loading} onClick={() => { vehicles.reload(); catalog.reload(); }}>Tải lại danh sách</button>
+    </div>
     {issue ? <p role="status">{issue}</p> : null}
     {!ready ? <p role="status">Đang xác định phiên truy cập. Chưa hiển thị danh sách đã lưu.</p> : null}
     {ready && (vehicles.loading || catalog.loading) ? <p role="status">Đang tải xe yêu thích…</p> : null}
