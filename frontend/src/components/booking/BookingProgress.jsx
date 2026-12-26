@@ -12,8 +12,8 @@ const explanations = {
   IN_PROGRESS: "Bạn đang giữ xe. Trả xe tại chi nhánh trả trên đơn; nhân viên chi nhánh trả ghi nhận nhận xe.",
   RETURNED: "Đã ghi nhận trả xe. Đang chờ nhân viên chi nhánh trả kiểm tra và hoàn tất đơn.",
   COMPLETED: "Đơn đã hoàn tất. Bạn có thể xem hóa đơn và gửi đánh giá. Hóa đơn không xác nhận đã thanh toán.",
-  CANCELLED: "Đơn đã hủy. Xem lý do trong lịch sử; tìm và báo giá lại nếu cần chuyến khác.",
-  REJECTED: "Yêu cầu đã bị từ chối. Xem lý do trong lịch sử trước khi chọn chuyến khác.",
+  CANCELLED: "Đơn đã hủy. Tìm và báo giá lại nếu cần chuyến khác.",
+  REJECTED: "Yêu cầu đã bị từ chối. Xem lý do trước khi chọn chuyến khác.",
   EXPIRED: "Thời hạn giữ lịch đã hết theo phản hồi hệ thống. Tìm và báo giá lại nếu vẫn cần thuê xe.",
 };
 // Staff and Admin read the same stage about the customer, not as the customer.
@@ -22,10 +22,15 @@ const officeExplanations = {
   CONFIRMED: "Chờ khách đến nhận xe. Nhân viên chi nhánh nhận đối chiếu GPLX bản gốc trước khi giao xe.",
   IN_PROGRESS: "Khách đang giữ xe. Nhân viên chi nhánh trả ghi nhận khi khách trả xe.",
   COMPLETED: "Đơn đã hoàn tất, hóa đơn đã phát hành. Hóa đơn không xác nhận đã thanh toán.",
-  CANCELLED: "Đơn đã hủy. Lý do nằm trong lịch sử trạng thái.",
-  REJECTED: "Yêu cầu đã bị từ chối. Lý do nằm trong lịch sử trạng thái.",
+  CANCELLED: "Đơn đã hủy.",
+  REJECTED: "Yêu cầu đã bị từ chối.",
   EXPIRED: "Thời hạn giữ lịch đã hết theo phản hồi hệ thống. Đơn không còn giữ xe.",
 };
+/** Why a refused or cancelled booking ended: the reason given at that step, not a later note on the same status. */
+export function endReason(booking, history) {
+  if (!["CANCELLED", "REJECTED"].includes(booking.status) || !Array.isArray(history)) return "";
+  return history.find((event) => event.next_status === booking.status && event.previous_status !== booking.status)?.reason || "";
+}
 /** Where the booking stands and what the reader should do about it. */
 export function bookingGuide(booking, role, now = null) {
   const label = status => bookingStageLabels[status] || "Trạng thái chưa xác định";
@@ -46,11 +51,13 @@ export default function BookingProgress({ booking, history = [], role, actions =
   const invoice = booking.status === "COMPLETED" || events.some(event => event.next_status === "COMPLETED");
   const label = status => bookingStageLabels[status] || "Trạng thái chưa xác định";
   const { label: currentLabel, explanation, overdueForUser } = bookingGuide(booking, role, now);
+  const why = endReason(booking, events);
   return <section className="panel" aria-label="Tiến trình đơn thuê">
     <h2 className="text-lg font-semibold">Tiến trình đơn thuê</h2>
     {compact ? null : <>
     <p className="mt-3 font-semibold" aria-live="polite">Hiện tại: {currentLabel}</p>
     <p className="mt-2 text-sm leading-6">{explanation || "Tải lại đơn để kiểm tra trạng thái hiện tại."}</p>
+    {why ? <p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold">Lý do: {why}</p> : null}
     </>}
     {role === "STAFF" ? <p className="mt-2 text-sm">Nhận/xác nhận và giao xe thuộc chi nhánh nhận; nhận trả và hoàn tất thuộc chi nhánh trả. {actions.length ? "Chỉ sử dụng các thao tác được phép bên dưới." : "Hiện không có thao tác khả dụng theo phân công, trạng thái hoặc thời gian thuê."}</p> : null}
     {role === "ADMIN" ? <p className="mt-2 text-sm">Quản trị viên không thực hiện giao hoặc nhận trả xe. Theo dõi đơn và các thao tác được phép bên dưới.</p> : null}

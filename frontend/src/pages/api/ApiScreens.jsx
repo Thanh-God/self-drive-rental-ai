@@ -2101,7 +2101,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
           <Missing title="Không tìm thấy đơn" back={`/${area}/bookings`} />
         ) : (
           <>
-            {isUser ? <TripTicket booking={booking} vehicle={car ? normalizeVehicle(car) : null} now={now} /> : null}
+            {isUser ? <TripTicket booking={booking} vehicle={car ? normalizeVehicle(car) : null} history={detail.history} now={now} /> : null}
             {isUser && booking.status === "IN_PROGRESS" ? <TripIncident booking={booking} hotline={detail.hotline} handoverAt={detail.records?.find((record) => record.kind === "HANDOVER")?.occurred_at} onReported={() => setIncidentReports((count) => count + 1)} /> : null}
             <BookingIdentity key={`identity-${booking.id}`} id={booking.id} />
             {notice ? <Notice>{notice}</Notice> : null}

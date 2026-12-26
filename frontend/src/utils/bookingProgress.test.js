@@ -7,10 +7,11 @@ import { fileURLToPath, URL } from "node:url";
 import { readFileSync } from "node:fs";
 import { getBookingActions } from "../api/bookingActions.js";
 
-let vite, Progress, Guide, Router;
+let vite, Progress, Ticket, Guide, Router;
 before(async () => {
   vite = await createServer({ root: fileURLToPath(new URL("../..", import.meta.url)), server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
   ({ default: Progress } = await vite.ssrLoadModule("/src/components/booking/BookingProgress.jsx"));
+  ({ TripTicket: Ticket } = await vite.ssrLoadModule("/src/components/booking/CustomerTrip.jsx"));
   ({ default: Guide } = await vite.ssrLoadModule("/src/pages/guest/RentalGuidePage.jsx"));
   ({ MemoryRouter: Router } = await vite.ssrLoadModule("react-router-dom"));
 });
@@ -33,6 +34,21 @@ test("staff and admin read about the customer, never as the customer", () => {
   }
   assert.match(render("IN_PROGRESS", { role: "STAFF" }), /Khách đang giữ xe/);
   assert.match(render("IN_PROGRESS", { role: "USER" }), /Bạn đang giữ xe/);
+});
+test("why a booking was refused or cancelled is read without opening the history", () => {
+  const event = (previous_status, next_status, reason) => ({ previous_status, next_status, reason, occurred_at: "2026-10-15T03:04:00Z" });
+  const outside = (html) => html.replace(/<details[\s\S]*?<\/details>/g, "");
+  for (const status of ["REJECTED", "CANCELLED"]) {
+    // A later note on the same status (a refund, for one) is not why the booking ended.
+    const history = [event(null, "PENDING", "Tạo yêu cầu thuê"), event("PENDING", status, "Xe cần sửa <dài ngày>"), event(status, status, "Đã hoàn tiền")];
+    const ticket = renderToStaticMarkup(h(Router, null, h(Ticket, { booking: { ...booking, status, vehicleName: "Xe" }, history })));
+    for (const html of [ticket, ...["STAFF", "ADMIN"].map((role) => outside(render(status, { role, history })))]) {
+      assert.match(html, /Lý do: Xe cần sửa &lt;dài ngày&gt;/); assert.doesNotMatch(html, /Đã hoàn tiền|Lý do: Tạo/);
+    }
+    assert.doesNotMatch(outside(render(status, { role: "USER", history, compact: true })), /Lý do:/, "the customer's card above already says it");
+  }
+  assert.doesNotMatch(outside(render("CONFIRMED", { role: "STAFF", history: [event("PENDING", "CONFIRMED", "Đủ giấy tờ")] })), /Lý do:/);
+  assert.doesNotMatch(render("CANCELLED", { role: "USER" }), /Lý do:/);
 });
 test("history uses actual Vietnamese timestamps/reasons, escaped content and API expiry distinct from recorded pending", () => {
   const html = render("EXPIRED", { history: [{ previous_status: null, next_status: "PENDING", occurred_at: "2026-10-15T03:04:00Z", reason: "<script>bad</script>" }] });

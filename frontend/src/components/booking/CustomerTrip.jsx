@@ -3,7 +3,7 @@ import { Clock, MapPin } from "lucide-react";
 import { bookingDate, dateTime, money, Status } from "../common/PageKit";
 import { VehicleVisual } from "../vehicle/VehicleCard";
 import { depositPendingLabel } from "../../utils/qrReconciliation";
-import { bookingGuide, bookingStageLabels } from "./BookingProgress";
+import { bookingGuide, bookingStageLabels, endReason } from "./BookingProgress";
 import { ExtensionBadge } from "./BookingExtension";
 import { appointmentLabel } from "../../utils/appointment";
 
@@ -62,7 +62,8 @@ function TripSteps({ status }) {
 }
 
 /** Head of the customer's booking page: the car, where the booking stands, what to do next, and both ends of the trip. */
-export function TripTicket({ booking, vehicle, now }) {
+export function TripTicket({ booking, vehicle, history, now }) {
+  const why = endReason(booking, history);
   const guide = bookingGuide(booking, "USER", now);
   const ends = [["Nhận xe", booking.startAt, booking.pickupName, appointmentLabel(booking)], [booking.actualReturnBranchId ? "Đã trả xe tại" : "Trả xe", booking.endAt, booking.returnName, appointmentLabel(booking, "return")]];
   return (
@@ -73,6 +74,7 @@ export function TripTicket({ booking, vehicle, now }) {
         {guide.label === bookingStageLabels[booking.status] ? null : <Status status={booking.status} />}
         <p className="trip-ticket-now" aria-live="polite">{guide.label}</p>
         <p className="trip-ticket-next">{guide.explanation || "Tải lại đơn để kiểm tra trạng thái hiện tại."}</p>
+        {why ? <p className="trip-ticket-next whitespace-pre-wrap break-words font-semibold">Lý do: {why}</p> : null}
         {booking.status === "PENDING" && booking.expiresAt && !booking.deposit?.required ? (
           <p className="trip-ticket-next">Yêu cầu giữ lịch đến {dateTime(booking.expiresAt)}.</p>
         ) : null}

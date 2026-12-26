@@ -23,7 +23,7 @@ run('refuse', async browser => {
   check('đơn chờ duyệt đang giữ xe', await s.free(CAR, day(40), day(42)), false); await detail(staff, 'staff', id);
   let form = await actOn(s, 'REJECTED'); await form.getByLabel('Lý do').fill('Xe cần sửa dài ngày'); await form.locator('button.btn, button.btn-danger').first().click(); await form.waitFor({ state: 'detached' });
   check('đơn bị từ chối, xe rảnh lại', [(await s.booking(id)).status, await s.free(CAR, day(40), day(42))], ['REJECTED', true]);
-  await detail(user, 'user', id); await user.getByText('Lịch sử trạng thái').click(); await user.getByText('Xe cần sửa dài ngày').first().waitFor(); await shot(user, 'don-bi-tu-choi');
+  await detail(user, 'user', id); await user.getByRole('region', { name: 'Tóm tắt chuyến đi' }).getByText('Lý do: Xe cần sửa dài ngày').waitFor(); await shot(user, 'don-bi-tu-choi');
 
   // 3. A second driver is declared, then taken off by the customer.
   id = await request(s, CAR, day(20), day(22)); const second = region(user, 'Người lái thứ hai');
