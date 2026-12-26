@@ -54,7 +54,8 @@ run('office', async browser => {
   await row.getByRole('button', { name: 'Gỡ Nhân viên thử khỏi Chi nhánh thử' }).click(); await confirm(); await said('Đã gỡ Nhân viên thử khỏi Chi nhánh thử.');
   check('gỡ chi nhánh thì hết thấy đơn', (await call(await token(), '/bookings')).body.length, 0);
   check('không có nút khóa quản trị viên', await admin.locator('article').filter({ hasText: 'admin@example.test' }).getByRole('button', { name: 'Khóa tài khoản' }).count(), 0);
-  await hire.goto(`${web}/staff/queue`); await hire.getByRole('button', { name: 'Đăng xuất' }).click(); await hire.waitForURL(url => !url.pathname.startsWith('/staff')); await hire.goto(`${web}/staff/queue`); await hire.waitForURL(/\/login/);
+  await hire.goto(`${web}/staff/queue`); const ended = hire.waitForResponse(r => r.url().endsWith('/auth/logout')); await hire.getByRole('button', { name: 'Đăng xuất' }).click(); check('đăng xuất được máy chủ nhận', (await ended).ok(), true);
+  await hire.waitForURL(url => !url.pathname.startsWith('/staff')); await hire.goto(`${web}/staff/queue`); await hire.waitForURL(/\/login/);
 
   // 5. The report agrees with the list of bookings.
   const all = (await call(s.adminToken, '/bookings')).body; await admin.goto(`${web}/admin`);

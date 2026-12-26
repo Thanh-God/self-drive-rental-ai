@@ -80,6 +80,7 @@ class SurchargeHttpTest {
     @BeforeEach
     void setup() {
         CancelBoundaryTest.verifySafeIsolatedDatabase(jdbc);
+        jdbc.update("delete from booking_return_settlements where kind='REVERSAL'"); // they point at the row they undo
         for (String t : List.of("booking_return_settlements", "payment_events", "payment_refunds", "payment_transactions", "reviews", "incident_events", "incident_cases",
             "vehicle_handover_records", "invoice_items", "invoices", "contracts", "booking_status_history", "bookings"))
             jdbc.update("delete from " + t);
