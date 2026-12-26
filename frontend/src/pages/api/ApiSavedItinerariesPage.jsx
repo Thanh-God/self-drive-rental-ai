@@ -10,6 +10,7 @@ export default function ApiSavedItinerariesPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -29,7 +30,9 @@ export default function ApiSavedItinerariesPage() {
       active = false;
       ctrl.abort();
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = () => { setError(""); setLoading(true); setAttempt((value) => value + 1); };
 
   return (
     <Page
@@ -44,7 +47,10 @@ export default function ApiSavedItinerariesPage() {
       {loading ? (
         <div role="status"><p className="sr-only">Đang tải danh sách hành trình...</p><LoadingSkeleton rows={3} /></div>
       ) : error ? (
-        <div className="notice notice-error" role="alert">{error}</div>
+        <div className="space-y-3">
+          <div className="notice notice-error" role="alert">{error}</div>
+          <button type="button" className="btn-secondary" onClick={retry}>Thử tải lại</button>
+        </div>
       ) : items.length > 0 ? (
         <ul className="plan-list">
           {items.map((item) => (
