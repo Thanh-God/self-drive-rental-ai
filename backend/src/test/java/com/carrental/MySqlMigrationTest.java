@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="KDRIVE_MIGRATION_MYSQL_URL", matches="jdbc:mysql:.*")
 class MySqlMigrationTest {
  /** Newest migration; raise it with every new one and strip its columns in data(). */
- static final int LATEST=36;
+ static final int LATEST=37;
  private final String base=System.getenv("KDRIVE_MIGRATION_MYSQL_URL");
  private final String user=System.getenv("KDRIVE_MIGRATION_MYSQL_USER");
  private final String password=System.getenv("KDRIVE_MIGRATION_MYSQL_PASSWORD");
@@ -44,10 +44,10 @@ class MySqlMigrationTest {
   if(!row.containsKey("notice_number"))return;
   for(String c:List.of("notice_number","issuing_authority","violation_act","fine_amount","fine_due_date","fine_payment_status","fine_payment_evidence","email_sent_at"))assertNull(row.remove(c),c);
  }
- // RENT-1..5 and CONTRACT-1, INCIDENT-1, PRICE-1 (V27-V34): older rows gain empty columns only; a category with no approved price stays not charged.
+ // RENT-1..5 and CONTRACT-1, INCIDENT-1, PRICE-1 (V27-V34), PRICE-2 (V37): older rows gain empty columns only; a category with no approved price stays not charged.
  private static void stripRentalFlow(String table,Map<String,Object> row){
   if("users".equals(table) && row.containsKey("password_reset_attempts")){assertEquals(0,((Number)row.remove("password_reset_attempts")).intValue());for(String c:List.of("password_reset_hash","password_reset_expires_at","password_reset_sent_at"))assertNull(row.remove(c),c);}
-  if("bookings".equals(table))for(String c:List.of("mail_log","pickup_time","return_time","reschedule_log","long_rental_discounts"))if(row.containsKey(c))assertNull(row.remove(c),c);
+  if("bookings".equals(table))for(String c:List.of("mail_log","pickup_time","return_time","reschedule_log","long_rental_discounts","weekend_percent","holiday_percent","raised_days"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("bookings".equals(table) && row.containsKey("discount_percent"))assertEquals(0,((Number)row.remove("discount_percent")).intValue());
   // DRIVER-1 (V36): nobody else drives until the customer declares someone.
   if("bookings".equals(table)&&row.containsKey("second_driver"))assertNull(row.remove("second_driver"),"second_driver");
@@ -60,6 +60,7 @@ class MySqlMigrationTest {
   if("incident_cases".equals(table))for(String c:List.of("cause","workshop_days","workshop_daily_rate","workshop_basis","claim_reply_until"))if(row.containsKey(c))assertNull(row.remove(c),c);
   // Every category gets the approved long-rental discounts.
   if("vehicle_categories".equals(table) && row.containsKey("discount_7_days"))assertEquals(List.of(5,10,15),DISCOUNTS.stream().map(c->((Number)row.remove(c)).intValue()).toList());
+  if("vehicle_categories".equals(table) && row.containsKey("weekend_percent"))assertEquals(List.of(10,20),List.of(((Number)row.remove("weekend_percent")).intValue(),((Number)row.remove("holiday_percent")).intValue()));
   if("vehicle_categories".equals(table) && !PRICED.contains(String.valueOf(row.get("name"))))for(String c:PRICES)if(row.containsKey(c))assertNull(row.remove(c),c);
  }
  private static final List<String> PRICED=List.of("Hatchback","Sedan","SUV","MPV"),PRICES=List.of("fee_fuel_step","fee_cleaning","fee_odor"),DISCOUNTS=List.of("discount_7_days","discount_14_days","discount_30_days");

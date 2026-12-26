@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ExtensionService {
     public record Quote(LocalDate currentReturnDate, LocalDate newReturnDate, int extraDays, long dailyPrice, long amount,
-                        long newTotal, String problem, int discountPercent) {}
+                        long newTotal, String problem, int discountPercent,
+                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) RentalPrice.View dayPrices) {}
     public record Request(long version, LocalDate returnDate, Long expectedAmount, boolean accepted) {}
     public record Payment(long version, BigDecimal amountVnd, String method, String reference, boolean confirmed) {}
     public record Applied(Booking booking, LocalDate from, LocalDate to, int extraDays, long amount, Instant agreedAt) {}
@@ -64,12 +65,17 @@ public class ExtensionService {
         Instant now = clock.instant();
         extendable(b, now);
         int extra = extraDays(b, returnDate);
-        // PRICE-1: the extra days keep the booking's own percent.
-        long amount = RentalTerms.rent(b.dailyPrice, extra, b.discountPercent);
+        var price = price(b, extra);
+        long amount = price.rent();
         String problem = null;
         try { requireFits(b, vehicles.get(b.vehicleId), returnDate, now, false, true); }
         catch (DomainException e) { problem = e.getMessage(); }
-        return new Quote(ExtensionPolicy.returnDate(b), returnDate, extra, b.dailyPrice, amount, Math.addExact(b.total, amount), problem, b.discountPercent);
+        return new Quote(ExtensionPolicy.returnDate(b), returnDate, extra, b.dailyPrice, amount, Math.addExact(b.total, amount), problem, b.discountPercent, price.view(RentalPrice.rates(b)));
+    }
+
+    /** PRICE-1, PRICE-2: the extra days keep the booking's own percents. */
+    private static RentalPrice price(Booking b, int extra) {
+        return RentalPrice.of(b.dailyPrice, ExtensionPolicy.returnDate(b), extra, RentalPrice.rates(b), b.discountPercent);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -89,7 +95,8 @@ public class ExtensionService {
             current.put("status", status);
         }
         int extra = extraDays(b, input.returnDate());
-        long amount = RentalTerms.rent(b.dailyPrice, extra, b.discountPercent);
+        var price = price(b, extra);
+        long amount = price.rent();
         if (!input.accepted()) throw DomainException.bad("Cần đồng ý ngày trả mới, số tiền và điều kiện gia hạn.");
         if (input.expectedAmount() == null || input.expectedAmount() != amount)
             throw DomainException.conflict("Số tiền gia hạn đã thay đổi. Vui lòng xem lại trước khi gửi.");
@@ -104,6 +111,8 @@ public class ExtensionService {
         r.put("extraDays", extra);
         r.put("dailyPrice", b.dailyPrice);
         if (b.discountPercent > 0) r.put("discountPercent", b.discountPercent);
+        if (price.view(RentalPrice.rates(b)) != null) r.put("dayPrices", price.view(RentalPrice.rates(b)));
+        if (price.save() != null) r.put("raisedDays", price.save());
         r.put("amount", amount);
         r.put("requestedAt", now.truncatedTo(ChronoUnit.MICROS).toString());
         return save(b, r, customer, "Khách xin gia hạn đến " + DAY.format(input.returnDate()) + " (thêm " + extra + " ngày, " + amount + " đ); chờ chi nhánh trả duyệt.");
@@ -161,6 +170,7 @@ public class ExtensionService {
         requireFits(b, locked.vehicle(), to, now, true, false);
         b.endAt = ExtensionPolicy.endAt(to);
         b.rentalDays = Math.addExact(b.rentalDays, extra);
+        b.raisedDays = RentalPrice.join(b.raisedDays, (String) r.get("raisedDays"));
         b.rentalTotal = Math.addExact(b.rentalTotal, amount);
         b.total = Math.addExact(b.total, amount);
         b.extensionTotal = Math.addExact(b.extensionTotal, amount);

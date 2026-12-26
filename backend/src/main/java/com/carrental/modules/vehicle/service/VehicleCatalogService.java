@@ -18,10 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleCatalogService {
     private final VehicleCatalogRepository repository;
     public VehicleCatalogService(VehicleCatalogRepository repository) { this.repository = repository; }
-    /** RENT-5, PRICE-1: {@code surcharges} and {@code discounts} belong to a vehicle category; absent when it has none and for other catalogs. */
+    /** RENT-5, PRICE-1, PRICE-2: {@code surcharges}, {@code discounts} and {@code dayRates} belong to a vehicle category; absent when it has none and for other catalogs. */
     public record Item(String id, String name, String revision,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) SurchargeRates surcharges,
-                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) LongRentalDiscounts discounts) {}
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) LongRentalDiscounts discounts,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) DayRates dayRates) {}
     static final String CATEGORIES = "vehicle-categories";
 
     public record NamedItem(String id, String name) {}
@@ -33,12 +34,12 @@ public class VehicleCatalogService {
         return new PublicCatalog(names("vehicle-brands"), names("vehicle-categories"), names("amenities"));
     }
     private Item view(String kind, String id, String name) {
-        return view(kind, id, name, CATEGORIES.equals(kind) ? repository.surcharges(id) : null, CATEGORIES.equals(kind) ? repository.discounts(id) : null);
+        return view(kind, id, name, CATEGORIES.equals(kind) ? repository.surcharges(id) : null, CATEGORIES.equals(kind) ? repository.discounts(id) : null, CATEGORIES.equals(kind) ? repository.dayRates(id) : null);
     }
-    private Item view(String kind, String id, String name, SurchargeRates rates, LongRentalDiscounts discounts) {
+    private Item view(String kind, String id, String name, SurchargeRates rates, LongRentalDiscounts discounts, DayRates dayRates) {
         try {
-            byte[] bytes = (kind + "\0" + id + "\0" + name + (rates == null ? "" : "\0" + rates) + (discounts == null ? "" : "\0" + discounts)).getBytes(StandardCharsets.UTF_8);
-            return new Item(id, name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), rates, discounts);
+            byte[] bytes = (kind + "\0" + id + "\0" + name + (rates == null ? "" : "\0" + rates) + (discounts == null ? "" : "\0" + discounts) + (dayRates == null ? "" : "\0" + dayRates)).getBytes(StandardCharsets.UTF_8);
+            return new Item(id, name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), rates, discounts, dayRates);
         } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     private String name(String name) {
@@ -50,7 +51,8 @@ public class VehicleCatalogService {
         actor.require("ADMIN");
         var rates = CATEGORIES.equals(kind) ? repository.surcharges() : java.util.Map.<String, SurchargeRates>of();
         var discounts = CATEGORIES.equals(kind) ? repository.discounts() : java.util.Map.<String, LongRentalDiscounts>of();
-        return repository.list(kind).stream().map(row -> view(kind, row.id(), row.name(), rates.get(row.id()), discounts.get(row.id()))).toList();
+        var dayRates = CATEGORIES.equals(kind) ? repository.dayRates() : java.util.Map.<String, DayRates>of();
+        return repository.list(kind).stream().map(row -> view(kind, row.id(), row.name(), rates.get(row.id()), discounts.get(row.id()), dayRates.get(row.id()))).toList();
     }
     @Transactional
     public Item create(Actor actor, String kind, String input) {
@@ -99,6 +101,21 @@ public class VehicleCatalogService {
         repository.updateDiscounts(id, list);
         return view(CATEGORIES, row.id(), row.name());
     }
+    /** PRICE-2: for bookings made from now on; bookings already made keep the percents they were made with. */
+    @Transactional
+    public Item updateDayRates(Actor actor, String id, java.math.BigDecimal weekend, java.math.BigDecimal holiday, String expectedRevision) {
+        actor.require("ADMIN");
+        var rates = DayRates.of(weekend, holiday);
+        if (expectedRevision == null || !expectedRevision.matches("[a-f0-9]{64}"))
+            throw DomainException.bad("expectedRevision không hợp lệ.");
+        var row = repository.lock(CATEGORIES, id).orElseThrow(DomainException::missing);
+        if (!view(CATEGORIES, row.id(), row.name()).revision().equals(expectedRevision))
+            throw DomainException.conflict("Danh mục đã thay đổi. Vui lòng tải lại.");
+        repository.updateDayRates(id, rates);
+        return view(CATEGORIES, row.id(), row.name());
+    }
+    public DayRates dayRates(String categoryId) { return repository.dayRates(categoryId); }
+    public java.util.Map<String, DayRates> dayRates() { return repository.dayRates(); }
     public LongRentalDiscounts discounts(String categoryId) { return repository.discounts(categoryId); }
     public java.util.Map<String, LongRentalDiscounts> discounts() { return repository.discounts(); }
     public SurchargeRates surcharges(String categoryId) { return repository.surcharges(categoryId); }

@@ -155,6 +155,8 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        LongRental longRental,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       RentalPrice.View dayPrices,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        ChildSeats childSeats,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        SecondDriver.View secondDriver) {}
@@ -171,7 +173,7 @@ public class BookingService {
     public record LongRental(int percent, long amount, LongRentalDiscounts discounts) {
         static LongRental of(Booking b) {
             var list = LongRentalDiscounts.read(b.longRentalDiscounts);
-            return list == null ? null : new LongRental(b.discountPercent, RentalTerms.rent(b.dailyPrice, b.rentalDays) - b.rentalTotal, list);
+            return list == null ? null : new LongRental(b.discountPercent, RentalPrice.of(b).full() - b.rentalTotal, list);
         }
     }
 
@@ -223,7 +225,7 @@ public class BookingService {
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), shared(returnPolicies.assessment(b.returnAssessment)), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
-            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b), ChildSeats.of(b), SecondDriver.view(b)
+            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b), RentalPrice.viewOf(b), ChildSeats.of(b), SecondDriver.view(b)
         );
     }
 
@@ -435,7 +437,11 @@ public class BookingService {
         var discounts = vehicles.longRentalDiscounts(v);
         b.longRentalDiscounts = LongRentalDiscounts.save(discounts);
         b.discountPercent = LongRentalDiscounts.percent(discounts, b.rentalDays);
-        b.rentalTotal = RentalTerms.rent(b.dailyPrice, b.rentalDays, b.discountPercent);
+        var rates = vehicles.dayRates(v);
+        if (rates != null) { b.weekendPercent = rates.weekend(); b.holidayPercent = rates.holiday(); }
+        var price = RentalPrice.of(b.dailyPrice, b.startAt.atZone(RentalTerms.VIETNAM).toLocalDate(), b.rentalDays, rates, b.discountPercent);
+        b.raisedDays = price.save();
+        b.rentalTotal = price.rent();
         b.total = RentalTerms.total(b.rentalTotal, b.oneWayFee);
         if (calendar) {
             b.pickupTime = AppointmentPolicy.pickupSlot(i.pickupTime(), i.pickupDate(), now);

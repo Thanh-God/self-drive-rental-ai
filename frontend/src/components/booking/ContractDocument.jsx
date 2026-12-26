@@ -122,6 +122,7 @@ export default function ContractDocument({ doc, formatDate, licenseCopy = null, 
       <Section title="Giá thuê và thanh toán">
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           {doc.dailyPrice ? <Row label="Giá thuê một ngày">{money(doc.dailyPrice)}</Row> : null}
+          {doc.dayPrices?.surcharge ? <Row label="Tiền thuê theo ngày">{doc.dayPrices.groups.map((group) => <span key={group.label} className="block">{group.label}: {group.days} ngày × {money(group.dailyPrice)} = {money(group.amount)}</span>)}</Row> : null}
           {doc.rentalDiscount ? <Row label="Giảm thuê dài ngày">{doc.rentalDiscount.percent}%, bớt {money(doc.rentalDiscount.amount)}</Row> : null}
           <Row label={doc.rentalDiscount ? "Tiền thuê xe sau giảm" : "Tiền thuê xe"}>{money(doc.rentalTotal)}</Row>
           {Number(doc.oneWayFee) > 0 ? <Row label="Phí trả khác chi nhánh">{money(doc.oneWayFee)}</Row> : null}

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { money } from "../common/PageKit";
 import { CarPhoto } from "../common/PageTransition";
 import { discountPercent } from "../../utils/longRental";
+import { ratesText } from "../../utils/dayRates";
 import { getVehicleMedia } from "../../assets/images/vehicles";
 
 /** `bare` leaves out the "Ảnh minh họa" tag where the page already says so. */
@@ -65,6 +66,7 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
         <div className="vehicle-card-caption">
           <Heading><Link to={to} state={state}>{vehicle.name}</Link></Heading>
           <p><strong>{money(vehicle.price)}</strong> một ngày</p>
+          {vehicle.tripTotal == null && ratesText(vehicle.dayRates) ? <p>{ratesText(vehicle.dayRates)}</p> : null}
         </div>
       </div>
       <ul className="vehicle-card-facts">
@@ -78,7 +80,7 @@ export default function VehicleCard({ vehicle, search = "", rentalDays = 0, comp
         <li className={vehicle.status === "ACTIVE" ? "" : "is-stopped"}>{statusLabel[vehicle.status] || "Tạm ngưng"}</li>
       </ul>
       {total != null ? (
-        <p className="vehicle-card-total">{vehicle.tripTotal != null ? "Tổng chuyến" : "Ước tính"}: {money(total)} ({totalDays} ngày{discount ? `, đã giảm ${discount}%` : ""})</p>
+        <p className="vehicle-card-total">{vehicle.tripTotal != null ? "Tổng chuyến" : "Ước tính"}: {money(total)} ({totalDays} ngày{vehicle.tripRaised ? ", có ngày cuối tuần hoặc lễ" : ""}{discount ? `, đã giảm ${discount}%` : ""})</p>
       ) : null}
       <div className="vehicle-card-foot">
         {compareControl ? <div className="vehicle-card-actions">{compareControl}</div> : null}

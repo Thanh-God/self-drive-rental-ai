@@ -25,6 +25,10 @@ public class Booking {
     /** PRICE-1 (V34): discount list of the day the booking was made (LongRentalDiscounts.save), null for older ones, and the percent in rentalTotal. */
     public String longRentalDiscounts;
     public int discountPercent;
+    /** PRICE-2 (V37): weekend and holiday percents of the day the booking was made, null for older ones, and its days that cost more (RentalPrice.save). */
+    public Integer weekendPercent;
+    public Integer holidayPercent;
+    @Column(columnDefinition = "TEXT") public String raisedDays;
     /** CHILD-1 (V35): free child seats with a harness and booster cushions to give with the car. */
     public int childSeats;
     public int boosterSeats;

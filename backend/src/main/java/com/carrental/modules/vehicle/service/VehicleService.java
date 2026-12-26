@@ -25,26 +25,27 @@ import org.springframework.dao.DataIntegrityViolationException;
      this.clock = clock; this.amenityLinks = amenityLinks; this.imageLinks = imageLinks; this.json = json;
  }
  public record View(String id, String name, String plate, String brandId, String categoryId, String homeBranchId, String currentBranchId, int seats, String transmission, long dailyPrice, String status, String description, long version, List<VehicleAmenityService.AmenityView> amenities, List<VehicleImageService.ImageView> images, Instant createdAt,
-     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) LongRentalDiscounts longRentalDiscounts) {
+     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) LongRentalDiscounts longRentalDiscounts,
+     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) DayRates dayRates) {
      public View(String id, String name, String plate, String brandId, String categoryId, String homeBranchId, String currentBranchId, int seats, String transmission, long dailyPrice, String status, String description, long version, List<VehicleAmenityService.AmenityView> amenities, List<VehicleImageService.ImageView> images, Instant createdAt) {
-         this(id, name, plate, brandId, categoryId, homeBranchId, currentBranchId, seats, transmission, dailyPrice, status, description, version, amenities, images, createdAt, null);
+         this(id, name, plate, brandId, categoryId, homeBranchId, currentBranchId, seats, transmission, dailyPrice, status, description, version, amenities, images, createdAt, null, null);
      }
  }
  public View view(Vehicle v) {
      List<VehicleAmenityService.AmenityView> amenities = amenityService.getAmenities(v.id).amenities();
      List<VehicleImageService.ImageView> images = imageService.getImages(v.id).images();
-     return new View(v.id, v.name, v.plate, v.brandId, v.categoryId, v.homeBranchId, v.currentBranchId, v.seats, v.transmission, v.dailyPrice, v.status, v.description, v.version, amenities, images, v.createdAt, catalogService.discounts(v.categoryId));
+     return new View(v.id, v.name, v.plate, v.brandId, v.categoryId, v.homeBranchId, v.currentBranchId, v.seats, v.transmission, v.dailyPrice, v.status, v.description, v.version, amenities, images, v.createdAt, catalogService.discounts(v.categoryId), catalogService.dayRates(v.categoryId));
  }
  public List<View> list() {
      List<Vehicle> vehicles = repo.findAll(Sort.by(Sort.Direction.DESC, "createdAt", "id"));
      List<String> vehicleIds = vehicles.stream().map(v -> v.id).toList();
      Map<String, List<VehicleAmenityService.AmenityView>> amenityMap = vehicleIds.isEmpty() ? Map.of() : amenityService.getAmenitiesBulk(vehicleIds);
      Map<String, List<VehicleImageService.ImageView>> imageMap = vehicleIds.isEmpty() ? Map.of() : imageService.getImagesBulk(vehicleIds);
-     var discounts = catalogService.discounts();
+     var discounts = catalogService.discounts(); var rates = catalogService.dayRates();
      return vehicles.stream().map(v -> {
          List<VehicleAmenityService.AmenityView> amenities = amenityMap.getOrDefault(v.id, List.of());
          List<VehicleImageService.ImageView> images = imageMap.getOrDefault(v.id, List.of());
-         return new View(v.id, v.name, v.plate, v.brandId, v.categoryId, v.homeBranchId, v.currentBranchId, v.seats, v.transmission, v.dailyPrice, v.status, v.description, v.version, amenities, images, v.createdAt, discounts.get(v.categoryId));
+         return new View(v.id, v.name, v.plate, v.brandId, v.categoryId, v.homeBranchId, v.currentBranchId, v.seats, v.transmission, v.dailyPrice, v.status, v.description, v.version, amenities, images, v.createdAt, discounts.get(v.categoryId), rates.get(v.categoryId));
      }).toList();
  }
  /** NV5c: every car, by name (callers filter). */
@@ -60,6 +61,8 @@ import org.springframework.dao.DataIntegrityViolationException;
  public SurchargeRates surcharges(Vehicle v) { return catalogService.surcharges(v.categoryId); }
  /** PRICE-1: long-rental discounts of the car's category, or null. */
  public LongRentalDiscounts longRentalDiscounts(Vehicle v) { return catalogService.discounts(v.categoryId); }
+ /** PRICE-2: weekend and holiday percents of the car's category, or null. */
+ public DayRates dayRates(Vehicle v) { return catalogService.dayRates(v.categoryId); }
  public VehicleCatalogService.PublicCatalog catalog() { return catalogService.publicCatalog(); }
  @Transactional public View create(Actor a, View input) {
      a.require("ADMIN"); branches.active(input.homeBranchId());

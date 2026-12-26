@@ -28,7 +28,10 @@ public class VehicleSearchService {
                         LocalDate pickupDate, LocalDate returnDate) {
         public Input(Instant startAt,Instant endAt,String pickupBranchId,String returnBranchId,Long budget,Integer seats,String transmission,String brand,String category,String q){this(startAt,endAt,pickupBranchId,returnBranchId,budget,seats,transmission,brand,category,q,null,null);}
     }
-    public record Item(VehicleService.View vehicle, int rentalDays, long rentalTotal, long oneWayFee, long total) {}
+    public record Item(VehicleService.View vehicle, int rentalDays, long rentalTotal, long oneWayFee, long total,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) RentalPrice.View dayPrices) {
+        public Item(VehicleService.View vehicle, int rentalDays, long rentalTotal, long oneWayFee, long total) { this(vehicle, rentalDays, rentalTotal, oneWayFee, total, null); }
+    }
     public record Result(Instant checkedAt, Instant startAt, Instant endAt, String pickupBranchId, String returnBranchId,
                          int rentalDays, List<Item> items) {}
 
@@ -81,7 +84,9 @@ public class VehicleSearchService {
         }
         List<Item> items = new ArrayList<>();
         for (var vehicle : candidates) {
-            long rent = RentalTerms.rent(vehicle.dailyPrice(), days, com.carrental.modules.vehicle.service.LongRentalDiscounts.percent(vehicle.longRentalDiscounts(), days));
+            var price = RentalPrice.of(vehicle.dailyPrice(), start.atZone(RentalTerms.VIETNAM).toLocalDate(), days, vehicle.dayRates(),
+                com.carrental.modules.vehicle.service.LongRentalDiscounts.percent(vehicle.longRentalDiscounts(), days));
+            long rent = price.rent();
             long total = RentalTerms.total(rent, fee);
             if (input.budget() != null && total > input.budget()) continue;
             var slots = new ArrayList<>(schedules.getOrDefault(vehicle.id(), List.of()));
@@ -89,7 +94,7 @@ public class VehicleSearchService {
                     "PENDING", calendar ? period.holdUntil() : RentalTerms.holdUntil(start, now)));
             try {
                 SchedulePolicy.validate(vehicle.currentBranchId(), slots, now);
-                items.add(new Item(vehicle, days, rent, fee, total));
+                items.add(new Item(vehicle, days, rent, fee, total, price.view(vehicle.dayRates())));
             } catch (DomainException error) {
                 if (error.status != HttpStatus.CONFLICT) throw error;
             }

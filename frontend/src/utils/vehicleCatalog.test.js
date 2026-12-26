@@ -264,6 +264,16 @@ test("surcharge prices of a category: wrong amounts stay on the page, blank is s
  await act(async()=>rejectWithStatus(put,409,{message:"Danh mục đã thay đổi"}));assert.match(section.textContent,/Danh mục đã thay đổi/);assert.equal(fuel.value,"140000");await unmount();
 });
 
+test("weekend and holiday percents of a category allow up to 100 and go to their own address",async()=>{
+ const {container,unmount}=await renderCatalog(undefined,[{id:"sedan",name:"Sedan",revision:"b".repeat(64),dayRates:{weekend:10}}]);const section=container.querySelector('section[aria-label="Giá cuối tuần, ngày lễ"]');
+ assert.match(section.textContent,/Thứ Bảy, Chủ nhật: \+10%; Ngày lễ: không cộng/);
+ await act(async()=>section.querySelector('button[aria-label="Sửa giá cuối tuần, ngày lễ Sedan"]').click());
+ const form=section.querySelector("form"),[weekend,holiday]=form.querySelectorAll("input");const submit=()=>act(async()=>form.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true})));
+ await act(async()=>changeValue(holiday,"101"));await submit();assert.equal(requests.filter(r=>r.config.method==="put").length,0);assert.match(section.textContent,/từ 1 đến 100 phần trăm/);
+ await act(async()=>changeValue(holiday,"100"));await act(async()=>changeValue(weekend,""));await submit();
+ const put=takeRequest("/admin/vehicle-categories/sedan/day-rates");assert.deepEqual(JSON.parse(put.config.data),{weekend:null,holiday:100,expectedRevision:"b".repeat(64)});
+ await unmount();
+});
 test("long-rental discounts of a category use the same form: wrong percents stay on the page, blank is sent as no discount",async()=>{
  const {container,unmount}=await renderCatalog(undefined,[{id:"sedan",name:"Sedan",revision:"b".repeat(64),discounts:{days7:5,days14:10}}]);const section=container.querySelector('section[aria-label="Giảm thuê dài ngày"]');
  assert.match(section.textContent,/Từ 7 ngày: 5%; Từ 14 ngày: 10%; Từ 30 ngày: không giảm/);

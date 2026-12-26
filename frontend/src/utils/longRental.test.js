@@ -23,7 +23,7 @@ test("the hint appears only one or two days before a better step", () => {
 test("the list reads as words, and only whole percents from 1 to 50 are accepted", () => {
   assert.equal(discountSummary({ days7: 5, days30: 15 }), "từ 7 ngày giảm 5%, từ 30 ngày giảm 15%");
   assert.equal(discountSummary(null), "");
-  assert.deepEqual(["", " ", "5", "50", "0", "51", "1.5", "-1", "abc"].map(percentInput), [null, null, 5, 50, undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(["", " ", "5", "50", "0", "51", "1.5", "-1", "abc"].map((text) => percentInput(text)), [null, null, 5, 50, undefined, undefined, undefined, undefined, undefined]);
 });
 test("the invoice shows the full rent and the discount as two lines that add up to the stored amount", () => {
   const items = [{ name: "Tiền thuê xe", quantity: 7, unitPrice: 650000, amount: 4322500 }, { name: "Phí tuyến nhận/trả", quantity: 1, unitPrice: 0, amount: 0 }];

@@ -12,11 +12,13 @@ export function invoiceSummary(doc) {
   };
 }
 
-/** Rent is stored after the long-rental discount. The page shows the full rent and what was taken off as two lines. */
+/** Rent is stored as one line after weekend and holiday prices and the long-rental discount. The page shows its days by price and what was taken off. */
 export function invoiceRows(doc) {
   const { percent, amount } = doc.rentalDiscount || {};
-  return doc.items.flatMap((item, index) => !percent || index !== doc.items.findIndex((row) => row.name === "Tiền thuê xe") ? [item] : [
-    { ...item, amount: item.amount + amount },
-    { name: `Giảm thuê dài ngày ${percent}%`, amount, discount: true },
+  const groups = doc.dayPrices?.surcharge ? doc.dayPrices.groups : null;
+  return doc.items.flatMap((item, index) => (!percent && !groups) || index !== doc.items.findIndex((row) => row.name === "Tiền thuê xe") ? [item] : [
+    ...(groups ? groups.map((group) => ({ name: `${item.name}, ${group.label}`, quantity: group.days, unitPrice: group.dailyPrice, amount: group.amount }))
+      : [{ ...item, amount: item.amount + amount }]),
+    ...(percent ? [{ name: `Giảm thuê dài ngày ${percent}%`, amount, discount: true }] : []),
   ]);
 }

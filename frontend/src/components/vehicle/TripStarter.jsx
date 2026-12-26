@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Field, money } from "../common/PageKit";
 import { NextDiscount } from "../booking/LongRental";
+import { useApiData } from "../../hooks/useApiData";
 import { discountPercent, estimateRent } from "../../utils/longRental";
+import { raisedDays, raisedText } from "../../utils/dayRates";
 import { searchParams, searchSuffix, tripErrors } from "../../utils/vehicleSearch";
 
 /** Dates and branches chosen on the vehicle page. Only a rough price here; the quote page checks schedule, route and price. */
@@ -22,6 +24,9 @@ export default function TripStarter({ vehicle, params, branches, children }) {
   const datesReady = Boolean(trip.start && trip.end && !errors.start && !errors.end);
   const days = datesReady ? Math.round((Date.parse(trip.end) - Date.parse(trip.start)) / 86400000) : 0;
   const discount = discountPercent(vehicle.longRentalDiscounts, days);
+  const calendar = useApiData("/vehicles/holidays", Boolean(vehicle.dayRates?.holiday));
+  const raised = (count) => raisedDays(vehicle.price, trip.start, count, vehicle.dayRates, calendar.data?.days);
+  const included = raisedText(raised(days));
   // An untouched trip is passed on exactly as it came. Half a trip would only show an error on the quote page.
   const next = touched ? searchParams(params, datesReady ? trip : { ...trip, start: "", end: "" }) : params;
   const branchField = (key, label, empty) => (
@@ -45,14 +50,14 @@ export default function TripStarter({ vehicle, params, branches, children }) {
           </div>
           {errors.start || errors.end ? <p role="alert" className="field-error">{errors.start || errors.end}</p> : null}
           <p className="trip-estimate" aria-live="polite">
-            <span>{days ? `Tạm tính ${days} ngày${discount ? `, đã giảm ${discount}%` : ""}` : "Giá một ngày"}</span>
-            <strong key={days} className={days ? "price-swap" : undefined}>{money(estimateRent(vehicle.price, days || 1, vehicle.longRentalDiscounts))}</strong>
+            <span>{days ? `Tạm tính ${days} ngày${included ? `, có ${included}` : ""}${discount ? `, đã giảm ${discount}%` : ""}` : "Giá một ngày"}</span>
+            <strong key={days} className={days ? "price-swap" : undefined}>{money(estimateRent(vehicle.price, days || 1, vehicle.longRentalDiscounts, raised(days).amount))}</strong>
           </p>
-          <NextDiscount discounts={vehicle.longRentalDiscounts} days={days} daily={vehicle.price} />
+          <NextDiscount discounts={vehicle.longRentalDiscounts} days={days} daily={vehicle.price} raisedFor={(count) => raised(count).amount} />
           <Link className="btn" to={`/user/bookings/new?vehicleId=${encodeURIComponent(vehicle.id)}${searchSuffix(next).replace(/^\?/, "&")}`}>
             Kiểm tra giá &amp; lịch
           </Link>
-          <small>Chưa gồm phí trả xe khác nơi nhận. Báo giá sẽ kiểm tra lịch xe, tuyến chi nhánh và giá hiện tại.</small>
+          <small>{calendar.error ? "Chưa tải được lịch lễ nên giá này chưa gồm mức cộng ngày lễ. " : ""}Chưa gồm phí trả xe khác nơi nhận. Báo giá sẽ kiểm tra lịch xe, tuyến chi nhánh và giá hiện tại.</small>
         </>
       ) : (
         <p>{vehicle.status === "MAINTENANCE" ? "Xe đang bảo trì" : "Xe đang tạm ngưng"} nên chưa nhận đặt. Hãy chọn xe khác trong danh sách.</p>

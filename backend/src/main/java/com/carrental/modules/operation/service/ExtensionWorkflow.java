@@ -44,7 +44,7 @@ public class ExtensionWorkflow {
         var applied = extensions.pay(staff, id, requestId, input);
         var view = bookings.view(applied.booking());
         contracts.extend(view, "Theo yêu cầu của Bên thuê, ngày trả đổi từ " + DAY.format(applied.from()) + " sang " + DAY.format(applied.to())
-            + ": thêm " + applied.extraDays() + " ngày theo giá ngày đã chốt" + (applied.booking().discountPercent > 0 ? ", giảm " + applied.booking().discountPercent + "% thuê dài ngày, " : ", ") + ContractTerms.vnd(applied.amount())
+            + ": thêm " + applied.extraDays() + " ngày theo giá ngày đã chốt" + (applied.booking().weekendPercent != null || applied.booking().holidayPercent != null ? ", mức cộng cuối tuần, ngày lễ của đơn" : "") + (applied.booking().discountPercent > 0 ? ", giảm " + applied.booking().discountPercent + "% thuê dài ngày, " : ", ") + ContractTerms.vnd(applied.amount())
             + " đã được chi nhánh trả ghi nhận. Chi nhánh trả và các điều khoản khác giữ nguyên.", applied.agreedAt());
         return view;
     }

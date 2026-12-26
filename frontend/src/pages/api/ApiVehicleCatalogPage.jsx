@@ -9,7 +9,7 @@ import { STEPS, percentInput } from "../../utils/longRental";
 
 const groups = [["vehicle-brands", "Hãng xe"], ["vehicle-categories", "Loại xe"], ["amenities", "Tiện nghi"]];
 
-/** RENT-5, PRICE-1: the two lists of numbers a vehicle category has. Bookings already made keep theirs. */
+/** RENT-5, PRICE-1, PRICE-2: the lists of numbers a vehicle category has. Bookings already made keep theirs. */
 const LISTS = {
   surcharges: {
     title: "Phụ phí khi trả xe", note: "Áp dụng cho đơn đặt từ lúc lưu; đơn đã đặt giữ giá cũ. Để trống thì không thu mục đó.",
@@ -20,6 +20,11 @@ const LISTS = {
     title: "Giảm thuê dài ngày", note: "Áp dụng cho đơn đặt từ lúc lưu; đơn đã đặt giữ mức cũ. Để trống thì không giảm ở mốc đó.",
     fields: STEPS.map(([key, days]) => [key, `Từ ${days} ngày`, `Từ ${days} ngày (%)`]), parse: percentInput, show: (value) => value ? `${value}%` : "không giảm",
     invalid: "Mức giảm phải là số nguyên từ 1 đến 50 phần trăm; để trống nếu không giảm.", item: "Giảm thuê dài ngày", edit: "Sửa mức giảm", save: "Lưu mức giảm", cancel: "Hủy sửa mức giảm", saved: "mức giảm",
+  },
+  dayRates: {
+    path: "day-rates", title: "Giá cuối tuần, ngày lễ", note: "Cộng thêm vào giá ngày. Ngày lễ rơi vào cuối tuần tính mức cao hơn, không cộng dồn. Áp dụng cho đơn đặt từ lúc lưu; đơn đã đặt giữ mức cũ. Để trống thì không cộng.",
+    fields: [["weekend", "Thứ Bảy, Chủ nhật", "Thứ Bảy, Chủ nhật (%)"], ["holiday", "Ngày lễ", "Ngày lễ (%)"]], parse: (value) => percentInput(value, 100), show: (value) => value ? `+${value}%` : "không cộng",
+    invalid: "Mức cộng phải là số nguyên từ 1 đến 100 phần trăm; để trống nếu không cộng.", item: "Giá cuối tuần, ngày lễ", edit: "Sửa mức cộng", save: "Lưu mức cộng", cancel: "Hủy sửa mức cộng", saved: "mức cộng",
   },
 };
 function CategoryNumbers({ request, list }) {
@@ -42,7 +47,7 @@ function CategoryNumbers({ request, list }) {
     pending.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
-      await apiClient.put(`/admin/vehicle-categories/${encodeURIComponent(editing.id)}/${list}`, { ...prices, expectedRevision: editing.revision });
+      await apiClient.put(`/admin/vehicle-categories/${encodeURIComponent(editing.id)}/${text.path || list}`, { ...prices, expectedRevision: editing.revision });
       setNotice(`Đã lưu ${text.saved} cho loại xe “${editing.name}”.`); setEditing(null); request.reload();
     } catch (failure) { setError(getErrorMessage(failure, `Không thể lưu ${text.saved}.`)); }
     finally { pending.current = false; setBusy(false); }
@@ -63,6 +68,16 @@ function CategoryNumbers({ request, list }) {
         </div>}
       </li>)}</ul>}
   </section>;
+}
+
+/** Which years have holidays, so Admin knows where the holiday percent applies. */
+function HolidayYears() {
+  const { data } = useApiData("/vehicles/holidays");
+  if (!Array.isArray(data?.days)) return null;
+  const next = [];
+  for (const { date, name } of data.days) if (next.at(-1)?.name !== name) next.push({ name, date });
+  return <div className="space-y-2 text-sm"><p>Đã có lịch lễ năm {data.years.join(", ")}. Ngày thuê ở năm khác không cộng mức ngày lễ.</p>
+    {next.length ? <p className="text-muted">Sắp tới: {next.slice(0, 4).map((item) => `${item.name} (từ ${item.date.split("-").reverse().join("/")})`).join("; ")}.</p> : null}</div>;
 }
 
 function CatalogGroup({ kind, title }) {
@@ -110,7 +125,7 @@ function CatalogGroup({ kind, title }) {
         {editing && <button type="button" className="btn-secondary" disabled={busy} onClick={() => { setEditing(null); request.reload(); }}>Tải lại bản mới</button>}
       </form>
     </>}
-    {kind === "vehicle-categories" && <><CategoryNumbers request={request} list="surcharges" /><CategoryNumbers request={request} list="discounts" /></>}
+    {kind === "vehicle-categories" && <><CategoryNumbers request={request} list="surcharges" /><CategoryNumbers request={request} list="discounts" /><CategoryNumbers request={request} list="dayRates" /><HolidayYears /></>}
   </section>;
 }
 export default function ApiVehicleCatalogPage() {

@@ -19,8 +19,8 @@ class KnowledgeBaseTest {
     @Test
     void approvedFileLoadsEveryGroupAThroughHWithSampleHotline() {
         var kb = new KnowledgeBase(json);
-        assertEquals("2026-12-25-v17", kb.version());
-        assertEquals("2026-12-25", kb.approvedOn().toString());
+        assertEquals("2026-12-26-v18", kb.version());
+        assertEquals("2026-12-26", kb.approvedOn().toString());
         assertEquals(43, kb.entries().size());
         Map<String, Long> perGroup = kb.entries().stream()
             .collect(Collectors.groupingBy(KnowledgeBase.Entry::group, TreeMap::new, Collectors.counting()));

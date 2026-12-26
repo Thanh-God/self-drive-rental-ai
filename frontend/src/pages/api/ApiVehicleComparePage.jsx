@@ -4,6 +4,7 @@ import { useApiData } from "../../hooks/useApiData";
 import { Page, Notice, money, dateTime } from "../../components/common/PageKit";
 import { VehicleVisual } from "../../components/vehicle/VehicleCard";
 import { normalizeVehicle } from "./ApiScreens";
+import { rentFormula } from "../../utils/dayRates";
 import { discountPercent } from "../../utils/longRental";
 import { compareSelection } from "../../utils/vehicleCompare";
 import { searchParams, searchSuffix, tripSearch } from "../../utils/vehicleSearch";
@@ -31,7 +32,7 @@ function CompareColumn({ id, catalog, branches, search, trip, pricing, budget, o
         <h3 className="font-semibold">Tổng giá chuyến</h3>
         {trip.error ? <Notice error>{trip.error}</Notice> : pricing.loading ? <p role="status">Đang kiểm tra giá và lịch…</p> : pricing.error ? <p>Chưa lấy được tổng giá và lịch.</p> : !price ? <p role="status">Không còn phù hợp lịch/tuyến đã chọn. Hãy đổi chuyến hoặc kiểm tra lại.</p> : <>
           <p className="my-2 text-xl font-bold" data-trip-total={price.total}>{money(price.total)}</p>
-          <p className="text-sm">{price.rentalDays} ngày thuê · Tiền thuê {money(price.rentalTotal)}{discountPercent(price.vehicle.longRentalDiscounts, price.rentalDays) ? ` (đã giảm ${discountPercent(price.vehicle.longRentalDiscounts, price.rentalDays)}%)` : ""} · Phí tuyến {money(price.oneWayFee)}</p>
+          <p className="text-sm">{price.dayPrices?.surcharge ? rentFormula(price, money) : `${price.rentalDays} ngày thuê`} · Tiền thuê {money(price.rentalTotal)}{discountPercent(price.vehicle.longRentalDiscounts, price.rentalDays) ? ` (đã giảm ${discountPercent(price.vehicle.longRentalDiscounts, price.rentalDays)}%)` : ""} · Phí tuyến {money(price.oneWayFee)}</p>
           {budget != null && price.total > budget ? <p className="mt-2 text-sm text-red-700">Vượt ngân sách đã chọn</p> : null}
         </>}
       </section> : <p className="mt-4 text-sm">Chọn thời gian và điểm nhận/trả để so sánh tổng giá chuyến.</p>}

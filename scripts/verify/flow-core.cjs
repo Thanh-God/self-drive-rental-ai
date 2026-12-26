@@ -73,7 +73,7 @@ run('core', async browser => {
   await user.reload(); await second(user).getByText('Cần khai lại: Ảnh mờ').waitFor(); await second(user).getByRole('button', { name: 'Khai lại' }).click(); driver = await declare();
   await driver.getByRole('button', { name: 'Gửi chi nhánh duyệt' }).click(); await second(user).getByText('chờ duyệt ảnh', { exact: true }).waitFor();
   verdict = await answer('APPROVED', 'Ảnh rõ'); await verdict.getByRole('button', { name: 'Lưu kết quả' }).click(); await verdict.waitFor({ state: 'detached' });
-  form = await actOn(s, 'IN_PROGRESS'); check('thêm người lái thì phải đồng ý hợp đồng mới trước khi giao xe', await form.locator('button.btn').isDisabled(), true);
+  form = await actOn(s, 'IN_PROGRESS'); await staff.getByText(/Chưa giao xe được: khách chưa bấm Đồng ý hợp đồng/).waitFor(); check('thêm người lái thì phải đồng ý hợp đồng mới trước khi giao xe', await form.locator('button.btn').isDisabled(), true);
   await acceptContract(s, id); check('hợp đồng mới có tên người lái thứ hai', (await user.getByTestId('contract-document').innerText()).includes('chỉ bạn và người lái thứ hai Trần Thị Lái Hai được lái'), true); await shot(user, 'hop-dong-hai-nguoi-lai');
   await user.goto(`${web}/user/bookings/${id}`); await second(user).getByText('đã duyệt', { exact: true }).waitFor(); await shot(user, 'nguoi-lai-thu-hai-da-duyet');
   await staff.reload(); await staff.getByText('Ghế trẻ em', { exact: true }).waitFor(); await actOn(s, 'IN_PROGRESS'); await staff.getByText(/Người lái thứ hai Trần Thị Lái Hai có mặt/).waitFor(); await staff.getByText(/Đã giao ghế trẻ em: 1 ghế có đai, 1 đệm nâng/).waitFor(); await shot(staff, 'giao-xe-co-ghe');

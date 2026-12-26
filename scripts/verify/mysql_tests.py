@@ -36,6 +36,7 @@ GROUPS = [
     ("ExtensionHttpTest", {}),
     ("ChildSeatHttpTest", {}),
     ("SecondDriverHttpTest", {}),
+    ("WeekendHolidayPriceHttpTest", {}),
     ("OperationalReportMySqlTest", {}),
     ("ItineraryStorageIntegrationTest", {}),
     ("LocationPilotImporterMySqlTest", {}),

@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-25-v17",
-  "approvedOn": "2026-12-25",
+  "version": "2026-12-26-v18",
+  "approvedOn": "2026-12-26",
   "answersUnchangedSince": "2026-11-11-v1",
   "answerChanges": [
     {
@@ -47,6 +47,15 @@
       "version": "2026-12-25-v17",
       "entries": ["K-B02", "K-D05", "K-D06"],
       "reason": "Chủ dự án duyệt 25/12/2026: thuê dài ngày được giảm theo loại xe, ngày gia hạn giữ mức giảm của đơn. K-D05 nêu lại đúng chính sách trả muộn đang áp dụng (110% giá ngày, kể cả đơn một chiều)."
+    },
+    {
+      "version": "2026-12-26-v18",
+      "entries": [
+        "K-B02",
+        "K-D05",
+        "K-D06"
+      ],
+      "reason": "Chủ dự án duyệt 26/12/2026: ngày cuối tuần và ngày lễ có mức cộng theo loại xe; trả muộn không cộng, ngày gia hạn theo mức của đơn."
     }
   ],
   "hotline": {
@@ -165,7 +174,7 @@
         "Tiền thuê xe tính ra sao?",
         "Cách tính giá thuê theo ngày?"
       ],
-      "answer": "Tính theo số ngày giữa ngày nhận và ngày trả theo lịch Việt Nam (ví dụ nhận 17/10, trả 21/10 là 4 ngày), nhân giá thuê theo ngày của xe, trừ phần giảm thuê dài ngày nếu loại xe có áp dụng (từ 7, 14 hoặc 30 ngày), cộng phí tuyến nếu nhận và trả ở hai chi nhánh khác nhau. Tiền tính bằng VND tròn đồng. Giá chính xác hiển thị ở bước báo giá.",
+      "answer": "Tính theo số ngày giữa ngày nhận và ngày trả theo lịch Việt Nam (ví dụ nhận 17/10, trả 21/10 là 4 ngày), nhân giá thuê theo ngày của xe. Loại xe có mức cộng thì Thứ Bảy, Chủ nhật và ngày lễ có giá cao hơn, trùng nhau tính mức cao hơn. Sau đó trừ phần giảm thuê dài ngày nếu loại xe có áp dụng (từ 7, 14 hoặc 30 ngày), cộng phí tuyến nếu nhận và trả ở hai chi nhánh khác nhau. Tiền tính bằng VND tròn đồng. Giá chính xác hiển thị ở bước báo giá.",
       "sources": [
         "decisions.md OP-03, quy tắc phí tuyến"
       ]
@@ -428,7 +437,7 @@
         "Trả xe sớm có được hoàn tiền không?",
         "Kết thúc chuyến sớm hơn lịch thì tiền thuê có giảm không?"
       ],
-      "answer": "KDrive đang thử nghiệm chính sách trả xe cho đơn theo ngày, kể cả đơn trả ở chi nhánh khác; nếu áp dụng, chính sách hiện trong báo giá và bạn xác nhận khi đặt. Theo chính sách này: trả sớm không tự giảm tiền và xe vẫn giữ lịch đến ngày trả đã đặt; trả muộn tính thêm theo số ngày (lịch Việt Nam) vượt quá ngày trả, mỗi ngày bằng 110% giá thuê/ngày đã lưu trong đơn, không áp dụng giảm thuê dài ngày.",
+      "answer": "KDrive đang thử nghiệm chính sách trả xe cho đơn theo ngày, kể cả đơn trả ở chi nhánh khác; nếu áp dụng, chính sách hiện trong báo giá và bạn xác nhận khi đặt. Cụ thể: trả sớm không tự giảm tiền và xe vẫn giữ lịch đến ngày trả đã đặt; trả muộn tính thêm theo số ngày (lịch Việt Nam) vượt quá ngày trả, mỗi ngày bằng 110% giá thuê/ngày đã lưu trong đơn, không cộng mức cuối tuần, ngày lễ, không áp dụng giảm thuê dài ngày.",
       "sources": [
         "return-policy.md"
       ]
@@ -447,7 +456,7 @@
         "Kéo dài thời gian thuê xe như thế nào?",
         "Muốn dời ngày nhận xe được không?"
       ],
-      "answer": "Khi đang thuê và chưa hết ngày trả, bạn mở đơn thuê và gửi yêu cầu ở mục \"Gia hạn thuê\". Các ngày thêm tính theo giá ngày đã chốt và mức giảm (nếu có) của đơn, không tính phạt trả muộn. Chi nhánh trả duyệt khi xe chưa có đơn kế tiếp và GPLX, giấy tờ xe còn hạn; ngày trả chỉ đổi sau khi chi nhánh ghi nhận đủ tiền gia hạn. Chưa nhận xe thì bạn tự dời ngày ở mục \"Dời ngày thuê\" khi đơn đã xác nhận, còn ít nhất 24 giờ và chưa trả phần còn lại, tối đa 2 lần.",
+      "answer": "Khi đang thuê và chưa hết ngày trả, bạn mở đơn thuê và gửi yêu cầu ở mục \"Gia hạn thuê\". Ngày thêm tính theo giá ngày đã chốt và mức cộng, mức giảm (nếu có) của đơn, không tính phạt trả muộn. Chi nhánh trả duyệt khi xe chưa có đơn kế tiếp và GPLX, giấy tờ xe còn hạn; ngày trả chỉ đổi sau khi chi nhánh ghi nhận đủ tiền gia hạn. Chưa nhận xe thì bạn tự dời ngày ở mục \"Dời ngày thuê\" khi đơn đã xác nhận, còn ít nhất 24 giờ và chưa trả phần còn lại, tối đa 2 lần.",
       "sources": [
         "Quyết định chủ dự án 25/12/2026 (NV8 gia hạn thuê, RENT-4 dời ngày)"
       ]

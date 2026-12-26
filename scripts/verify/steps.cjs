@@ -1,14 +1,14 @@
 // Steps several flows share, each done through the real screens.
-const { web, call, open, login, tokenOf } = require('./lib.cjs');
+const { web, call, open, tokenOf } = require('./lib.cjs');
 const tab = (page, name) => page.getByRole('tab', { name, exact: true }).click();
 const detail = (page, area, id) => page.goto(`${web}/${area}/bookings/${id}`);
 const picture = (page, extra = 0) => page.screenshot({ clip: { x: 0, y: 0, width: 320 + extra, height: 200 } });
 
 /** Signed-in customer and Đà Nẵng staff pages plus the tokens used to read results back. */
 async function start(browser) {
-  const user = await open(browser), staff = await open(browser);
-  await login(user, 'user'); await login(staff, 'dn');
+  // One sign-in per account: the app allows 30 in 15 minutes from one address, and the flows of a group share them. The form itself is used by account and by login().
   const [userToken, staffToken, otherStaff, adminToken] = await Promise.all(['user', 'dn', 'hn', 'admin'].map(tokenOf));
+  const user = await open(browser, userToken), staff = await open(browser, staffToken);
   const booking = async id => (await call(userToken, `/bookings/${id}`)).body.booking;
   const free = async (car, from, to, branch = 'dn') => (await call(null, `/vehicles/search?pickupDate=${from}&returnDate=${to}&pickupBranchId=${branch}&returnBranchId=${branch}`)).body.items.some(x => x.vehicle.id === car);
   return { user, staff, userToken, staffToken, otherStaff, adminToken, booking, free };

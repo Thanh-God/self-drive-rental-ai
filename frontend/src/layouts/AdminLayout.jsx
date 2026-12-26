@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import IncidentAlerts from "../components/booking/IncidentAlerts";
+import HolidayNotice from "../components/common/HolidayNotice";
 import Sidebar from "../components/common/Sidebar";
 import WorkspaceTopbar from "./WorkspaceTopbar";
 import { DEMO_MODE } from "../demo/config";
@@ -47,6 +48,7 @@ export default function AdminLayout() {
         <Sidebar id="admin-nav" title="Quản trị hệ thống" items={adminNav} className={`night ${open ? "is-open" : ""}`.trim()} />
         <main className="admin-main" data-workspace-scroll>
           {DEMO_MODE ? null : <IncidentAlerts area="admin" />}
+          {DEMO_MODE ? null : <HolidayNotice />}
           <Outlet />
         </main>
       </div>

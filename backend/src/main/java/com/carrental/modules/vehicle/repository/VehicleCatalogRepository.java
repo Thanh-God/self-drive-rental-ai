@@ -1,6 +1,7 @@
 package com.carrental.modules.vehicle.repository;
 
 import com.carrental.exception.DomainException;
+import com.carrental.modules.vehicle.service.DayRates;
 import com.carrental.modules.vehicle.service.LongRentalDiscounts;
 import com.carrental.modules.vehicle.service.SurchargeRates;
 import java.util.List;
@@ -62,6 +63,23 @@ public class VehicleCatalogRepository {
     }
     private static LongRentalDiscounts discounts(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new LongRentalDiscounts(rs.getObject("discount_7_days", Integer.class), rs.getObject("discount_14_days", Integer.class), rs.getObject("discount_30_days", Integer.class)).orNull();
+    }
+    private static final String RATES = "select id,weekend_percent,holiday_percent from vehicle_categories";
+    /** PRICE-2: weekend and holiday percents by category id; categories without any are left out. */
+    public java.util.Map<String, DayRates> dayRates() {
+        var result = new java.util.HashMap<String, DayRates>();
+        jdbc.query(RATES, rs -> { var rates = dayRates(rs); if (rates != null) result.put(rs.getString("id"), rates); });
+        return result;
+    }
+    public DayRates dayRates(String categoryId) {
+        var found = jdbc.query(RATES + " where id=?", (rs, index) -> Optional.ofNullable(dayRates(rs)), categoryId);
+        return found.isEmpty() ? null : found.getFirst().orElse(null);
+    }
+    public void updateDayRates(String categoryId, DayRates r) {
+        jdbc.update("update vehicle_categories set weekend_percent=?,holiday_percent=? where id=?", r.weekend(), r.holiday(), categoryId);
+    }
+    private static DayRates dayRates(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new DayRates(rs.getObject("weekend_percent", Integer.class), rs.getObject("holiday_percent", Integer.class)).orNull();
     }
     public void insert(String kind, String id, String name) {
         jdbc.update("insert into " + table(kind) + "(id,name) values (?,?)", id, name);

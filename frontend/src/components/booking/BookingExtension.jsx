@@ -4,6 +4,7 @@ import DateField from "../common/DateField";
 import { Field, Notice, dateTime, money } from "../common/PageKit";
 import { displayCalendarDate } from "../../utils/calendarDate";
 import { vietnamDay } from "../../utils/bookingQueue";
+import { rentFormula } from "../../utils/dayRates";
 import { getErrorMessage } from "../../utils/roles";
 
 /**
@@ -49,7 +50,7 @@ function RequestFacts({ request }) {
   return (
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div><dt className="text-slate-500">Ngày trả</dt><dd>{displayCalendarDate(request.previousReturnDate)} → <strong>{displayCalendarDate(request.newReturnDate)}</strong></dd></div>
-      <div><dt className="text-slate-500">Tiền gia hạn</dt><dd>{request.extraDays} ngày × {money(request.dailyPrice)}{request.discountPercent ? `, giảm ${request.discountPercent}%` : ""} = <strong>{money(request.amount)}</strong></dd></div>
+      <div><dt className="text-slate-500">Tiền gia hạn</dt><dd>{rentFormula({ ...request, rentalDays: request.extraDays }, money)}{request.discountPercent ? `, giảm ${request.discountPercent}%` : ""} = <strong>{money(request.amount)}</strong></dd></div>
       <div><dt className="text-slate-500">Gửi lúc</dt><dd>{dateTime(request.requestedAt)}</dd></div>
       {request.status === "APPROVED" ? <div><dt className="text-slate-500">Thanh toán trước</dt><dd>{dateTime(request.payBy)}</dd></div> : null}
       {request.closeReason ? <div className="sm:col-span-2"><dt className="text-slate-500">Lý do</dt><dd>{request.closeReason}</dd></div> : null}
@@ -70,7 +71,7 @@ function CustomerForm({ booking, onSaved }) {
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm">Bạn cần giữ xe thêm? Gửi yêu cầu trước khi hết ngày trả {displayCalendarDate(current)}. Các ngày thêm tính theo giá ngày{booking.longRental?.percent ? " và mức giảm" : ""} đã chốt trong đơn, không tính phạt trả muộn.</p>
+      <p className="text-sm">Bạn cần giữ xe thêm? Gửi yêu cầu trước khi hết ngày trả {displayCalendarDate(current)}. Các ngày thêm tính theo giá ngày{booking.dayPrices ? ", mức cộng cuối tuần, ngày lễ" : ""}{booking.longRental?.percent ? " và mức giảm" : ""} đã chốt trong đơn, không tính phạt trả muộn.</p>
       <form className="flex flex-wrap items-end gap-3" aria-label="Xem giá gia hạn" onSubmit={(event) => {
         event.preventDefault();
         if (date) run("quote", () => apiClient.get(`${path(booking.id)}/quote`, { params: { returnDate: date } }), setQuote);
@@ -81,7 +82,7 @@ function CustomerForm({ booking, onSaved }) {
       {quote?.problem ? <Notice error>Chưa gia hạn được đến ngày này: {quote.problem}</Notice> : null}
       {quote && !quote.problem ? (
         <div className="space-y-3 border-t pt-3">
-          <p>Thêm {quote.extraDays} ngày × {money(quote.dailyPrice)}{quote.discountPercent ? `, giảm ${quote.discountPercent}% như đơn` : ""} = <strong>{money(quote.amount)}</strong>. Tổng tiền thuê mới: {money(quote.newTotal)}.</p>
+          <p>Thêm {quote.dayPrices?.surcharge ? `${quote.extraDays} ngày. ` : ""}{rentFormula({ ...quote, rentalDays: quote.extraDays }, money)}{quote.discountPercent ? `, giảm ${quote.discountPercent}% như đơn` : ""} = <strong>{money(quote.amount)}</strong>. Tổng tiền thuê mới: {money(quote.newTotal)}.</p>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
             <span>Tôi đồng ý trả xe ngày {displayCalendarDate(quote.newReturnDate)} với tiền gia hạn {money(quote.amount)}. Ngày trả chỉ đổi khi chi nhánh trả đã duyệt và ghi nhận đủ tiền; khi đó hợp đồng được phát hành lại theo nội dung này. Trả sớm hơn không được giảm tiền.</span>

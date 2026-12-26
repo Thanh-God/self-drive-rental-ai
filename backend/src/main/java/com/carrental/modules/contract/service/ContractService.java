@@ -23,24 +23,26 @@ import java.util.*;
  /** Common facts of a booking at the moment the contract is issued. */
  private record Source(String id,String userId,String vehicleId,String pickupBranchId,String returnBranchId,String customer,String vehicle,String pickup,String returnName,
                        Instant startAt,Instant endAt,long dailyPrice,long rentalTotal,long oneWayFee,long total,String policyVersion,int rentalDays,
-                       boolean depositRequired,long depositAmount,String depositPolicy,Object deposit,Object returnPolicy,boolean rentalBalancePolicy,int discountPercent,String childSeats,com.carrental.modules.booking.service.SecondDriver.View secondDriver){}
+                       boolean depositRequired,long depositAmount,String depositPolicy,Object deposit,Object returnPolicy,boolean rentalBalancePolicy,int discountPercent,long discountAmount,com.carrental.modules.booking.service.RentalPrice.View dayPrices,String childSeats,com.carrental.modules.booking.service.SecondDriver.View secondDriver){}
 
  public void issue(Booking b){
   write(new Source(b.id,b.userId,b.vehicleId,b.pickupBranchId,b.returnBranchId,b.customerName,b.vehicleName,b.pickupName,b.returnName,b.startAt,b.endAt,
    b.dailyPrice,b.rentalTotal,b.oneWayFee,b.total,b.policyVersion,b.rentalDays,b.depositRequired,b.depositAmount,b.depositPolicy,null,
-   b.returnPolicyVersion!=null?returnPolicies.view(b.returnPolicyVersion,b.returnPolicySnapshot,b.returnPolicyAcceptedAt):null,b.rentalBalancePolicy!=null,b.discountPercent,com.carrental.modules.booking.service.ChildSeatPolicy.label(b),com.carrental.modules.booking.service.SecondDriver.view(b)));
+   b.returnPolicyVersion!=null?returnPolicies.view(b.returnPolicyVersion,b.returnPolicySnapshot,b.returnPolicyAcceptedAt):null,b.rentalBalancePolicy!=null,b.discountPercent,com.carrental.modules.booking.service.RentalPrice.of(b).full()-b.rentalTotal,com.carrental.modules.booking.service.RentalPrice.viewOf(b),com.carrental.modules.booking.service.ChildSeatPolicy.label(b),com.carrental.modules.booking.service.SecondDriver.view(b)));
  }
  public void issueDeposit(BookingService.View b){write(source(b));}
  private Source source(BookingService.View b){
   return new Source(b.id(),b.userId(),b.vehicleId(),b.pickupBranchId(),b.returnBranchId(),b.customerName(),b.vehicleName(),b.pickupName(),b.returnName(),b.startAt(),b.endAt(),
-   b.dailyPrice(),b.rentalTotal(),b.oneWayFee(),b.total(),b.policyVersion(),b.rentalDays(),b.deposit().required(),b.deposit().amount(),b.deposit().policy(),b.deposit(),b.returnPolicy(),b.rentalBalance()!=null,b.longRental()==null?0:b.longRental().percent(),b.childSeats()==null?null:b.childSeats().label(),b.secondDriver());
+   b.dailyPrice(),b.rentalTotal(),b.oneWayFee(),b.total(),b.policyVersion(),b.rentalDays(),b.deposit().required(),b.deposit().amount(),b.deposit().policy(),b.deposit(),b.returnPolicy(),b.rentalBalance()!=null,b.longRental()==null?0:b.longRental().percent(),b.longRental()==null?0:b.longRental().amount(),b.dayPrices(),b.childSeats()==null?null:b.childSeats().label(),b.secondDriver());
  }
- /** PRICE-1: percent and amount already taken off the rent; absent when there is no discount. */
- private static void discount(Map<String,Object> snapshot,int percent,long dailyPrice,int days,long rentalTotal){
-  if(percent>0)snapshot.put("rentalDiscount",Map.of("percent",percent,"amount",com.carrental.modules.booking.service.RentalTerms.rent(dailyPrice,days)-rentalTotal));
+ /** PRICE-1, PRICE-2: percent and amount already taken off the rent, and its days by price; each absent when the booking has none. */
+ private static void rentDetails(Map<String,Object> snapshot,int percent,long amount,com.carrental.modules.booking.service.RentalPrice.View dayPrices){
+  if(percent>0)snapshot.put("rentalDiscount",Map.of("percent",percent,"amount",amount));
   else snapshot.remove("rentalDiscount");
+  if(dayPrices!=null)snapshot.put("dayPrices",dayPrices);
+  else snapshot.remove("dayPrices");
  }
- private static void discount(Map<String,Object> snapshot,BookingService.View b){discount(snapshot,b.longRental()==null?0:b.longRental().percent(),b.dailyPrice(),b.rentalDays(),b.rentalTotal());}
+ private static void rentDetails(Map<String,Object> snapshot,BookingService.View b){rentDetails(snapshot,b.longRental()==null?0:b.longRental().percent(),b.longRental()==null?0:b.longRental().amount(),b.dayPrices());}
  public Object get(String bookingId){
   var rows=jdbc.queryForList("select id,issued_at,snapshot,terms_version,accepted_at,revision,license_front_copy,license_back_copy from contracts where booking_id=?",bookingId);
   // The file names stay on the server; the page only needs to know that there is a copy to ask for.
@@ -114,7 +116,7 @@ import java.util.*;
  public void extend(BookingService.View b,String clause,Instant agreedAt){
   revise(b.id(),clause,(snapshot,termsVersion,issuedAt)->{
    snapshot.put("endAt",b.endAt());snapshot.put("rentalDays",b.rentalDays());snapshot.put("rentalTotal",b.rentalTotal());snapshot.put("total",b.total());
-   discount(snapshot,b);
+   rentDetails(snapshot,b);
    snapshot.put("articles",withClause(snapshot.get("articles"),EXTENSION_TITLE,clause));
    return new Revision(termsVersion,ContractTerms.acceptanceRequired(termsVersion)?agreedAt:null);
   });
@@ -130,7 +132,7 @@ import java.util.*;
   revise(b.id(),clause,(snapshot,termsVersion,issuedAt)->{
    long deposit=b.deposit().required()?b.deposit().amount():0,remaining=b.total()-deposit;
    snapshot.put("startAt",b.startAt());snapshot.put("endAt",b.endAt());snapshot.put("rentalDays",b.rentalDays());snapshot.put("rentalTotal",b.rentalTotal());snapshot.put("total",b.total());
-   snapshot.put("remainingRent",remaining);discount(snapshot,b);
+   snapshot.put("remainingRent",remaining);rentDetails(snapshot,b);
    var facts=new ContractTerms.Facts(b.deposit().required(),deposit,b.deposit().policy(),remaining,b.rentalBalance()!=null,b.returnPolicy()!=null,hotline);
    snapshot.put("articles",withClause(withPayment(snapshot.get("articles"),ContractTerms.rescheduledPayment(facts)),RESCHEDULE_TITLE,clause));
    return new Revision(termsVersion,accepted&&ContractTerms.acceptanceRequired(termsVersion)?agreedAt:null);
@@ -247,7 +249,7 @@ import java.util.*;
   snapshot.put("pickup",s.pickup());snapshot.put("pickupAddress",p.pickupAddress());snapshot.put("return",s.returnName());snapshot.put("returnAddress",p.returnAddress());
   snapshot.put("startAt",s.startAt());snapshot.put("endAt",s.endAt());snapshot.put("rentalDays",s.rentalDays());
   snapshot.put("rentalTotal",s.rentalTotal());snapshot.put("oneWayFee",s.oneWayFee());snapshot.put("total",s.total());snapshot.put("dailyPrice",s.dailyPrice());
-  discount(snapshot,s.discountPercent(),s.dailyPrice(),s.rentalDays(),s.rentalTotal());
+  rentDetails(snapshot,s.discountPercent(),s.discountAmount(),s.dayPrices());
   if(s.depositRequired())snapshot.put("deposit",s.deposit()!=null?s.deposit():Map.of("required",true,"amount",s.depositAmount(),"policy",String.valueOf(s.depositPolicy())));
   snapshot.put("depositAmount",deposit);snapshot.put("remainingRent",remaining);
   snapshot.put("policyVersion",s.policyVersion());
