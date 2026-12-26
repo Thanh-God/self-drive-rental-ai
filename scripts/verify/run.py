@@ -31,9 +31,9 @@ HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
 FLOWS = {"core": "flow-core.cjs", "account": "flow-account.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs",
-         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "office": "flow-office.cjs", "refuse": "flow-refuse.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
+         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "office": "flow-office.cjs", "refuse": "flow-refuse.cjs", "customer": "flow-customer.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
 # Flows of one group share a running copy; every group starts on a new database. A flow that moves the clock comes last in its group.
-GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "office", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "refuse", "late"), "có cọc, khách không đến": ("noshow",)}
+GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "office", "customer", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "refuse", "late"), "có cọc, khách không đến": ("noshow",)}
 STOPPED = "bị dừng giữa chừng"
 # The database itself refuses to remove a branch that is in use; the driver logs that although Admin gets a normal refusal.
 EXPECTED = re.compile(r"SqlExceptionHelper.*FOREIGN KEY.*REFERENCES public\.branches\(id\)")
