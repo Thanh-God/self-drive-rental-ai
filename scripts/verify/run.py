@@ -206,11 +206,6 @@ def main():
         failed += run_group(args, part, java, playwright, h2, flows, full=group.startswith("có cọc"))
         if STOPPED in failed:
             break
-        if not args.serve:
-            errors = [l for l in (part / "backend.log").read_text(encoding="utf-8", errors="replace").splitlines() if " ERROR " in l and not EXPECTED.search(l)]
-            if errors:
-                failed.append("backend ghi lỗi")
-                print("\n".join(errors[:5]))
     if not args.serve and args.flow == "all" and STOPPED not in failed:
         if not coverage.show(run_dir):
             failed.append("độ phủ")
@@ -264,6 +259,13 @@ def run_group(args, run_dir, java, playwright, h2, flows, full):
         except subprocess.TimeoutExpired:
             failed.append("quá 240 giây")
         finally:
+            # Read before stopping: a scheduled job caught by the shutdown logs that its database is closed.
+            if not args.serve:
+                log = (run_dir / "backend.log").read_text(encoding="utf-8", errors="replace")
+                errors = [l for l in log.splitlines() if " ERROR " in l and not EXPECTED.search(l)]
+                if errors:
+                    failed.append("backend ghi lỗi")
+                    print("\n".join(errors[:5]))
             for _, process in reversed(processes):
                 process.terminate()
             for _, process in processes:

@@ -114,5 +114,26 @@ class Coverage(unittest.TestCase):
         self.assertTrue(all(reason.strip() for reason in coverage.EXEMPT.values()))
 
 
+class ServerErrors(unittest.TestCase):
+    def group(self, before, at_stop):
+        """Runs one group whose server logs `before` while the flow runs and `at_stop` once told to stop."""
+        with tempfile.TemporaryDirectory() as tmp:
+            part = Path(tmp)
+            log = part / "backend.log"
+            write = lambda text: log.write_text(log.read_text(encoding="utf-8") + text, encoding="utf-8")
+            server = mock.Mock(**{"terminate.side_effect": lambda: write(at_stop)})
+            flow = lambda *_, **__: (write(before), mock.Mock(returncode=0))[1]
+            with mock.patch.object(run, "HOME", part), mock.patch.object(run, "wait_ready"), mock.patch.object(run, "verify_sample_customer"), \
+                    mock.patch.object(run.subprocess, "Popen", return_value=server), mock.patch.object(run.subprocess, "run", side_effect=flow), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                return run.run_group(mock.Mock(serve=False), part, part, "pw", part / "h2.jar", ["core"], full=False)
+
+    def test_an_error_during_the_flows_fails_but_one_from_shutting_down_does_not(self):
+        line = "2026-12-26T12:29:03Z ERROR 1 --- [scheduling-2] SqlExceptionHelper : Database is already closed\n"
+        self.assertEqual([], self.group("", line * 2))
+        self.assertEqual(["backend ghi lỗi"], self.group(line, ""))
+        self.assertEqual([], self.group("1 ERROR 1 SqlExceptionHelper: FOREIGN KEY x REFERENCES public.branches(id)\n", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
