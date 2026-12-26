@@ -306,6 +306,19 @@ test("DOM: a finished booking shows the handover and return copies with the answ
   await unmount();
 });
 
+test("DOM: a trip handed over without photos shows no empty photo box to the customer or Admin", async () => {
+  for (const role of ["USER", "ADMIN"]) {
+    const { unmount } = await mount(wrap(createElement(Condition.BookingConditionPanel, { booking: { id: "b7", status: "IN_PROGRESS", version: 4 }, role })));
+    await act(async () => fulfill(takeRequest("/bookings/b7/condition?v=4"), condition({ required: false })));
+    assert.equal(document.querySelector('[data-testid="booking-condition"]'), null, role);
+    await unmount();
+  }
+  const { unmount } = await mount(wrap(createElement(Condition.BookingConditionPanel, { booking: { id: "b8", status: "CONFIRMED", version: 2 }, role: "USER" })));
+  await act(async () => fulfill(takeRequest("/bookings/b8/condition?v=2"), condition()));
+  assert.ok(document.querySelector('[data-testid="condition-waiting"]'), "photos still to come are announced");
+  await unmount();
+});
+
 test("DOM: the fleet card opens the six-photo form for that car and closes it after saving", async () => {
   const { unmount } = await mount(wrap(createElement(Condition.FleetConditionUpload, { vehicle: { id: "v9", name: "Toyota Vios" } })));
   await act(async () => button("Chụp ảnh hiện trạng").click());

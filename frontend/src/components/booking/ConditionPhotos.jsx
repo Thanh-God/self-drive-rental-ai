@@ -204,7 +204,7 @@ export function BookingConditionPanel({ booking, role, onChanged, branchName }) 
   const staffUpload = role === "STAFF" && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS");
   const showPending = pending && !(pending.kind === "HANDOVER" && data.handover) && !(pending.kind === "RETURN" && data.returned);
   const nothing = !showPending && !data.handover && !data.returned && !staffUpload;
-  if (nothing && !["CONFIRMED", "IN_PROGRESS"].includes(booking.status)) return null;
+  if (nothing && !(booking.status === "CONFIRMED" && data.required)) return null;
   return (
     <section className="panel space-y-5" aria-labelledby="booking-condition-title" data-testid="booking-condition">
       <h2 id="booking-condition-title" className="text-lg font-semibold">Ảnh hiện trạng xe</h2>
