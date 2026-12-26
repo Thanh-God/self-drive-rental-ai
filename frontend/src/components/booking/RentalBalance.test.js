@@ -183,6 +183,12 @@ const refundForm = () => container.querySelector('form[aria-label="Ghi nhận ho
 const refundDue = { ...recorded, status: 'REFUND_DUE', refund: { amount: 1300000, status: 'REFUND_DUE', dueSince: '2030-01-01T04:00:00Z' } };
 const refunded = { ...recorded, status: 'REFUNDED', refund: { amount: 1300000, status: 'REFUNDED', dueSince: '2030-01-01T04:00:00Z', method: 'BANK_TRANSFER', reference: 'HT-0001', refundedAt: '2030-01-02T03:00:00Z' } };
 
+test('an expired booking never asks for the remaining rent, whoever opens it', async () => {
+  for (const role of ['USER', 'STAFF', 'ADMIN']) {
+    await mount(h(Balance, { booking: { ...base, status: 'EXPIRED', rentalBalance: due }, role, assignedPickup: true }));
+    assert.equal(container.textContent, '', role);
+  }
+});
 test('L9: a cancelled booking with rent received tells the renter it is refunded in full; nothing shows when nothing was received', async () => {
   handler = () => ({});
   await mount(h(Balance, { booking: { ...base, status: 'CANCELLED', rentalBalance: refundDue }, role: 'USER' }));

@@ -6,7 +6,7 @@ import { Field, Notice, money, dateTime } from "../common/PageKit";
 export const rentalBalanceStatusLabels = { DUE: "Chưa ghi nhận", RECORDED: "Đã ghi nhận", NOT_DUE: "Không còn phải thu", REFUND_DUE: "Cần hoàn cho khách", REFUNDED: "Đã hoàn cho khách" };
 const methodLabels = { CASH: "Tiền mặt", BANK_TRANSFER: "Chuyển khoản" };
 const kindLabels = { RECORDED: "Ghi nhận", REVERSED: "Đảo bản ghi", REFUND_DUE: "Đơn hủy — cần hoàn", REFUNDED: "Đã hoàn" };
-const CLOSED = ["CANCELLED", "REJECTED"];
+const CLOSED = ["CANCELLED", "REJECTED", "EXPIRED"];
 const WRITABLE = ["CONFIRMED", "IN_PROGRESS", "RETURNED"];
 
 /** Whether handover must wait for the remaining rent (backend rejects it anyway; the UI says so before Staff tries). */
