@@ -1,5 +1,6 @@
 """python -m unittest discover -s scripts/verify"""
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+import coverage
 import run
 
 
@@ -70,6 +72,37 @@ class Isolation(unittest.TestCase):
                 result = subprocess.run(["node", str(run.ROOT / "scripts/verify" / flow)], env=env, capture_output=True, text=True, encoding="utf-8")
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("run.py", result.stderr)
+
+
+class Coverage(unittest.TestCase):
+    ENDPOINTS = {("GET", "/vehicles/{id}"), ("GET", "/vehicles/search"), ("PUT", "/admin/{kind:brands|sizes}/{id}"), ("GET", "/health")}
+
+    def calls(self, *lines):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "1").mkdir()
+        (Path(folder.name) / "1/calls.jsonl").write_text("\n".join(lines), encoding="utf-8")
+        return folder.name
+
+    def test_only_an_answered_call_counts_and_a_fixed_word_wins(self):
+        run_dir = self.calls('["GET","/vehicles/search",200]', '["PUT","/admin/brands/x",409]')
+        used, missing, _ = coverage.report(run_dir, self.ENDPOINTS, {("GET", "/health"): "x"})
+        self.assertEqual({("GET", "/vehicles/search")}, used)
+        self.assertEqual([("PUT", "/admin/{kind:brands|sizes}/{id}"), ("GET", "/vehicles/{id}")], missing)
+
+    def test_a_placeholder_keeps_its_choices(self):
+        self.assertIsNone(coverage.owner("PUT", "/admin/users/x", self.ENDPOINTS))
+        self.assertEqual("/admin/{kind:brands|sizes}/{id}", coverage.owner("PUT", "/admin/sizes/x", self.ENDPOINTS)[1])
+
+    def test_an_exemption_that_is_used_or_unknown_is_reported(self):
+        run_dir = self.calls('["GET","/health",200]')
+        self.assertEqual([("GET", "/gone"), ("GET", "/health")], coverage.report(run_dir, self.ENDPOINTS, {("GET", "/health"): "x", ("GET", "/gone"): "x"})[2])
+
+    def test_the_real_list_is_read_whole_and_every_exemption_says_why(self):
+        source = coverage.MATRIX.read_text(encoding="utf-8")
+        count = int(re.search(r"assertEquals\((\d+), actual\.size\(\)\)", source).group(1))
+        self.assertEqual(count, len(coverage.declared()))
+        self.assertTrue(all(reason.strip() for reason in coverage.EXEMPT.values()))
 
 
 if __name__ == "__main__":

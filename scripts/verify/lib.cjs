@@ -26,7 +26,12 @@ async function open(browser, token, more = {}) {
   if (token) await context.addInitScript(value => localStorage.setItem('kdrive.jwt', value), token);
   const page = await context.newPage(); page.setDefaultTimeout(12000); page.problems = [];
   page.on('pageerror', e => page.problems.push(`script: ${e.message}`));
-  page.on('response', r => { if (r.url().includes('/api/') && r.status() >= 500) page.problems.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  page.on('response', r => {
+    const at = new URL(r.url()).pathname; if (!at.startsWith('/api/v1/')) return;
+    // What the screens themselves asked for; coverage.py compares it with the list of endpoints.
+    fs.appendFileSync(path.join(out, 'calls.jsonl'), JSON.stringify([r.request().method(), at.slice(7), r.status()]) + '\n');
+    if (r.status() >= 500) page.problems.push(`${r.status()} ${at}`);
+  });
   return page;
 }
 async function login(page, who) {

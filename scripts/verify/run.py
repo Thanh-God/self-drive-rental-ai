@@ -23,14 +23,16 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+import coverage
+
 ROOT = Path(__file__).resolve().parents[2]
 HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
 FLOWS = {"core": "flow-core.cjs", "account": "flow-account.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs",
-         "noshow": "flow-noshow.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
+         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
 # Flows of one group share a running copy; every group starts on a new database. A flow that moves the clock comes last in its group.
-GROUPS = {"cơ bản": ("core", "account", "pages", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "late"), "có cọc, khách không đến": ("noshow",)}
+GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "late"), "có cọc, khách không đến": ("noshow",)}
 STOPPED = "bị dừng giữa chừng"
 FULL = {"DEPOSIT_ENABLED": "true", "DEPOSIT_METHOD": "DEMO_QR_MANUAL", "CONDITION_PHOTOS_REQUIRED": "true"}
 # Only what programs need to start. Anything else (DB_URL, API keys, mail passwords) must not reach the test copy.
@@ -205,6 +207,8 @@ def main():
             if errors:
                 failed.append("backend ghi lỗi")
                 print("\n".join(errors[:5]))
+    if not args.serve and args.flow == "all" and STOPPED not in failed:
+        coverage.show(run_dir)
     if not args.serve:
         print(f"\n{'HỎNG: ' + ', '.join(failed) if failed else 'ĐẠT'} · ảnh và nhật ký: {run_dir}")
     return 1 if failed else 0
