@@ -1481,7 +1481,7 @@ export function ApiBranchesPage() {
         setNotice("Đã tạo chi nhánh.");
       }
       setSelected(null);
-      branchesRequest.reload();
+      reloadBranches();
       routesRequest.reload();
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Không thể lưu chi nhánh."));
@@ -1490,6 +1490,12 @@ export function ApiBranchesPage() {
       mutationPending.current = false;
       setBusy(false);
     }
+  }
+
+  // Both lists carry the version of the same branch; reading only one makes the next save look like a conflict.
+  function reloadBranches() {
+    branchesRequest.reload();
+    coordinatesRequest.reload();
   }
 
   function editRoute(route) {
@@ -1576,7 +1582,7 @@ export function ApiBranchesPage() {
       await changeBranchStatus(branch, next);
       setNotice(next === "ACTIVE" ? "Đã mở nhận đơn mới tại chi nhánh." : "Đã ngừng nhận đơn mới tại chi nhánh. Đơn cũ tiếp tục được xử lý theo quyền.");
       setSelected(null);
-      branchesRequest.reload();
+      reloadBranches();
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Không thể đổi trạng thái chi nhánh."));
       if (requestError.response?.status === 409) setConflict(true);
@@ -1592,7 +1598,7 @@ export function ApiBranchesPage() {
     setConflict(false);
     setError("");
     setNotice("");
-    branchesRequest.reload();
+    reloadBranches();
     routesRequest.reload();
   }
 
@@ -1609,7 +1615,7 @@ export function ApiBranchesPage() {
         setRouteForm({ pickupBranchId: "", returnBranchId: "", fee: "", enabled: false });
       }
       setNotice(`Đã xóa chi nhánh “${branch.name}”.`);
-      branchesRequest.reload(); routesRequest.reload();
+      reloadBranches(); routesRequest.reload();
     } catch (failure) { setError(getErrorMessage(failure, "Không thể xóa chi nhánh.")); }
     finally { mutationPending.current = false; setBusy(false); }
   }
@@ -1654,7 +1660,7 @@ export function ApiBranchesPage() {
           <button
             className="btn-secondary"
             onClick={() => {
-              branchesRequest.reload();
+              reloadBranches();
               routesRequest.reload();
             }}
           >
@@ -1693,12 +1699,12 @@ export function ApiBranchesPage() {
                     key={`seats-${branch.id}-${branch.version}`}
                     branch={branch}
                     version={Math.max(branch.version ?? 0, coordinatesById.get(branch.id)?.version ?? 0)}
-                    onSaved={() => { setNotice(`Đã lưu số ghế trẻ em của ${branch.name}.`); branchesRequest.reload(); coordinatesRequest.reload(); }}
+                    onSaved={() => { setNotice(`Đã lưu số ghế trẻ em của ${branch.name}.`); reloadBranches(); }}
                   />
                   <BranchCoordinatesEditor
                     key={`${branch.id}-${coordinatesById.get(branch.id)?.version ?? "none"}`}
                     coordinates={coordinatesById.get(branch.id)}
-                    onSaved={coordinatesRequest.reload}
+                    onSaved={() => { setNotice(`Đã lưu tọa độ của ${branch.name}.`); reloadBranches(); }}
                   />
                 </article>
               ))}
