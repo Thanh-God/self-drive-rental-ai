@@ -2,6 +2,7 @@ import useConfirmAction from "../../hooks/useConfirmAction";
 import { roleLabels, accountStatusLabels, vehicleStatusLabels } from "../../utils/uiLabels";
 import VehicleSpecCorrectionEditor from "../../components/vehicle/VehicleSpecCorrectionEditor";
 import VehicleTransferEditor from "../../components/vehicle/VehicleTransferEditor";
+import ServicePlanEditor, { ServiceOverview } from "../../components/vehicle/ServiceReminder";
 import VehicleDocumentsEditor, { VehicleDocumentsOverview } from "../../components/vehicle/VehicleDocumentsEditor";
 import { MaintenanceImpactPanel, confirmMaintenance } from "../../components/vehicle/MaintenanceImpact";
 import { FleetConditionUpload } from "../../components/booking/ConditionPhotos";
@@ -618,6 +619,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
   const branchesRequest = useApiData("/branches");
   const assignmentsRequest = useApiData("/me/branches", fleet);
   const documentsRequest = useApiData("/admin/vehicles/documents", !fleet);
+  const serviceRequest = useApiData("/vehicles/service-schedule");
   const [documentsAffected, setDocumentsAffected] = useState(null);
   const [impactVehicle, setImpactVehicle] = useState(null);
   const impactSeq = useRef(0);
@@ -638,6 +640,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
     () => (Array.isArray(vehiclesRequest.data) ? vehiclesRequest.data : []),
     [vehiclesRequest.data],
   );
+  const vehicleVersions = useMemo(() => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle.version])), [vehicles]);
   const assignedBranchIds = useMemo(
     () => new Set(assignmentsRequest.data || []),
     [assignmentsRequest.data],
@@ -875,6 +878,12 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
         const vehicle = vehicles.find(item => item.id === id);
         if (vehicle) { editVehicle(vehicle); setActiveTab("documents"); }
       }} /> : null}
+      <ServiceOverview request={serviceRequest} versions={vehicleVersions}
+        onSaved={row => { setError(""); setNotice(`Đã ghi nhận bảo dưỡng xe ${row.name}.`); serviceRequest.reload(); vehiclesRequest.reload(); }}
+        onPlan={fleet ? undefined : id => {
+          const vehicle = vehicles.find(item => item.id === id);
+          if (vehicle) { editVehicle(vehicle); setActiveTab("service"); }
+        }} />
       {loading ? (
         <LoadingSkeleton rows={3} />
       ) : loadError ? (
@@ -1078,6 +1087,8 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     onClick={() => setActiveTab("transfer")}>Điều chuyển</button>
                   <button type="button" role="tab" aria-selected={activeTab === "documents"}
                     onClick={() => setActiveTab("documents")}>Giấy tờ</button>
+                  <button type="button" role="tab" aria-selected={activeTab === "service"}
+                    onClick={() => setActiveTab("service")}>Bảo dưỡng</button>
                 </div>
               ) : null}
 
@@ -1283,6 +1294,13 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                     setError(""); setNotice("Đã lưu hạn đăng kiểm và bảo hiểm."); documentsRequest.reload(); vehiclesRequest.reload();
                   }} />
               </div> : null}
+              {form.id && activeTab === "service" ? (serviceRequest.data || []).filter(row => row.id === form.id).map(row => (
+                <ServicePlanEditor key={`service-${row.id}-${row.version}`} row={row} version={form.version}
+                  onSaved={updated => {
+                    setForm(current => current.id !== updated.id ? current : { ...current, version: updated.version });
+                    setError(""); setNotice("Đã lưu lịch bảo dưỡng."); serviceRequest.reload(); vehiclesRequest.reload();
+                  }} />
+              )) : null}
               {form.id ? (
                 <div className={activeTab === "images" ? "space-y-4" : "hidden"}>
                   <VehicleImageEditor key={`images-${form.id}`} vehicleId={form.id} />

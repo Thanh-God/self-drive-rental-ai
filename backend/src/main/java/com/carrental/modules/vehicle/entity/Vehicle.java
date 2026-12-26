@@ -31,5 +31,11 @@ public class Vehicle {
     /** CONTRACT-1: copied into the contract; null = not entered yet. */
     public String chassisNumber;
     public String engineNumber;
+    /** MAINT-1 (V38): periodic service interval, the last service and its history (JSON, oldest first); see ServicePlan. */
+    public int serviceEveryKm = 5000;
+    public int serviceEveryMonths = 6;
+    public Long serviceKm;
+    public java.time.LocalDate serviceOn;
+    @Column(columnDefinition = "TEXT") public String serviceHistory;
     @Column(updatable = false) public Instant createdAt;
 }

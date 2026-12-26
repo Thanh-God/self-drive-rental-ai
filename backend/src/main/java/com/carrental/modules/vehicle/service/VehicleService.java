@@ -177,6 +177,26 @@ import org.springframework.dao.DataIntegrityViolationException;
      catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException(failure); }
      v.currentBranchId = input.toBranchId(); return view(repo.saveAndFlush(v));
  }
+ /** MAINT-1: the car's service interval and last service. */
+ public ServicePlan servicePlan(Vehicle v) { return new ServicePlan(v.serviceEveryKm, v.serviceEveryMonths, v.serviceKm, v.serviceOn); }
+ public List<ServicePlan.Entry> serviceHistory(Vehicle v) {
+     if (v.serviceHistory == null) return new ArrayList<>();
+     try { return json.readValue(v.serviceHistory, new com.fasterxml.jackson.core.type.TypeReference<ArrayList<ServicePlan.Entry>>() {}); }
+     catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException("Lịch sử bảo dưỡng xe không đọc được.", failure); }
+ }
+ /** MAINT-1: the operation module locked the car and checked the values. */
+ @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public Vehicle applyService(Actor actor, String id, Long expectedVersion, String kind, ServicePlan plan) {
+     Vehicle v = lock(id);
+     if (expectedVersion == null || expectedVersion < 0) throw DomainException.bad("Cần phiên bản xe hợp lệ.");
+     if (v.version != expectedVersion) throw DomainException.conflict("Xe đã thay đổi. Vui lòng tải lại rồi nhập lại.");
+     var history = serviceHistory(v);
+     history.add(new ServicePlan.Entry(clock.instant(), actor.id(), actor.fullName(), kind, plan.everyKm(), plan.everyMonths(), plan.lastKm(), plan.lastOn()));
+     try { v.serviceHistory = json.writeValueAsString(history); }
+     catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException(failure); }
+     v.serviceEveryKm = plan.everyKm(); v.serviceEveryMonths = plan.everyMonths(); v.serviceKm = plan.lastKm(); v.serviceOn = plan.lastOn();
+     return repo.saveAndFlush(v);
+ }
  // NV7 (user decision 21/12/2026): a car without both expiry dates, or with one ending before the return day, is not rented.
  private static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
  private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");

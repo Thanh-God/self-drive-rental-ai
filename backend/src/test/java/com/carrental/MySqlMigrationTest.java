@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="KDRIVE_MIGRATION_MYSQL_URL", matches="jdbc:mysql:.*")
 class MySqlMigrationTest {
  /** Newest migration; raise it with every new one and strip its columns in data(). */
- static final int LATEST=37;
+ static final int LATEST=38;
  private final String base=System.getenv("KDRIVE_MIGRATION_MYSQL_URL");
  private final String user=System.getenv("KDRIVE_MIGRATION_MYSQL_USER");
  private final String password=System.getenv("KDRIVE_MIGRATION_MYSQL_PASSWORD");
@@ -54,7 +54,9 @@ class MySqlMigrationTest {
   // CHILD-1 (V35): no seats anywhere until an Admin enters them.
   if(List.of("branches","bookings").contains(table))for(String c:List.of("child_seats","booster_seats"))if(row.containsKey(c))assertEquals(0,((Number)row.remove(c)).intValue(),c);
   if("vehicle_handover_records".equals(table))for(String c:List.of("child_seats","booster_seats"))if(row.containsKey(c))assertNull(row.remove(c),c);
-  if("vehicles".equals(table))for(String c:List.of("chassis_number","engine_number"))if(row.containsKey(c))assertNull(row.remove(c),c);
+  if("vehicles".equals(table))for(String c:List.of("chassis_number","engine_number","service_km","service_on","service_history"))if(row.containsKey(c))assertNull(row.remove(c),c);
+  // MAINT-1 (V38): every car gets the default interval and no last service.
+  if("vehicles".equals(table)&&row.containsKey("service_every_km"))assertEquals(List.of(5000,6),List.of(((Number)row.remove("service_every_km")).intValue(),((Number)row.remove("service_every_months")).intValue()));
   if("contracts".equals(table))for(String c:List.of("license_front_copy","license_back_copy"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("vehicle_handover_records".equals(table))for(String c:List.of("license_points_checked","handover_checklist"))if(row.containsKey(c))assertNull(row.remove(c),c);
   if("incident_cases".equals(table))for(String c:List.of("cause","workshop_days","workshop_daily_rate","workshop_basis","claim_reply_until"))if(row.containsKey(c))assertNull(row.remove(c),c);

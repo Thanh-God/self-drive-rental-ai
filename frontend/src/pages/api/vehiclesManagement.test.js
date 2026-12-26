@@ -623,6 +623,64 @@ test("NV7: a refused save keeps the dates and the server message; Staff fleet ha
   await unmountAll();
 });
 
+// MAINT-1 (26/12/2026): periodic service reminders for Admin and for the branch holding the car.
+const serviceRow = (over = {}) => ({ id: "new", name: "Xe mới", plate: "TEST-01", currentBranchId: "long-branch-id", status: "ACTIVE", version: 4, everyKm: 5000, everyMonths: 6,
+  lastKm: 10000, lastOn: "2026-10-20", currentKm: 15600, currentKmAt: "2026-12-20T03:00:00Z",
+  due: { state: "OVERDUE", dueKm: 15000, dueOn: "2027-04-20", kmLeft: -600, daysLeft: 115 }, history: [], ...over });
+const missingRow = serviceRow({ lastKm: null, lastOn: null, currentKm: null, due: { state: "MISSING", dueKm: null, dueOn: null, kmLeft: null, daysLeft: null } });
+const serviceSection = (container) => container.querySelector('[aria-label="Bảo dưỡng định kỳ"]');
+const send = (form) => act(async () => form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+
+test("MAINT-1: Staff see the overdue car in red and record its service once, never below the known distance", async () => {
+  const container = await loaded([vehicle], undefined, { fleet: true });
+  await act(async () => resolve(take("/vehicles/service-schedule"), [serviceRow()]));
+  const section = serviceSection(container);
+  assert.equal(section.querySelector(".text-red-700").textContent, "Quá hạn bảo dưỡng");
+  assert.match(section.textContent, /Quá 600 km \(mốc 15\.000 km\)/);
+  assert.equal(button(section, "Sửa lịch"), undefined, "only Admin edits the interval");
+  await act(async () => button(section, "Đã bảo dưỡng").click());
+  const form = section.querySelector("form"), [km, on] = form.querySelectorAll("input");
+  await send(form); assert.match(form.textContent, /Nhập số km trên đồng hồ/);
+  await act(async () => setInputValue(km, "15.599")); await send(form); assert.match(form.textContent, /không được nhỏ hơn số đã biết \(15\.600 km\)/);
+  assert.equal(requests.filter((item) => item.config.method === "post").length, 0);
+  await act(async () => { setInputValue(km, "15.650"); setInputValue(on, "2026-12-26"); }); await send(form); await send(form);
+  assert.equal(requests.filter((item) => item.config.method === "post").length, 1, "a second click sends nothing");
+  const request = take("/vehicles/new/service-records", "post");
+  assert.deepEqual(JSON.parse(request.config.data), { km: 15650, on: "2026-12-26", expectedVersion: 4 });
+  await act(async () => resolve(request, serviceRow({ version: 5 })));
+  assert.match(container.textContent, /Đã ghi nhận bảo dưỡng xe Xe mới/);
+  await act(async () => { resolve(take("/vehicles/service-schedule"), [serviceRow({ version: 5, lastKm: 15650, due: { state: "OK", dueKm: 20650, dueOn: "2027-06-26", kmLeft: 5000, daysLeft: 182 } })]); resolve(take("/vehicles"), [{ ...vehicle, version: 5 }]); });
+  assert.match(serviceSection(container).textContent, /Không có xe nào quá hạn/);
+  await unmountAll();
+});
+
+test("MAINT-1: Admin opens the service tab from the list, is stopped on half an entry and keeps the form after a refusal", async () => {
+  const container = await loaded();
+  await act(async () => resolve(take("/vehicles/service-schedule"), [missingRow]));
+  assert.match(serviceSection(container).textContent, /Chưa có thông tin: 1 xe/);
+  await act(async () => button(serviceSection(container), "Sửa lịch").click());
+  const form = container.querySelector('form[aria-label="Lịch bảo dưỡng xe"]'), [everyKm, everyMonths, lastKm, lastOn] = form.querySelectorAll("input");
+  assert.deepEqual([everyKm.value, everyMonths.value, lastKm.value, lastOn.value], ["5000", "6", "", ""]);
+  await act(async () => setInputValue(lastKm, "10000")); await send(form); assert.match(form.textContent, /Nhập cả số km và ngày/);
+  await act(async () => { setInputValue(lastOn, "2026-10-20"); setInputValue(everyKm, "499"); }); await send(form); assert.match(form.textContent, /từ 500 đến 50\.000 km/);
+  await act(async () => setInputValue(everyKm, "7.000")); await send(form);
+  const request = take("/admin/vehicles/new/service-plan", "put");
+  assert.deepEqual(JSON.parse(request.config.data), { everyKm: 7000, everyMonths: 6, lastKm: 10000, lastOn: "2026-10-20", expectedVersion: 4 });
+  await act(async () => reject(request, 409, { message: "Xe đã thay đổi." }));
+  assert.match(form.textContent, /Xe đã thay đổi/); assert.equal(everyKm.value, "7.000");
+  await unmountAll();
+});
+
+test("MAINT-1: a failed reminder list can be loaded again and does not hide the fleet", async () => {
+  const container = await loaded([vehicle], undefined, { fleet: true });
+  await act(async () => reject(take("/vehicles/service-schedule"), 500, {}));
+  assert.ok(button(container, "Tải lại lịch bảo dưỡng")); assert.equal(container.querySelectorAll("article").length, 1);
+  await act(async () => button(container, "Tải lại lịch bảo dưỡng").click());
+  await act(async () => resolve(take("/vehicles/service-schedule"), [serviceRow()]));
+  assert.match(serviceSection(container).textContent, /Quá hạn bảo dưỡng/);
+  await unmountAll();
+});
+
 // NV5 (21/12/2026): planned maintenance shows the affected bookings and confirms their exact list (revision).
 const impactBookings = [
   { bookingId: "b-late", status: "PENDING", startAt: "2027-01-09T17:00:00Z", endAt: "2027-01-11T16:59:59Z", pickupBranchId: "long-branch-id", returnBranchId: "long-branch-id", holdExpiresAt: "2026-12-21T05:00:00Z" },
