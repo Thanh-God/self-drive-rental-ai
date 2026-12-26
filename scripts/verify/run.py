@@ -12,6 +12,7 @@ DB_URL or a .env file. Logs, screenshots and sample accounts go to .runtime/veri
 """
 import argparse
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -30,10 +31,12 @@ HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
 FLOWS = {"core": "flow-core.cjs", "account": "flow-account.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs",
-         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
+         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "office": "flow-office.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
 # Flows of one group share a running copy; every group starts on a new database. A flow that moves the clock comes last in its group.
-GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "late"), "có cọc, khách không đến": ("noshow",)}
+GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "office", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "late"), "có cọc, khách không đến": ("noshow",)}
 STOPPED = "bị dừng giữa chừng"
+# The database itself refuses to remove a branch that is in use; the driver logs that although Admin gets a normal refusal.
+EXPECTED = re.compile(r"SqlExceptionHelper.*FOREIGN KEY.*REFERENCES public\.branches\(id\)")
 FULL = {"DEPOSIT_ENABLED": "true", "DEPOSIT_METHOD": "DEMO_QR_MANUAL", "CONDITION_PHOTOS_REQUIRED": "true"}
 # Only what programs need to start. Anything else (DB_URL, API keys, mail passwords) must not reach the test copy.
 KEEP = {"PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "HOME", "USERPROFILE",
@@ -203,7 +206,7 @@ def main():
         if STOPPED in failed:
             break
         if not args.serve:
-            errors = [l for l in (part / "backend.log").read_text(encoding="utf-8", errors="replace").splitlines() if " ERROR " in l]
+            errors = [l for l in (part / "backend.log").read_text(encoding="utf-8", errors="replace").splitlines() if " ERROR " in l and not EXPECTED.search(l)]
             if errors:
                 failed.append("backend ghi lỗi")
                 print("\n".join(errors[:5]))
