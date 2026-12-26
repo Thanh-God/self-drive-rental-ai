@@ -115,6 +115,25 @@ class DepositHttpTest {
         assertThrows(RuntimeException.class,()->workflow.processRefund(admin,refund.id()));
         org.mockito.Mockito.verify(gateway,org.mockito.Mockito.times(1)).refund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString());
     }
+    int press(Actor who,String path)throws Exception{return mvc.perform(post("/api/v1/admin/"+path).header("Authorization","Bearer "+tokens.issue(accounts.require(who.id()))).contentType("application/json").content("{}")).andReturn().getResponse().getStatus();}
+    @Test void adminAsksTheProviderAboutAnUnansweredRefund()throws Exception{
+        var b=create();approve(b.id(),b.version());var p=payments.start(user,b.id(),"127.0.0.1");clock.value=p.expiresAt();receipt(p.transactionId(),390000,"10016");
+        var id=repo.refundForPayment(p.transactionId()).orElseThrow().id();var path="refunds/"+id+"/reconcile";
+        assertEquals(409,press(admin,path));
+        org.mockito.Mockito.doThrow(new IllegalStateException("Synthetic timeout, no provider call")).when(gateway).refund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString());
+        workflow.processRefund(admin,id);assertEquals("UNKNOWN",repo.refund(id).status());
+        org.mockito.Mockito.doReturn(new VnpayGateway.RefundReply(true,false,"20016")).when(gateway).queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertEquals(403,press(staff,path));assertEquals("UNKNOWN",repo.refund(id).status());
+        assertEquals(200,press(admin,path));assertEquals("SUCCEEDED",repo.refund(id).status());
+        assertEquals(409,press(admin,path));
+    }
+    @Test void adminAsksTheProviderAboutADepositWithNoNotice()throws Exception{
+        var b=create();approve(b.id(),b.version());var p=payments.start(user,b.id(),"127.0.0.1");var path="payments/"+p.transactionId()+"/reconcile";
+        org.mockito.Mockito.doReturn(new VnpayGateway.Receipt(p.transactionId(),390000,"10017",VnpayGateway.date(clock.instant()),true)).when(gateway).query(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertEquals(403,press(staff,path));assertEquals("PENDING",bookings.list(user).getFirst().status());
+        assertEquals(200,press(admin,path));assertEquals("CONFIRMED",bookings.list(user).getFirst().status());
+        assertEquals(200,press(admin,path));assertEquals(1,jdbc.queryForObject("select count(*) from contracts where booking_id=?",Integer.class,b.id()));
+    }
     @Test void earlyCancellationQueuesFullRefundAndHandoverCannotBecomeNoShow(){
         var b=create();approve(b.id(),b.version());var p=payments.start(user,b.id(),"127.0.0.1");receipt(p.transactionId(),390000,"10013");var confirmed=bookings.list(user).getFirst();
         rental.apply(user,b.id(),new BookingService.Action("CANCELLED",confirmed.version(),"Synthetic early cancellation",null,false,false));
