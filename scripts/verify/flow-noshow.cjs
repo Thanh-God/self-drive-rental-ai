@@ -1,11 +1,14 @@
 // The customer changes plans too late: under 24 hours only staff may cancel (full refund), and a customer who never comes
 // loses the deposit. Moves the clock, so it runs last.
-const { check, day, call, run, shot, jump, jumpPage } = require('./lib.cjs');
+const { web, check, day, call, open, run, shot, jump, jumpPage } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive } = require('./steps.cjs');
 const CAR = 'v1', DAILY = 650000;
 
 run('noshow', async browser => {
   const s = await start(browser), { user, staff, userToken, staffToken } = s; await licence(s);
+  // Someone registers now and asks for a new code the day after, when the clock has moved past the waiting time.
+  const late = await open(browser), email = `cho-ma-${Date.now()}@noshow-flow.test`; await late.goto(`${web}/register`); await late.getByLabel('Họ và tên').fill('Khách chờ mã'); await late.getByLabel('Email').fill(email); await late.locator('[name=password]').fill('Cho!matkhau2026A'); await late.getByRole('button', { name: 'Đăng ký' }).click(); await late.waitForURL(/\/verify-email$/);
+  check('vừa đăng ký thì phải chờ mới gửi lại được mã', await late.getByRole('button', { name: /^Gửi lại/ }).isDisabled(), true);
   const refunds = async id => (await call(userToken, `/bookings/${id}/deposit`)).body.refunds;
 
   // 1. Pickup is tomorrow, less than 24 hours away: the customer has no cancel button and the server refuses too.
@@ -33,5 +36,6 @@ run('noshow', async browser => {
   check('đơn đóng lại và xe rảnh', [(await s.booking(id)).status, (await s.booking(id)).deposit.cancellationKind, await s.free(CAR, day(1), day(2))], ['CANCELLED', 'NO_SHOW', true]);
   check('khách không đến thì không hoàn cọc', (await refunds(id)).map(r => [r.status, r.amount]), [['DECLINED', 0]]);
   await user.goto(user.url().replace(/[^/]+$/, id)); await user.getByText(/Bạn không đến nhận xe nên cọc giữ chỗ không được hoàn/).first().waitFor(); await shot(user, 'khong-den');
-  check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems], []);
+  await jumpPage(late, 1); await late.reload(); await late.getByRole('button', { name: 'Gửi lại mã' }).click(); await late.getByText(/Đã gửi mã mới/).waitFor();
+  check('không có lỗi trang hoặc lỗi máy chủ', [...user.problems, ...staff.problems, ...late.problems], []);
 });

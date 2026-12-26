@@ -1,7 +1,7 @@
 """Start KDrive on a throwaway H2 database, drive it in a real browser, then stop it.
 
     python scripts/verify/run.py                 build, run every flow, stop
-    python scripts/verify/run.py --flow core     one flow only (core, account, pages, weekend, oneway, deposit, swap, late, noshow)
+    python scripts/verify/run.py --flow core     one flow only (any name in FLOWS below)
     python scripts/verify/run.py --serve         build and keep running, for looking around by hand
                                                  (add --flow late for the copy with deposit and photos on)
     python scripts/verify/run.py --stop          stop the copy started with --serve (Ctrl+C works too)
@@ -11,6 +11,7 @@ The website database is out of reach: the backend gets a fixed environment with 
 DB_URL or a .env file. Logs, screenshots and sample accounts go to .runtime/verify/<time>/.
 """
 import argparse
+import json
 import os
 import re
 import secrets
@@ -31,9 +32,9 @@ HOME = ROOT / ".runtime" / "verify"
 API_PORT, WEB_PORT = 8300, 5300
 API, WEB = f"http://127.0.0.1:{API_PORT}", f"http://127.0.0.1:{WEB_PORT}"
 FLOWS = {"core": "flow-core.cjs", "account": "flow-account.cjs", "pages": "flow-pages.cjs", "deposit": "flow-deposit.cjs", "swap": "flow-swap.cjs", "late": "flow-late.cjs",
-         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "office": "flow-office.cjs", "refuse": "flow-refuse.cjs", "customer": "flow-customer.cjs", "assistant": "flow-assistant.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs"}
+         "noshow": "flow-noshow.cjs", "fleet": "flow-fleet.cjs", "office": "flow-office.cjs", "refuse": "flow-refuse.cjs", "customer": "flow-customer.cjs", "assistant": "flow-assistant.cjs", "oneway": "flow-oneway.cjs", "weekend": "flow-weekend.cjs", "quality": "flow-quality.cjs"}
 # Flows of one group share a running copy; every group starts on a new database. A flow that moves the clock comes last in its group.
-GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "office", "customer", "assistant", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "refuse", "late"), "có cọc, khách không đến": ("noshow",)}
+GROUPS = {"cơ bản": ("core", "account", "pages", "fleet", "office", "customer", "assistant", "weekend", "oneway"), "có cọc và ảnh xe": ("deposit", "swap", "refuse", "late"), "có cọc, khách không đến": ("noshow",), "chất lượng": ("quality",)}
 STOPPED = "bị dừng giữa chừng"
 # The database itself refuses to remove a branch that is in use; the driver logs that although Admin gets a normal refusal.
 EXPECTED = re.compile(r"SqlExceptionHelper.*FOREIGN KEY.*REFERENCES public\.branches\(id\)")
@@ -202,7 +203,7 @@ def main():
         part = run_dir / str(number)
         part.mkdir()
         print(f"\n=== Bản {group}", flush=True)
-        failed += run_group(args, part, java, playwright, h2, flows, full=group != "cơ bản")
+        failed += run_group(args, part, java, playwright, h2, flows, full=group.startswith("có cọc"))
         if STOPPED in failed:
             break
         if not args.serve:
@@ -211,7 +212,8 @@ def main():
                 failed.append("backend ghi lỗi")
                 print("\n".join(errors[:5]))
     if not args.serve and args.flow == "all" and STOPPED not in failed:
-        coverage.show(run_dir)
+        if not coverage.show(run_dir):
+            failed.append("độ phủ")
     if not args.serve:
         print(f"\n{'HỎNG: ' + ', '.join(failed) if failed else 'ĐẠT'} · ảnh và nhật ký: {run_dir}")
     return 1 if failed else 0
@@ -249,7 +251,8 @@ def run_group(args, run_dir, java, playwright, h2, flows, full):
                     time.sleep(0.5)
             else:
                 flow_env = clean_env(os.environ, VERIFY_WEB=WEB, VERIFY_API=f"{API}/api/v1", VERIFY_PASSWORD=password,
-                                     VERIFY_OUT=run_dir, VERIFY_PLAYWRIGHT=playwright, VERIFY_CLOCK=run_dir / "clock")
+                                     VERIFY_OUT=run_dir, VERIFY_PLAYWRIGHT=playwright, VERIFY_CLOCK=run_dir / "clock",
+                                     VERIFY_SQL=json.dumps([javaexe, "-cp", str(h2), "org.h2.tools.Shell", "-url", env["DB_URL"], "-user", "sa", "-password", "", "-sql"]))
                 for name in flows:
                     print(f"\n== Luồng {name}", flush=True)
                     if subprocess.run(["node", str(ROOT / "scripts/verify" / FLOWS[name])], env=flow_env, timeout=240).returncode:

@@ -1,6 +1,6 @@
 // Condition photos, a return two days late, a breakdown reported on the road and a damage claim with workshop days: six photos the customer answers -> handover -> the clock moves ->
 // late fee and surcharges from the price list (one refused, Admin lowers it) -> settlement -> incident assessed, claimed, paid, closed -> completion -> invoice. Moves the clock, so it runs last.
-const { web, check, day, dong, call, open, login, run, shot, jump, mailbox } = require('./lib.cjs');
+const { web, check, day, dong, call, open, run, shot, jump, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive, acceptContract, payRent, handOver, previewReturn, sixPhotos } = require('./steps.cjs');
 const CAR = 'v1', DAILY = 650000, TOTAL = 2 * DAILY, LATE_RENT = 2 * DAILY, LATE = LATE_RENT * 1.1, DAMAGE = 500000, WORKSHOP = 3 * DAILY, CLAIM = DAMAGE + WORKSHOP;
 const STEP = 130000, FUEL = 2 * STEP, CLEANING = 150000, KEPT = 100000, OWED = LATE + FUEL + KEPT;
@@ -9,7 +9,7 @@ run('late', async browser => {
   const s = await start(browser), { user, staff, userToken, staffToken } = s; await licence(s);
   const mails = mailbox();
   // 0. Admin sets the prices; the quote shows them and the booking keeps them when they change later.
-  const admin = await open(browser); await login(admin, 'admin'); const prices = admin.getByRole('region', { name: 'Phụ phí khi trả xe' });
+  const admin = await open(browser, s.adminToken); const prices = admin.getByRole('region', { name: 'Phụ phí khi trả xe' });
   const setPrices = async (step, cleaning) => {
     await admin.goto(`${web}/admin/catalog`); await prices.getByRole('button', { name: 'Sửa phụ phí Sedan' }).click(); const form = prices.getByRole('form', { name: 'Phụ phí Sedan' });
     await form.getByLabel('Thiếu mỗi vạch').fill(step); await form.getByLabel('Vệ sinh').fill(cleaning); await form.getByRole('button', { name: 'Lưu bảng giá' }).click(); await admin.getByText(/Đã lưu bảng giá/).first().waitFor();
@@ -111,6 +111,7 @@ run('late', async browser => {
   await staff.reload(); await tab(staff, 'Sự cố'); const paid = staff.getByRole('form', { name: 'Xử lý bồi thường' }); await paid.getByLabel('Căn cứ thanh toán').fill('Phiếu thu mẫu');
   await paid.getByRole('button', { name: 'Lưu xử lý bồi thường' }).click(); await paid.waitFor({ state: 'detached' });
   await admin.reload(); await tab(admin, 'Sự cố'); await claimed.getByLabel('Ghi chú đóng hồ sơ').fill('Xong'); await claimed.getByRole('button', { name: 'Đóng hồ sơ' }).click(); await admin.getByText(/Đã cập nhật hồ sơ sự cố/).waitFor();
+  await claimed.getByRole('button', { name: 'Lịch sử' }).click(); await claimed.getByRole('listitem').first().waitFor();
   check('hồ sơ sự cố đã đóng', (await incident()).status, 'CLOSED');
   await (await finish()).waitFor({ state: 'detached' }); check('đơn hoàn tất', (await booking()).status, 'COMPLETED');
   await user.goto(`${web}/user/bookings/${id}/invoice`); await user.getByRole('heading', { level: 1, name: 'Hóa đơn thuê xe' }).waitFor(); await user.waitForLoadState('networkidle'); await shot(user, 'hoa-don-tre');

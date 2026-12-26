@@ -1,6 +1,6 @@
 // Long-rental discount set by Admin and seen on the car page and the quote. Deposit by QR transfer, then a cancellation in time and its refund: file approved -> QR -> two transfers -> confirmed ->
 // customer cancels -> Admin pays the deposit back -> the customer sees it.
-const { web, check, day, vn, dong, call, open, login, run, shot, mailbox } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, open, run, shot, mailbox } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, askDeposit, receive } = require('./steps.cjs');
 const CAR = 'v1', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3, WEEK = 7 * 650000 * 0.95;
 
@@ -8,7 +8,7 @@ run('deposit', async browser => {
   const s = await start(browser), { user, staff, userToken, adminToken } = s; await licence(s);
   const mails = mailbox();
   // 0. Admin sets the discounts of the category; the customer sees them, the hint one day short of 7 and the price from 7 days.
-  const admin = await open(browser); await login(admin, 'admin'); await admin.goto(`${web}/admin/catalog`);
+  const admin = await open(browser, s.adminToken); await admin.goto(`${web}/admin/catalog`);
   const lists = admin.getByRole('region', { name: 'Giảm thuê dài ngày' }), list = lists.getByRole('form', { name: 'Giảm thuê dài ngày Sedan' });
   await lists.getByRole('button', { name: 'Sửa giảm thuê dài ngày Sedan' }).click();
   for (const [days, percent] of [[7, 5], [14, 10], [30, 15]]) await list.getByLabel(`Từ ${days} ngày (%)`).fill(String(percent));

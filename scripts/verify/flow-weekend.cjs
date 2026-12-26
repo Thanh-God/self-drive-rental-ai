@@ -1,6 +1,6 @@
 // Weekend and holiday prices: Admin sets the percents, then the car page, search, quote, booking, contract and a new date all agree.
 // The expected money is worked out here day by day, from the public calendar and not from the page.
-const { web, check, day, vn, dong, call, open, login, run, shot } = require('./lib.cjs');
+const { web, check, day, vn, dong, call, open, run, shot } = require('./lib.cjs');
 const { detail, start, licence, request, review, actOn } = require('./steps.cjs');
 const CAR = 'v1', DAILY = 650000, CATEGORY = 'Sedan', WEEKEND = 10, HOLIDAY = 20, SATURDAY = 715000, FEAST = 780000;
 const add = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10), weekday = iso => new Date(iso).getUTCDay();
@@ -17,7 +17,7 @@ run('weekend', async browser => {
   // 1. Nothing is added before Admin sets the percents; a wrong number stays on the form.
   const found = async () => (await call(null, `/vehicles/search?pickupDate=${friday}&returnDate=${monday}&pickupBranchId=dn&returnBranchId=dn`)).body.items.find(i => i.vehicle.id === CAR);
   check('chưa có mức cộng thì giá như cũ', (await found()).total, 3 * DAILY);
-  const admin = await open(browser); await login(admin, 'admin'); await admin.goto(`${web}/admin/catalog`);
+  const admin = await open(browser, s.adminToken); await admin.goto(`${web}/admin/catalog`);
   const lists = admin.getByRole('region', { name: 'Giá cuối tuần, ngày lễ' }), form = lists.getByRole('form', { name: `Giá cuối tuần, ngày lễ ${CATEGORY}` });
   const set = async (weekend, holiday) => {
     await lists.getByRole('button', { name: `Sửa giá cuối tuần, ngày lễ ${CATEGORY}` }).click();

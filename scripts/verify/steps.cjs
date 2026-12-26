@@ -1,12 +1,12 @@
 // Steps several flows share, each done through the real screens.
-const { web, call, open, tokenOf } = require('./lib.cjs');
+const { assert, web, call, open, tokenOf } = require('./lib.cjs');
 const tab = (page, name) => page.getByRole('tab', { name, exact: true }).click();
 const detail = (page, area, id) => page.goto(`${web}/${area}/bookings/${id}`);
 const picture = (page, extra = 0) => page.screenshot({ clip: { x: 0, y: 0, width: 320 + extra, height: 200 } });
 
 /** Signed-in customer and Đà Nẵng staff pages plus the tokens used to read results back. */
 async function start(browser) {
-  // One sign-in per account: the app allows 30 in 15 minutes from one address, and the flows of a group share them. The form itself is used by account and by login().
+  // The sign-in form itself is used by core, pages and account.
   const [userToken, staffToken, otherStaff, adminToken] = await Promise.all(['user', 'dn', 'hn', 'admin'].map(tokenOf));
   const user = await open(browser, userToken), staff = await open(browser, staffToken);
   const booking = async id => (await call(userToken, `/bookings/${id}`)).body.booking;
@@ -27,8 +27,8 @@ async function licence({ user, userToken }) {
   await photos.getByRole('button', { name: 'Lưu hai mặt ảnh GPLX' }).click();
   await photos.getByRole('button', { name: 'Xem hai mặt GPLX' }).waitFor();
 }
-/** Quote and request, picked up at Đà Nẵng and returned at `back`. `seen(quote)` may check the quote first. Returns the booking id. */
-async function request({ user }, car, from, to, seen, back = 'dn') {
+/** Quote and request, picked up at Đà Nẵng and returned at `back`. `seen(quote)` may check the quote first; `press` sends it. Returns the booking id. */
+async function request({ user }, car, from, to, seen, back = 'dn', press = button => button.click()) {
   await user.goto(`${web}/vehicles/${car}`); await user.getByRole('link', { name: 'Kiểm tra giá & lịch' }).or(user.getByRole('button', { name: 'Kiểm tra giá & lịch' })).click();
   const trip = user.getByRole('form', { name: 'Chuyến đi thuê xe' });
   await trip.getByLabel('Ngày nhận').fill(from); await trip.getByLabel('Ngày trả').fill(to);
@@ -39,7 +39,7 @@ async function request({ user }, car, from, to, seen, back = 'dn') {
   const quote = user.getByRole('region', { name: 'Báo giá chuyến đi' }); await quote.waitFor();
   if (seen) await seen(quote);
   for (const box of await quote.getByRole('checkbox').all()) await box.check();
-  await quote.getByRole('button', { name: 'Gửi yêu cầu thuê' }).click();
+  await press(quote.getByRole('button', { name: 'Gửi yêu cầu thuê' }));
   await user.waitForURL(url => /\/user\/bookings\/(?!new)[^/]+$/.test(url.pathname));
   return new URL(user.url()).pathname.split('/').pop();
 }
@@ -65,9 +65,9 @@ async function payRent({ staff }) {
   const rent = staff.getByRole('form', { name: 'Ghi nhận phần tiền thuê còn lại' });
   await rent.getByRole('checkbox').check(); await rent.getByRole('button', { name: 'Ghi nhận đã thu' }).click(); await rent.waitFor({ state: 'detached' });
 }
-async function handOver(s, km) {
+async function handOver(s, km, press = button => button.click()) {
   const form = await actOn(s, 'IN_PROGRESS'); await form.getByLabel('Tình trạng xe').fill('Xe sạch'); await form.getByLabel('Mức nhiên liệu').selectOption('6');
-  await form.getByLabel('Số km').fill(String(km)); for (const box of await form.getByRole('checkbox').all()) await box.check(); await form.getByRole('button', { name: 'Bàn giao xe' }).click();
+  await form.getByLabel('Số km').fill(String(km)); for (const box of await form.getByRole('checkbox').all()) await box.check(); await press(form.getByRole('button', { name: 'Bàn giao xe' }));
 }
 /** Fills the return form up to its preview; the caller checks the preview and confirms. */
 async function previewReturn({ staff }, km, fuel = 6) {
@@ -96,4 +96,12 @@ async function sixPhotos(page, form) {
   for (const [i, slot] of ['front', 'back', 'left', 'right', 'interior', 'dashboard'].entries()) await form.locator(`[name=${slot}]`).setInputFiles({ name: `${slot}.png`, mimeType: 'image/png', buffer: await picture(page, 10 * i) });
   await form.getByRole('button', { name: 'Lưu 6 ảnh hiện trạng' }).click();
 }
-module.exports = { tab, detail, start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn, askDeposit, receive, sixPhotos };
+/** One more car at Đà Nẵng like the first sample, for a flow that must not book the cars other flows need. Returns its id. */
+async function extraCar(adminToken, plate) {
+  const { id: _, amenities, images, createdAt, longRentalDiscounts, dayRates, ...like } = (await call(null, '/vehicles')).body.find(c => c.id === 'v1');
+  const { status, body } = await call(adminToken, '/admin/vehicles', 'POST', { ...like, name: `Xe thêm ${plate}`, plate, homeBranchId: 'dn', currentBranchId: 'dn', status: 'ACTIVE', version: 0 });
+  assert.equal(status, 200, `tạo xe ${plate}: ${JSON.stringify(body)}`);
+  const papers = await call(adminToken, `/admin/vehicles/${body.id}/documents`, 'PUT', { inspectionExpiresOn: '2035-12-31', insuranceExpiresOn: '2035-12-31', expectedVersion: body.version });
+  assert.equal(papers.status, 200, `giấy tờ ${plate}: ${JSON.stringify(papers.body)}`); return body.id;
+}
+module.exports = { extraCar, tab, detail, start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn, askDeposit, receive, sixPhotos };

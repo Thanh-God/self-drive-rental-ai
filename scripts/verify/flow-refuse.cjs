@@ -2,7 +2,7 @@
 // rent recorded by mistake and undone, rent paid back, extension withdrawn and refused, a penalty Admin does not allow.
 const { web, check, day, vn, dong, call, open, run, shot } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, askDeposit, receive, acceptContract, payRent, handOver, previewReturn, sixPhotos } = require('./steps.cjs');
-const CAR = 'v1', OTHER = 'v3', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3, REST = TOTAL - DEPOSIT, PENALTY = 200000;
+const CAR = 'v1', OTHER = 'v3', TOTAL = 2 * 650000, DEPOSIT = TOTAL * 0.3, REST = TOTAL - DEPOSIT, PENALTY = 200000, EXTRA = 100000;
 
 run('refuse', async browser => {
   const s = await start(browser), { user, staff, userToken } = s, admin = await open(browser, s.adminToken); await licence(s);
@@ -60,7 +60,17 @@ run('refuse', async browser => {
   await staff.goto(`${web}/staff/fleet`); await car.getByRole('button', { name: 'Hoạt động', exact: true }).click(); await car.getByRole('button', { name: 'Bảo trì', exact: true }).and(staff.locator(':enabled')).waitFor();
 
   // 6. On the road: one extension withdrawn by the customer, one refused by the branch; neither moves the return day.
-  id = await request(s, OTHER, day(0), day(2)); await review(s, id); await askDeposit(s); await receive(s, DEPOSIT, 'MAU-GIAHAN'); await acceptContract(s, id); await detail(staff, 'staff', id); await payRent(s);
+  id = await request(s, OTHER, day(0), day(2)); await review(s, id); await askDeposit(s); await receive(s, EXTRA, 'MAU-LE');
+  // A first transfer is only part of the deposit and the customer wants it back: Admin asks for the refund, then decides on it.
+  await admin.goto(`${web}/admin/payments`); const money = async () => (await call(s.adminToken, '/admin/payments')).body, paid = (await money()).payments.find(p => p.bookingId === id), sure = () => admin.getByRole('dialog', { name: 'Xác nhận thao tác hoàn tiền' }).getByRole('button', { name: 'Xác nhận thao tác' }).click();
+  const got = region(admin, `Khoản nhận ${paid.id}`); await got.getByRole('button', { name: 'Tạo yêu cầu hoàn phần chưa áp dụng' }).click(); const more2 = region(admin, 'Tạo yêu cầu hoàn thủ công');
+  await more2.getByLabel(/Số tiền yêu cầu hoàn/).fill(String(EXTRA + 1)); await more2.getByLabel('Lý do yêu cầu hoàn').fill('Khách chuyển nhầm'); await more2.getByRole('button', { name: 'Tạo yêu cầu hoàn' }).click();
+  const over = await call(s.adminToken, '/admin/refunds/create-manual', 'POST', { paymentId: paid.id, amount: EXTRA + 1, reason: 'Thử' }); // past the form, straight to the server
+  check('không yêu cầu hoàn quá số đã nhận', [over.status, (await money()).refunds.filter(r => r.bookingId === id).length], [400, 0]);
+  await more2.getByLabel(/Số tiền yêu cầu hoàn/).fill(String(EXTRA)); await more2.getByRole('button', { name: 'Tạo yêu cầu hoàn' }).click(); await sure(); await got.getByText(/Đã có yêu cầu hoàn thủ công/).waitFor();
+  const asked = (await money()).refunds.find(r => r.bookingId === id), line = region(admin, `Yêu cầu hoàn ${asked.id}`); await line.getByLabel('Lý do quyết định').fill('Đúng số đã nhận'); await line.getByRole('button', { name: 'Duyệt khoản hoàn' }).click(); await sure(); await line.getByRole('button', { name: /Bắt đầu xử lý hoàn/ }).waitFor();
+  check('khoản chuyển lẻ được duyệt hoàn', (await money()).refunds.filter(r => r.bookingId === id).map(r => [r.status, r.amount]), [['APPROVED', EXTRA]]); check('đơn vẫn chờ đủ cọc', (await s.booking(id)).status, 'PENDING');
+  await staff.reload(); await tab(staff, 'Thanh toán'); await receive(s, DEPOSIT, 'MAU-GIAHAN'); await acceptContract(s, id); await detail(staff, 'staff', id); await payRent(s);
   await sixPhotos(staff, staff.getByRole('form', { name: 'Chụp ảnh trước khi giao' })); await staff.getByTestId('condition-awaiting').waitFor();
   await detail(user, 'user', id); const seen = user.getByRole('form', { name: 'Xác nhận hiện trạng xe' }); await seen.getByLabel('Đúng hiện trạng xe').check(); await seen.getByRole('button', { name: 'Gửi phản hồi' }).click(); await user.getByTestId('condition-response').waitFor();
   await staff.reload(); await handOver(s, 9000); await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).waitFor(); await user.reload();
@@ -86,5 +96,9 @@ run('refuse', async browser => {
   await staff.reload(); await tab(staff, 'Thanh toán'); const debt = staff.getByRole('form', { name: 'Xử lý công nợ vượt hạn' }); await debt.getByLabel('Số tiền').fill(String(PENALTY)); await debt.getByLabel('Tham chiếu phiếu thu').fill('MAU-PHAT'); await debt.getByLabel('Lý do').fill('Thu khoản phạt');
   await debt.getByRole('button', { name: 'Kiểm tra ghi nhận' }).click(); await debt.getByRole('button', { name: 'Xác nhận ghi nhận' }).click(); await staff.getByRole('heading', { name: /Đã thu đủ/ }).first().waitFor();
   form = await actOn(s, 'COMPLETED'); await form.getByRole('button', { name: 'Hoàn tất đơn thuê' }).click(); await form.waitFor({ state: 'detached' }); check('đơn hoàn tất', (await read(id)).booking.status, 'COMPLETED');
+  // The idle car is photographed again; the customer sees the newest photos on its page.
+  await staff.goto(`${web}/staff/fleet`); const idle = staff.locator('article').filter({ hasText: 'Hyundai Accent' }); await idle.getByRole('button', { name: 'Chụp ảnh hiện trạng' }).click();
+  await sixPhotos(staff, staff.getByRole('form', { name: 'Ảnh hiện trạng Hyundai Accent' })); await staff.getByText('Đã lưu ảnh hiện trạng của Hyundai Accent.').waitFor();
+  await user.goto(`${web}/vehicles/${OTHER}`); const now = region(user, 'Hiện trạng gần nhất'); await now.locator('img').nth(5).waitFor(); check('khách thấy đủ 6 ảnh hiện trạng', await now.locator('img').count(), 6); await shot(user, 'anh-hien-trang');
   check('không có lỗi trang hoặc lỗi máy chủ', [user, staff, admin].flatMap(p => p.problems), []);
 });

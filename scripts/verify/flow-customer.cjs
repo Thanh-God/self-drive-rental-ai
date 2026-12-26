@@ -1,9 +1,9 @@
 // What a new customer does around a trip: filter, favourites, compare, being asked to sign in, profile, review after the trip, new password.
 // Admin hides and shows the review. The customer is made here, so the sample accounts keep their names and passwords.
 const fs = require('node:fs'), path = require('node:path');
-const { web, check, day, dong, call, open, run, shot } = require('./lib.cjs');
-const { detail, start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
-const email = `moi-${Date.now()}@customer-flow.test`, OLD = 'Cu!matkhau2026A', NEXT = 'Moi!matkhau2026B', CAR = 'v3', WORDS = 'Xe sạch, giao đúng giờ';
+const { web, check, day, dong, call, tokenOf, open, run, shot } = require('./lib.cjs');
+const { extraCar, detail, start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
+const email = `moi-${Date.now()}@customer-flow.test`, OLD = 'Cu!matkhau2026A', NEXT = 'Moi!matkhau2026B', WORDS = 'Xe sạch, giao đúng giờ';
 const signIn = async password => (await call(null, '/auth/login', 'POST', { email, password }));
 const phone = async token => (await call(token, '/auth/me')).body.phone || '';
 async function mailedCode() {
@@ -21,6 +21,10 @@ run('customer', async browser => {
   await page.getByLabel('Sắp xếp').selectOption('price-desc'); const names = cars.slice().sort((a, b) => b.dailyPrice - a.dailyPrice).map(c => c.name);
   await page.waitForFunction(first => document.querySelector('.vehicle-grid h2, .vehicle-grid h3')?.textContent.includes(first), names[0]);
   check('giá cao đứng trước', (await page.locator('.vehicle-grid').getByRole('button', { name: /^Yêu thích / }).evaluateAll(all => all.map(b => b.getAttribute('aria-label').slice(10)))).slice(0, 3), names.slice(0, 3));
+  const trip = page.getByRole('form', { name: 'Tìm xe theo chuyến' }); await trip.getByLabel('Điểm nhận').selectOption('dn');
+  await trip.getByLabel('Ngày nhận').fill(day(30)); await trip.getByLabel('Ngày trả').fill(day(32)); await trip.getByRole('button', { name: 'Tìm xe', exact: true }).click(); await page.waitForURL(/start=/);
+  const open2 = (await call(null, `/vehicles/search?pickupDate=${day(30)}&returnDate=${day(32)}&pickupBranchId=dn&returnBranchId=dn`)).body.items.length; await page.getByText(`${open2} xe phù hợp`).waitFor(); check('tìm theo ngày chỉ còn xe trống', await shown(), String(open2)); await shot(page, 'tim-theo-ngay');
+  await page.goto(`${web}/vehicles?sort=price-desc`); await page.getByText(/^\d+ xe phù hợp$/).waitFor();
   const pick = (kind, name) => page.getByRole('button', { name: `${kind} ${name}`, exact: true });
   await pick('Yêu thích', names[0]).click(); await pick('So sánh', names[0]).click(); await pick('So sánh', names[1]).click(); await page.getByText('Đã chọn 2/3 xe').waitFor();
   await page.getByRole('link', { name: 'So sánh xe (2)' }).click(); const table = page.getByRole('region', { name: 'Bảng so sánh xe' });
@@ -30,6 +34,7 @@ run('customer', async browser => {
   await page.goto(`${web}/khong-co-trang-nay`); await page.getByRole('link').first().waitFor(); check('trang không tồn tại vẫn có lối về', /không tìm thấy|không tồn tại/i.test(await page.locator('body').innerText()), true); await shot(page, 'khong-co-trang');
 
   // 2. Booking asks to sign in; the guest makes an account and verifies the email.
+  const CAR = await extraCar(await tokenOf('admin'), 'KHACH-1');
   await page.goto(`${web}/user/bookings/new?vehicleId=${CAR}`); await page.waitForURL(/\/login/); check('đặt xe thì được mời đăng nhập', new URL(page.url()).pathname, '/login');
   await page.goto(`${web}/register`); await page.getByLabel('Họ và tên').fill('Khách Mới'); await page.getByLabel('Email').fill(email); await page.locator('[name=password]').fill(OLD); await page.getByRole('button', { name: 'Đăng ký' }).click(); await page.waitForURL(/\/verify-email$/);
   await page.getByLabel('Mã xác thực').fill(await mailedCode()); await page.getByRole('button', { name: 'Xác thực email' }).click(); await page.waitForURL(/\/user\/bookings$/);

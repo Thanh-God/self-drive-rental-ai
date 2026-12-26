@@ -16,9 +16,12 @@ async function call(token, url, method = 'GET', body) {
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
+/** The app allows 30 sign-ins in 15 minutes from one address, so the flows of a group share the session of each sample account. */
 async function tokenOf(who) {
+  const kept = path.join(out, `phien-${who}`); // the throwaway copy's folder, never in git
+  if (fs.existsSync(kept)) { const token = fs.readFileSync(kept, 'utf8'); if ((await call(token, '/auth/me')).status === 200) return token; }
   const { status, body } = await call(null, '/auth/login', 'POST', { email: EMAIL[who], password });
-  assert.equal(status, 200, `đăng nhập ${who}`); return body.token;
+  assert.equal(status, 200, `đăng nhập ${who}`); fs.writeFileSync(kept, body.token); return body.token;
 }
 /** A page of its own session. `problems` collects script errors and server failures the eye would miss. */
 async function open(browser, token, more = {}) {
@@ -66,6 +69,12 @@ function mailbox() {
     async all() { await new Promise(done => setTimeout(done, 2500)); return now(); },
   };
 }
-const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+const shot = async (page, name) => { await page.waitForLoadState('networkidle'); await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true }); };
 const savePdf = (page, name) => page.pdf({ path: path.join(out, `${name}.pdf`), preferCSSPageSize: true, printBackground: true });
-module.exports = { assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, savePdf, jump, jumpPage, mailbox };
+/** Runs SQL on the H2 file of the throwaway copy, only to put in more data than a person would type. */
+function sql(statements) {
+  const [java, ...args] = JSON.parse(process.env.VERIFY_SQL); if (!args.some(a => a.startsWith('jdbc:h2:file:'))) throw Error('Chỉ dùng với H2 tạm.');
+  const said = require('node:child_process').execFileSync(java, [...args, statements], { encoding: 'utf8' }); // the shell exits with 0 even after an error
+  assert.ok(!said.includes('Error:'), said.slice(0, 600));
+}
+module.exports = { sql, assert, web, check, day, vn, dong, call, tokenOf, open, login, run, shot, savePdf, jump, jumpPage, mailbox };

@@ -1,4 +1,6 @@
 """python -m unittest discover -s scripts/verify"""
+import contextlib
+import io
 import os
 import re
 import socket
@@ -97,6 +99,13 @@ class Coverage(unittest.TestCase):
     def test_an_exemption_that_is_used_or_unknown_is_reported(self):
         run_dir = self.calls('["GET","/health",200]')
         self.assertEqual([("GET", "/gone"), ("GET", "/health")], coverage.report(run_dir, self.ENDPOINTS, {("GET", "/health"): "x", ("GET", "/gone"): "x"})[2])
+
+    def test_a_missing_or_stale_line_fails_the_run_and_a_full_table_passes(self):
+        run_dir = self.calls('["GET","/vehicles/search",200]')
+        with mock.patch.object(coverage, "declared", return_value={("GET", "/vehicles/search"), ("GET", "/health")}), contextlib.redirect_stdout(io.StringIO()):
+            for exempt, good in (({}, False), ({("GET", "/health"): "x"}, True), ({("GET", "/health"): "x", ("GET", "/vehicles/search"): "x"}, False)):
+                with mock.patch.object(coverage, "EXEMPT", exempt):
+                    self.assertEqual(good, coverage.show(run_dir))
 
     def test_the_real_list_is_read_whole_and_every_exemption_says_why(self):
         source = coverage.MATRIX.read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 // The trip planner and the assistant without any outside model: places with opening hours -> a day plan -> saved and opened again -> a route between branches -> a few questions.
 // Driving times come from a small stand-in on the routing port, so this proves the screens and the rules, not the real map.
 const http = require('node:http');
-const { web, check, day, call, open, run, shot } = require('./lib.cjs');
+const { web, check, day, call, sql, open, run, shot } = require('./lib.cjs');
 const { start } = require('./steps.cjs');
 const PLACES = [['Chùa Thử', 16.06, 108.21], ['Bảo tàng Thử', 16.07, 108.23], ['Bãi biển Thử', 16.05, 108.25]];
 const km = (a, b) => 111 * Math.hypot(a[1] - b[1], (a[0] - b[0]) * Math.cos(a[1] * Math.PI / 180));
@@ -35,7 +35,9 @@ run('assistant', async browser => {
     await name.fill('Một ngày Đà Nẵng'); await user.getByRole('button', { name: 'Lưu vào tài khoản' }).click(); await user.getByText('Hành trình đã được lưu thành công!').waitFor();
     await user.goto(`${web}/user/itineraries`); const item = user.getByRole('listitem').filter({ hasText: 'Một ngày Đà Nẵng' }); await item.getByRole('link', { name: 'Xem chi tiết hành trình' }).click();
     await user.getByRole('heading', { name: 'Bảo tàng Thử' }).waitFor(); const saved = new URL(user.url()).pathname.split('/').pop(); await shot(user, 'hanh-trinh-da-luu');
-    check('người khác không mở được hành trình', [(await call(null, `/itineraries/${saved}`)).status, (await call(s.staffToken, `/itineraries/${saved}`)).status >= 403], [401, true]);
+    // Another customer has the right role and a proven address, so only the owner check stands in the way.
+    const email = `la-${Date.now()}@assistant-flow.test`, other = await call(null, '/auth/register', 'POST', { email, fullName: 'Khách lạ', password: 'La!matkhau2026A' }); sql(`update users set email_verified_at = current_timestamp where email = '${email}'`);
+    check('người khác không mở được hành trình', [other.status, ...(await Promise.all([null, s.staffToken, other.body.token].map(async token => (await call(token, `/itineraries/${saved}`)).status)))], [201, 401, 403, 404]);
 
     // 2. A route from one branch to the other.
     await user.goto(`${web}/ai/itinerary`); await user.getByRole('tab', { name: 'Lộ trình chuyến đi' }).click(); const trip = user.getByRole('form', { name: 'Chọn chuyến' });

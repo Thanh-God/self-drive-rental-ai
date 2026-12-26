@@ -1,6 +1,6 @@
 // Picked up at Đà Nẵng, returned at Hà Nội; then a traffic fine the company has to pay first and a claim the customer disputes.
 // Moves the clock, so it runs last in its group.
-const { web, check, day, dong, call, open, login, run, shot, jump } = require('./lib.cjs');
+const { web, check, day, dong, call, open, run, shot, jump } = require('./lib.cjs');
 const { tab, detail, start, licence, request, review, actOn, acceptContract, payRent, handOver, previewReturn } = require('./steps.cjs');
 const CAR = 'v3', RENT = 2 * 600000, ROUTE = 1500000, FINE = 900000, AGREED = 600000; // Hyundai Accent: core leaves the Vios reserved
 
@@ -16,12 +16,12 @@ run('oneway', async browser => {
   await staff.reload(); await staff.getByRole('tab', { name: 'Tổng quan' }).waitFor(); await staff.waitForLoadState('networkidle');
   const stolen = await call(staffToken, `/bookings/${id}/actions`, 'POST', { next: 'RETURNED', version: (await booking()).version, condition: 'Thử', maintenance: false, fuelLevel: 6, odometerKm: 12800 });
   check('chi nhánh giao không nhận trả thay được', [await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).count(), stolen.status, (await booking()).status], [0, 403, 'IN_PROGRESS']);
-  const hanoi = await open(browser); await login(hanoi, 'hn'); const h = { ...s, staff: hanoi }; await detail(hanoi, 'staff', id);
+  const hanoi = await open(browser, s.otherStaff); const h = { ...s, staff: hanoi }; await detail(hanoi, 'staff', id);
   const back = await previewReturn(h, 12800); await back.getByRole('button', { name: 'Xác nhận đã nhận xe' }).click(); await back.waitFor({ state: 'detached' });
   check('đã trả tại Hà Nội', [(await booking()).status, (await booking()).actualReturnBranchId], ['RETURNED', 'hn']);
 
   // 1b. The reading of that return makes the car overdue for service. The branch holding it is told and records the service; the car stays in use.
-  const admin = await open(browser); await login(admin, 'admin'); await admin.goto(`${web}/admin/vehicles`);
+  const admin = await open(browser, s.adminToken); await admin.goto(`${web}/admin/vehicles`);
   const service = page => page.getByRole('region', { name: 'Bảo dưỡng định kỳ' }), schedule = async token => (await call(token, '/vehicles/service-schedule')).body.find(c => c.id === CAR);
   await service(admin).getByText(/Chưa có thông tin: \d+ xe/).click(); await service(admin).getByRole('button', { name: /Sửa lịch bảo dưỡng Hyundai Accent/ }).click();
   const plan = admin.getByRole('form', { name: 'Lịch bảo dưỡng xe' }); await plan.getByLabel('Số km lần gần nhất').fill('7.000'); await plan.getByLabel('Ngày bảo dưỡng gần nhất').fill(day(-30));

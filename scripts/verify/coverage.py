@@ -12,7 +12,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MATRIX = ROOT / "backend/src/test/java/com/carrental/EndpointAuthorizationMatrixTest.java"
 # Endpoints no flow can reach through a screen, each with the reason.
+VNPAY = "chỉ dùng với cổng thử của VNPAY; bản kiểm chứng dùng chuyển khoản QR, có test máy chủ"
+MAIL = "nút chỉ hiện khi gửi mail hỏng; bản kiểm chứng luôn gửi được, có test máy chủ"
+UNUSED = "không màn hình nào gọi, chỉ có test máy chủ"
 EXEMPT = {
+    ("GET", "/health"): "dành cho giám sát; run.py chờ địa chỉ này khi bật ứng dụng",
+    ("GET", "/payments/vnpay/ipn"): VNPAY,
+    ("POST", "/bookings/{id}/deposit/session"): VNPAY,
+    ("POST", "/admin/payments/{id}/reconcile"): VNPAY,
+    ("POST", "/admin/refunds/{id}/process"): VNPAY,
+    ("POST", "/admin/refunds/{id}/reconcile"): VNPAY,
+    ("POST", "/incidents/{id}/resend-claim"): MAIL,
+    ("POST", "/incidents/{id}/resend-notice"): MAIL,
+    ("POST", "/admin/refunds/{id}/decide-manual"): "không màn hình nào gọi; chạy đúng hàm của /decide",
+    ("GET", "/admin/locations/{id}"): UNUSED,
+    ("GET", "/admin/ai/chat-gaps"): UNUSED,
+    ("POST", "/ai/criteria/parse"): UNUSED,
+    ("POST", "/ai/recommendations"): UNUSED,
 }
 
 
