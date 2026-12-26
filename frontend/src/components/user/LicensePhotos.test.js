@@ -42,15 +42,15 @@ test("missing license asks user to save details without creating an upload form"
   assert.equal(container.querySelector("form"), null); assert.equal(requests.length, 0);
 });
 test("upload sends version and both file parts, single-flight and saved readback callback", async () => {
-  let saved = 0;
-  await mount({ license: fixture, onSaved() { saved++; } });
+  let saved = 0, savedText = "";
+  await mount({ license: fixture, onSaved(text) { saved++; savedText = text; } });
   assert.equal(container.querySelectorAll('input[type="file"][required]').length, 2);
   await submit(); await submit(); assert.equal(requests.length, 1);
   assert.equal(requests[0].config.method, "put"); assert.equal(requests[0].config.url, "/me/license/photos");
   const form = requests[0].config.data;
   assert.equal(form.get("version"), "7"); assert.ok(form.has("front")); assert.ok(form.has("back"));
   assert.notEqual(requests[0].config.headers.get("Content-Type"), "application/json");
-  await resolve(0, { version: 8 }); assert.equal(saved, 1); assert.match(container.textContent, /Đã lưu hai mặt ảnh GPLX/);
+  await resolve(0, { version: 8 }); assert.equal(saved, 1); assert.match(container.textContent, /Đã lưu hai mặt ảnh GPLX/); assert.match(savedText, /Đã lưu hai mặt ảnh GPLX/);
 });
 test("staff requests changes with expected version and explicit reason; no physical verification", async () => {
   let saved = 0;

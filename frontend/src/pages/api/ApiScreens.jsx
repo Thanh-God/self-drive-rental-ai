@@ -2322,7 +2322,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                             </section>
                           ) : null}
                           {isStaff && license && assignedBranchIds.has(booking.pickupBranchId) && ["PENDING", "CONFIRMED"].includes(booking.status) ? (
-                            <div className="panel"><LicensePhotos key={`${booking.id}-${license.version}`} license={license} bookingId={booking.id} onSaved={request.reload} /></div>
+                            <div className="panel"><LicensePhotos key={`${booking.id}-${license.version}`} license={license} bookingId={booking.id} onSaved={(text) => { setNotice(text); request.reload(); }} /></div>
                           ) : null}
                           <SecondDriver key={`driver-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                           <HandoverRecords records={detail.records} area={area} />
@@ -2858,7 +2858,7 @@ export function ApiProfilePage() {
                   </button>
                   </div>
                 </form>
-                <div className="profile-photos"><LicensePhotos key={license?.version ?? "new"} license={license} onSaved={licenseRequest.reload} /></div>
+                <div className="profile-photos"><LicensePhotos key={license?.version ?? "new"} license={license} onSaved={(text) => { setMessage(text); licenseRequest.reload(); }} /></div>
                 </div>
               ),
             },

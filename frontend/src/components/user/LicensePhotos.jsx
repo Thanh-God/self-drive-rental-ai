@@ -60,8 +60,9 @@ export default function LicensePhotos({ license, bookingId, onSaved, readOnly = 
       }
       if (getStoredToken() !== token) return;
       setShow(false); form.reset();
-      setMessage(bookingId ? "Đã lưu kết quả kiểm tra hồ sơ. Vẫn cần đối chiếu bản gốc khi giao xe." : "Đã lưu hai mặt ảnh GPLX. Hồ sơ đang chờ kiểm tra.");
-      onSaved();
+      const saved = bookingId ? "Đã lưu kết quả kiểm tra hồ sơ. Vẫn cần đối chiếu bản gốc khi giao xe." : "Đã lưu hai mặt ảnh GPLX. Hồ sơ đang chờ kiểm tra.";
+      setMessage(saved);
+      onSaved(saved); // the page loads the licence again and draws this form anew, so the page keeps the message
     } catch (e) {
       if (getStoredToken() === token) setError(getErrorMessage(e, "Không lưu được hồ sơ ảnh GPLX."));
     } finally { inFlight.current = false; setBusy(false); }
