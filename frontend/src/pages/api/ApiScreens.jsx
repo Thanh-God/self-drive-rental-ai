@@ -807,6 +807,9 @@ export function ApiVehicleDetailPage() {
   const retry = () => {
     vehicleRequest.reload();
     catalogRequest.reload();
+    // One press brings the whole page back, not only the part that hid the rest.
+    if (branchesRequest.error) branchesRequest.reload();
+    if (vehicleReviewsRequest.error) vehicleReviewsRequest.reload();
   };
   // Coming from a card, its photo and name stay on screen while the rest loads. The price waits for the server.
   const preview = state?.preview?.id === vehicleId ? state.preview : null;

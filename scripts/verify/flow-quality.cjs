@@ -66,7 +66,7 @@ run('quality', async browser => {
         if (!told || !button || scripts.length) await shot(page, `loi-${who}-${url.replace(/\W+/g, '-')}-${kind === 'mất mạng' ? 'mang' : '500'}`);
         await page.unroute(/\/api\/v1\/(?!auth\/me)/); if (!told || !button || kind === 'mất mạng') continue;
         // The server is back: the button must bring the page back too.
-        for (let i = 0; i < button && await failed(page).count(); i++) { const again = page.getByRole('button', { name: /tải lại|thử lại/i }).filter({ visible: true }).first(); if (!await again.count()) break; const now = await failed(page).count(); await again.click(); for (let t = 0; t < 30 && await failed(page).count() >= now; t++) await page.waitForTimeout(100); }
+        for (let i = 0; i < button && await failed(page).count(); i++) { const again = page.getByRole('button', { name: /tải lại|thử lại/i }).filter({ visible: true }).first(); if (!await again.count()) break; const now = await failed(page).count(); await again.click(); for (let t = 0; t < 30 && await failed(page).count() >= now; t++) await page.waitForTimeout(100); await page.waitForTimeout(500); }
         const left = await failed(page).count(); if (left) { wrong.push(`${who} ${url}: máy chủ đã chạy lại mà bấm tải lại vẫn còn ${left} báo lỗi`); await shot(page, `con-loi-${who}-${url.replace(/\W+/g, '-')}`); }
       }
     }

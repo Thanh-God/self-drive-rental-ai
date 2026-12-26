@@ -71,6 +71,16 @@ test("a photo of another car is not used, and an address opened directly still s
     assert.ok(host.querySelector('[aria-busy="true"]'));
   }
 });
+test("when everything on the car page failed, one press of retry brings all of it back", async () => {
+  const get = api.get; let up = false; const answers = { "/vehicles/v1": { id: "v1", name: "Toyota Vios", price: 650000, seats: 5, transmission: "AUTO", status: "ACTIVE", currentBranchId: "dn" }, "/vehicles/catalog": { brands: [], categories: [], amenities: [] }, "/branches": [{ id: "dn", name: "Đà Nẵng", status: "ACTIVE" }], "/vehicles/v1/reviews": [] };
+  api.get = async (path) => { if (!up) throw new Error("down"); return { data: answers[path] ?? [] }; };
+  try {
+    const host = await mount(h(router.Routes, null, h(router.Route, { path: "/vehicles/:vehicleId", element: h(Detail) })), "/vehicles/v1");
+    const retry = [...host.querySelectorAll("button")].find((b) => /tải lại/i.test(b.textContent)); assert.ok(host.querySelector('[role="alert"]'));
+    up = true; await act(async () => retry.click());
+    assert.match(host.textContent, /Đà Nẵng/); assert.match(host.textContent, /Xe chưa có đánh giá công khai/); assert.equal(host.querySelector('[role="alert"]'), null);
+  } finally { api.get = get; }
+});
 test("a new address replaces the page; a filter in the same address keeps it", async () => {
   let go; const Go = () => { go = router.useNavigate(); return null; };
   const host = await mount([h(Go, { key: "go" }), h(Transition, { key: "page" }, h("input"))], "/vehicles");
