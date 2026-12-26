@@ -729,6 +729,13 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
     setActiveTab("info");
   }
 
+  // The reminders above the list name the same cars, so they are read again with it.
+  function reloadCars() {
+    vehiclesRequest.reload();
+    serviceRequest.reload();
+    if (!fleet) documentsRequest.reload();
+  }
+
   async function deleteVehicle(vehicle) {
     if (busy || deletePending.current || !(await confirm(
       `Xóa xe ${vehicle.name} (${vehicle.plate}) khỏi hệ thống? Thao tác không thể hoàn tác. Xe đã có đơn thuê sẽ không được xóa; hãy dùng Ngừng khai thác.`,
@@ -744,7 +751,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
       });
       if (form.id === vehicle.id) resetVehicleForm();
       setNotice(`Đã xóa xe ${vehicle.name}.`);
-      vehiclesRequest.reload();
+      reloadCars();
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Không thể xóa xe."));
     } finally {
@@ -814,7 +821,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
           setNotice("Đã tạo xe.");
         }
       }
-      vehiclesRequest.reload();
+      reloadCars();
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Không thể lưu thông tin xe."));
     } finally {
@@ -843,7 +850,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
       if (status === "MAINTENANCE") showImpact(vehicle);
       else setImpactVehicle((current) => (current?.id === vehicle.id ? null : current));
       setNotice(`Đã cập nhật tình trạng vận hành xe ${vehicle.name}.`);
-      vehiclesRequest.reload();
+      reloadCars();
     } catch (requestError) {
       setError(
         getErrorMessage(requestError, "Không thể cập nhật tình trạng xe."),
@@ -1273,7 +1280,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                       ...current, plate: updated.plate, brandId: updated.brandId, categoryId: updated.categoryId,
                       seats: String(updated.seats), transmission: updated.transmission, version: updated.version,
                     });
-                    setError(""); setNotice("Đã đính chính thông số xe."); vehiclesRequest.reload();
+                    setError(""); setNotice("Đã đính chính thông số xe."); reloadCars();
                   }} />
               </div> : null}
               {form.id && activeTab === "transfer" ? <div className="space-y-4">
@@ -1281,7 +1288,7 @@ export function ApiVehiclesAdminPage({ fleet = false }) {
                   active={activeTab === "transfer"} busy={busy} setBusy={setBusy}
                   onSaved={updated => {
                     setForm(current => current.id !== updated.id ? current : { ...current, currentBranchId: updated.currentBranchId, version: updated.version });
-                    setError(""); setNotice("Đã ghi nhận điều chuyển xe."); vehiclesRequest.reload();
+                    setError(""); setNotice("Đã ghi nhận điều chuyển xe."); reloadCars();
                   }} />
               </div> : null}
               {form.id && activeTab === "documents" ? <div className="space-y-4">
