@@ -71,3 +71,8 @@ test("child seats to prepare are shown in the list and at the top of the booking
   assert.match(renderToStaticMarkup(h(WorkHead, { booking: { ...base, childSeats } })), /Ghế trẻ em<\/dt><dd>1 ghế có đai/);
   assert.doesNotMatch(row({}) + renderToStaticMarkup(h(WorkHead, { booking: base })), /Ghế trẻ em/);
 });
+
+test("the second driver and the review status are at the top of the booking", () => {
+  assert.match(renderToStaticMarkup(h(WorkHead, { booking: { ...base, secondDriver: { fullName: "Trần Thị Lái Hai", status: "PENDING" } } })), /Người lái thứ hai<\/dt><dd>Trần Thị Lái Hai \(chờ duyệt ảnh\)/);
+  assert.doesNotMatch(renderToStaticMarkup(h(WorkHead, { booking: base })), /Người lái thứ hai/);
+});

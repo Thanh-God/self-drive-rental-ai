@@ -67,10 +67,11 @@ export function MyViolationNotices() {
   const empty = !request.loading && !request.error && !request.data?.length;
   return <section className={empty ? "is-empty" : "panel space-y-3"} aria-label="Thông báo vi phạm của tôi">
     <h2 className={empty ? "sr-only" : "text-lg font-semibold"}>Thông báo vi phạm</h2>
-    {request.loading ? <p role="status">Đang tải thông báo...</p> : request.error ? <Notice error>{request.error}<button className="btn-secondary" onClick={request.reload}>Thử tải lại thông báo</button></Notice> : request.data?.length ? request.data.map(({incident,vehicleName,vehicleId}) =>
+    {request.loading ? <p role="status">Đang tải thông báo...</p> : request.error ? <Notice error>{request.error}<button className="btn-secondary" onClick={request.reload}>Thử tải lại thông báo</button></Notice> : request.data?.length ? request.data.map(({incident,vehicleName,vehicleId,secondDriver}) =>
       <article className="border-t pt-4" key={incident.id}>
         <p>{vehicleName || vehicleId}, <Link className="text-link" to={`/user/bookings/${encodeURIComponent(incident.bookingId)}`}>Đơn {incident.bookingId}</Link></p>
         <p>{dateTime(incident.occurredAt)}: {incident.description}</p>
+        {secondDriver ? <p>Đơn này có hai người lái: bạn và {secondDriver}. Hai người tự đối chiếu ai cầm lái lúc đó.</p> : null}
         <FineDetails incident={incident} />
       </article>) : <p>Chưa có thông báo vi phạm.</p>}
   </section>;

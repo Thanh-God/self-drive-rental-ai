@@ -235,6 +235,7 @@ public class ExtensionService {
                 license.automaticOnly(), v.transmission, v.seats, license.expiresOn(), end))
                 throw DomainException.bad("GPLX không phù hợp xe hoặc không còn hiệu lực đến hết ngày trả mới.");
         }
+        SecondDriver.requireFits(b, v, end);
         bookings.ensureNoActiveUserOverlap(b.userId, b.startAt, end, b.id, now, customerFacing);
         // CHILD-1: only the extra days are new; the seats are already with the customer until the current return day.
         bookings.requireChildSeats(b, ExtensionPolicy.dayEnd(ExtensionPolicy.returnDate(b)), end, now);

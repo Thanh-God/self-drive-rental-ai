@@ -24,7 +24,9 @@ import java.util.*;
  public record FinePayment(String next,long version,String evidence){}
  public record Version(long version){}
  public record FineView(String noticeNumber,String issuingAuthority,String violationAct,Long fineAmount,LocalDate fineDueDate,String paymentStatus,String paymentEvidence,Instant emailSentAt){}
- public record MyNotice(View incident,String vehicleId,String vehicleName){}
+ public record MyNotice(View incident,String vehicleId,String vehicleName,@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String secondDriver){
+  static MyNotice of(View incident,com.carrental.modules.booking.entity.Booking b){var d=com.carrental.modules.booking.service.SecondDriver.view(b);return new MyNotice(incident,b.vehicleId,b.vehicleName,d==null?null:d.fullName());}
+ }
  public record Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note,LocalDate claimDueDate,Integer workshopDays,String workshopBasis,boolean customerFault){
   public Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note,LocalDate claimDueDate){this(next,version,assessedDamage,thirdPartyCoverage,requestedAmount,responsibilityBasis,note,claimDueDate,null,null,false);}
   public Update(String next,long version,long assessedDamage,long thirdPartyCoverage,long requestedAmount,String responsibilityBasis,String note){this(next,version,assessedDamage,thirdPartyCoverage,requestedAmount,responsibilityBasis,note,null);}
@@ -116,7 +118,7 @@ import java.util.*;
  }
  public List<MyNotice> myNotices(Actor a){
   a.require("USER");
-  return repo.findNoticesForUser(a.id()).stream().map(c->{var b=bookings.require(a,c.bookingId);return new MyNotice(view(c),b.vehicleId,b.vehicleName);}).toList();
+  return repo.findNoticesForUser(a.id()).stream().map(c->{var b=bookings.require(a,c.bookingId);return MyNotice.of(view(c),b);}).toList();
  }
  @Transactional public View payFine(Actor a,String id,FinePayment i){
   staffOrAdmin(a);var c=fineForUpdate(a,id,i.version());text(i.evidence());
@@ -140,7 +142,7 @@ import java.util.*;
   if(c.version!=version)throw DomainException.conflict("Hồ sơ đã thay đổi.");return c;
  }
  public List<MyNotice> myClaims(Actor a){
-  a.require("USER");return repo.findClaimsForUser(a.id()).stream().map(c->{var b=bookings.require(a,c.bookingId);return new MyNotice(view(c),b.vehicleId,b.vehicleName);}).toList();
+  a.require("USER");return repo.findClaimsForUser(a.id()).stream().map(c->{var b=bookings.require(a,c.bookingId);return MyNotice.of(view(c),b);}).toList();
  }
  @Transactional public View settleClaim(Actor a,String id,ClaimPayment i){
   staffOrAdmin(a);var c=repo.lock(id).orElseThrow(DomainException::missing);bookings.require(a,c.bookingId);

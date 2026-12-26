@@ -57,7 +57,7 @@ public final class ContractTerms {
     /** The short list at the top of the contract. No amounts or dates: those change with an extension or a date change. */
     public static List<String> highlights(Facts f) {
         var c = new ArrayList<String>();
-        c.add("Mang bản gốc GPLX còn hiệu lực và còn điểm khi nhận xe; chỉ người ký hợp đồng được lái (Điều 4, Điều 5).");
+        c.add(ONE_DRIVER);
         if (f.rentalBalancePolicy()) c.add("Trả đủ tiền thuê tại chi nhánh nhận trước khi lấy xe (Điều 2).");
         c.add("Muốn hủy, tự hủy trên hệ thống khi còn ít nhất 24 giờ trước giờ nhận; sau đó liên hệ chi nhánh (Điều 3).");
         c.add("Không chở khách hoặc chở hàng lấy tiền, không cho người khác lái, không cầm cố xe (Điều 5).");
@@ -82,7 +82,7 @@ public final class ContractTerms {
             "Xe được giao kèm: " + String.join("; ", PAPERS).toLowerCase(Locale.forLanguageTag("vi-VN")) + ". Bên thuê giữ các giấy tờ này trong chuyến và trả lại cùng xe.",
             "Hai bên cùng xem xe, ghi lại vết trầy xước có sẵn, mức nhiên liệu hoặc pin và số km. Biên bản bàn giao, biên bản nhận trả và ảnh kèm theo (nếu có) là một phần của hợp đồng và là căn cứ xác định trách nhiệm.",
             "Thời gian giữ xe thực tế tính từ lúc bàn giao đến lúc chi nhánh trả ghi nhận đã nhận lại xe." }));
-        add(list, "Người lái và sử dụng xe",
+        add(list, DRIVER_TITLE,
             "Chỉ Bên thuê — người có bản sao GPLX kèm hợp đồng, GPLX phù hợp với xe và còn hiệu lực đến hết thời gian thuê — được điều khiển xe.",
             "Không dùng xe để chở khách hoặc chở hàng lấy tiền, kể cả qua ứng dụng gọi xe, giao hàng.",
             "Không giao xe cho người khác lái; không cho thuê lại, cầm cố, thế chấp hoặc dùng xe làm tài sản bảo đảm.",
@@ -147,6 +147,18 @@ public final class ContractTerms {
         return List.copyOf(list);
     }
 
+    static final String DRIVER_TITLE = "Người lái và sử dụng xe", SECOND = "Người lái thứ hai", BRING = "Mang bản gốc GPLX";
+    static final String ONE_DRIVER = BRING + " còn hiệu lực và còn điểm khi nhận xe; chỉ người ký hợp đồng được lái (Điều 4, Điều 5).";
+    /** DRIVER-1: the short line and the clauses of a contract that names a second driver. Every clause starts with SECOND so they can be taken out again. */
+    static String twoDrivers(String name) {
+        return BRING + " còn hiệu lực và còn điểm khi nhận xe; chỉ bạn và người lái thứ hai " + name + " được lái, cả hai cùng có mặt lúc nhận xe (Điều 4, Điều 5).";
+    }
+    static List<String> secondDriver(String name, String number, String grade) {
+        return List.of(
+            SECOND + " " + name + " (GPLX số " + number + ", hạng " + grade + ") cũng được điều khiển xe trong thời gian thuê. Đây là ngoại lệ của khoản chỉ Bên thuê được lái và các khoản cấm giao xe cho người khác lái. GPLX của người này phải phù hợp với xe và còn hiệu lực đến hết thời gian thuê.",
+            SECOND + " phải có mặt với bản gốc GPLX khi nhận xe. Bên thuê vẫn chịu trách nhiệm với Bên cho thuê về tiền thuê, hư hỏng và vi phạm giao thông, kể cả khi người lái thứ hai cầm lái.",
+            SECOND + " đã đồng ý để Bên thuê cung cấp thông tin và ảnh GPLX của mình; các dữ liệu này được lưu kèm đơn và chỉ dùng như dữ liệu của Bên thuê.");
+    }
     private static final String RETURN_CONDITION = "Xe và giấy tờ được trả trong tình trạng như lúc nhận, trừ hao mòn tự nhiên nêu tại Điều 9.";
     private static final String BELONGINGS = "Trước khi trả xe, Bên thuê lấy lại đồ cá nhân và xóa dữ liệu của mình trên xe (điện thoại đã kết nối, danh bạ, địa chỉ đã lưu). Bên cho thuê báo khi tìm thấy đồ bỏ quên và giữ tại chi nhánh trả để Bên thuê nhận lại.";
 

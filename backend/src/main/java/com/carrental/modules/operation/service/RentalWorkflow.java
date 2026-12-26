@@ -33,7 +33,7 @@ import java.util.UUID;
   if("COMPLETED".equals(b.status))invoices.issue(b);
   if("IN_PROGRESS".equals(b.status)||"RETURNED".equals(b.status)){
    boolean handover="IN_PROGRESS".equals(b.status);String snapshot=null;
-   try{if(handover)snapshot=json.writeValueAsString(licenses.forBooking(b.userId));}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
+   try{if(handover){var held=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(licenses.forBooking(b.userId));var second=com.carrental.modules.booking.service.SecondDriver.view(b);if(second!=null)held.set("secondDriver",json.valueToTree(second));snapshot=json.writeValueAsString(held);}}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
    String photos=conditionPhotos.forTransition(b); // NV3: refuses (and rolls back) a handover/return without the required photos
    var occurredAt = !handover && b.returnAssessment != null ? bookings.view(b).returnAssessment().actualReturnedAt() : clock.instant();
    jdbc.update("insert into vehicle_handover_records(id,booking_id,kind,actor_id,branch_id,occurred_at,condition_note,license_snapshot,maintenance,fuel_level,odometer_km,condition_photos,license_points_checked,handover_checklist,child_seats,booster_seats) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID().toString(),b.id,handover?"HANDOVER":"RETURN",a.id(),handover?b.pickupBranchId:b.returnBranchId,java.sql.Timestamp.from(occurredAt),action.condition(),snapshot,action.maintenance(),action.fuelLevel(),action.odometerKm(),photos,handover?Boolean.TRUE:null,handover?String.join(",",BookingService.Action.checklist(b)):null,

@@ -4,6 +4,7 @@ import { bookingDate, dateTime, money, Status } from "../common/PageKit";
 import { depositPendingLabel } from "../../utils/qrReconciliation";
 import { ExtensionBadge } from "./BookingExtension";
 import { appointmentLabel } from "../../utils/appointment";
+import { driverStatusLabels } from "../../utils/uiLabels";
 import ScheduleWarnings from "./ScheduleWarnings";
 
 const places = ({ pickupName, returnName }) =>
@@ -60,6 +61,7 @@ export function WorkHead({ booking, role = "STAFF" }) {
         <div><dt>Nhận xe</dt><dd>{date(booking, booking.startAt)}<span>{appointmentLabel(booking)}</span><span>{booking.pickupName}</span></dd></div>
         <div><dt>Trả xe</dt><dd>{date(booking, booking.endAt)}<span>{appointmentLabel(booking, "return")}</span><span>{booking.returnName}</span></dd></div>
         <div><dt>Tổng tiền</dt><dd>{money(booking.total)}</dd></div>
+        {booking.secondDriver ? <div><dt>Người lái thứ hai</dt><dd>{booking.secondDriver.fullName} ({driverStatusLabels[booking.secondDriver.status]})</dd></div> : null}
         {booking.childSeats ? <div><dt>Ghế trẻ em</dt><dd>{booking.childSeats.label}</dd></div> : null}
       </dl>
     </section>

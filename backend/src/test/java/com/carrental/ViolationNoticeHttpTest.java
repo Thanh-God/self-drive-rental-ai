@@ -191,6 +191,17 @@ public class ViolationNoticeHttpTest {
         for(String body:content.getAllValues()){assertTrue(body.contains("1.500.000 VND"));assertTrue(body.contains("11/10/2026 20:01"));assertTrue(body.contains("20/10/2026"));assertFalse(body.contains("[Asia/Ho_Chi_Minh]"));}
 
     }
+    /** DRIVER-1: the notice still goes to the customer only, and says that a second person could have been driving. */
+    @Test void aNoticeOfABookingWithTwoDriversSaysSo(){
+        var fix=createBookingFixture("COMPLETED","hn","dn","dn",true,true);
+        jdbc.update("update bookings set second_driver=? where id=?","{\"fullName\":\"Trần Thị Lái Hai\",\"licenseNumber\":\"SECOND-NOT-REAL\",\"scheme\":\"VN_2025\",\"licenseClass\":\"B\",\"expiresOn\":\"2035-12-31\",\"automaticOnly\":false,\"status\":\"APPROVED\"}",fix.bookingId);
+        assertEquals(HttpStatus.OK,post("",staffHnToken,payload(fix,"2026-10-20")).getStatusCode());
+        org.mockito.Mockito.verify(sender,org.mockito.Mockito.times(1)).send(org.mockito.ArgumentMatchers.eq(accountService.profile("demo-user").email()),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.contains("Đơn này có hai người lái"));
+        var item=mine(userToken).stream().filter(x->fix.bookingId.equals(((Map)x.get("incident")).get("bookingId"))).findFirst().orElseThrow();
+        assertEquals("Trần Thị Lái Hai",item.get("secondDriver"));
+        assertFalse(create(staffHnToken,"2026-10-20").toString().contains("Lái Hai"));
+        assertTrue(mine(userToken).stream().anyMatch(x->!x.containsKey("secondDriver")),"other notices do not mention a second driver");
+    }
     @Test void invalidAmountsMissingFieldsCustodyAndPermissionsDoNotWrite(){
         var fix=createBookingFixture("COMPLETED","hn","dn","dn",true,true);
         int before=jdbc.queryForObject("select count(*) from incident_cases",Integer.class);

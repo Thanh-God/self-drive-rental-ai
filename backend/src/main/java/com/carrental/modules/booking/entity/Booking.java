@@ -28,6 +28,8 @@ public class Booking {
     /** CHILD-1 (V35): free child seats with a harness and booster cushions to give with the car. */
     public int childSeats;
     public int boosterSeats;
+    /** DRIVER-1 (V36): SecondDriver as JSON; null when only the customer drives. */
+    public String secondDriver;
     public long oneWayFee;
     public long total;
     public String customerName;

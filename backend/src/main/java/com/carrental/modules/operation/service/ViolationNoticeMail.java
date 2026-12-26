@@ -21,6 +21,11 @@ public class ViolationNoticeMail {
  public ViolationNoticeMail(IncidentCaseRepository cases, BookingService bookings, AccountService accounts, TextEmailSender sender, Clock clock){
   this.cases=cases;this.bookings=bookings;this.accounts=accounts;this.sender=sender;this.clock=clock;
  }
+ /** DRIVER-1: the notice still goes to the customer, who is told that someone else could have been driving. */
+ private static String two(com.carrental.modules.booking.entity.Booking b){
+  var second=com.carrental.modules.booking.service.SecondDriver.view(b);
+  return second==null?"":"\nĐơn này có hai người lái: "+b.customerName+" và "+second.fullName()+". Thông báo gửi cho người thuê; hai người tự đối chiếu ai cầm lái lúc đó.";
+ }
  @TransactionalEventListener
  @Transactional(propagation=Propagation.REQUIRES_NEW)
  public void deliver(Requested event){
@@ -33,7 +38,7 @@ public class ViolationNoticeMail {
     +"\nCơ quan: "+c.issuingAuthority+"\nXe: "+b.vehicleName+"; đơn: "+b.id
     +"\nThời điểm: "+MailDisplay.time(c.occurredAt)
     +"\nMô tả: "+c.description+"\nHành vi: "+c.violationAct+"\nMức phạt: "+MailDisplay.money(c.fineAmount)
-    +"\nHạn nộp: "+MailDisplay.date(c.fineDueDate)+"\nKhách tự nộp phạt. Xem thông báo trong hồ sơ cá nhân KDrive.");
+    +"\nHạn nộp: "+MailDisplay.date(c.fineDueDate)+two(b)+"\nKhách tự nộp phạt. Xem thông báo trong hồ sơ cá nhân KDrive.");
   }catch(RuntimeException failure){
    org.slf4j.LoggerFactory.getLogger(getClass()).warn("Violation notification delivery failed; retry available");return;
   }

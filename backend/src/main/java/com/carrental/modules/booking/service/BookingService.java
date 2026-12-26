@@ -155,7 +155,9 @@ public class BookingService {
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                        LongRental longRental,
                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                       ChildSeats childSeats) {}
+                       ChildSeats childSeats,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       SecondDriver.View secondDriver) {}
 
     /** CHILD-1: free seats of this booking; absent without any. label is the wording contracts and pages show. */
     public record ChildSeats(int seats, int boosters, String label) {
@@ -221,7 +223,7 @@ public class BookingService {
             ), returnPolicies.view(b.returnPolicyVersion, b.returnPolicySnapshot, b.returnPolicyAcceptedAt), shared(returnPolicies.assessment(b.returnAssessment)), settlements.summary(b.id, returnPolicies.assessment(b.returnAssessment)), warnings, qr,
             rentalBalances.summary(b, staffView),
             VehicleSwapPolicy.view(b.vehicleSwapProposal, now),
-            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b), ChildSeats.of(b)
+            ExtensionPolicy.view(b, now), b.pickupTime, b.returnTime, ReschedulePolicy.view(b), LongRental.of(b), ChildSeats.of(b), SecondDriver.view(b)
         );
     }
 
@@ -520,9 +522,12 @@ public class BookingService {
         }
         /** INCIDENT-1: the short list Staff goes through with the customer before giving the keys. */
         public static final List<String> CHECKLIST = List.of("PAPERS", "SPARE_TIRE", "INTRODUCTION");
-        /** CHILD-1: one more line when the booking has child seats. */
+        /** CHILD-1, DRIVER-1: one more line for child seats and one for a second driver, who must be there with the original licence. */
         public static List<String> checklist(Booking b) {
-            return ChildSeatPolicy.label(b) == null ? CHECKLIST : java.util.stream.Stream.concat(CHECKLIST.stream(), java.util.stream.Stream.of("CHILD_SEATS")).toList();
+            var lines = new ArrayList<>(CHECKLIST);
+            if (ChildSeatPolicy.label(b) != null) lines.add("CHILD_SEATS");
+            if (b.secondDriver != null) lines.add("SECOND_DRIVER");
+            return lines;
         }
         /** CONTRACT-1: licensePointsChecked — Staff saw at handover that the licence still has points. */
         public Action(String next, long version, String reason, String condition, boolean licenseChecked, boolean maintenance, String cancellationKind,
@@ -649,11 +654,13 @@ public class BookingService {
                 }
                 if (rentalBalances.missing(b))
                     throw DomainException.bad("Cần ghi nhận phần tiền thuê còn lại (" + rentalBalances.due(b) + " đ) trước khi giao xe.");
+                SecondDriver.requireReady(b, vehicle);
                 if (!action.licenseChecked()) throw DomainException.bad("Staff phải kiểm tra GPLX thực tế trước giao.");
                 if (!action.licensePointsChecked()) throw DomainException.bad("Cần đánh dấu đã xem GPLX còn điểm trước khi giao xe.");
                 if (action.handoverChecklist() == null || !Set.copyOf(action.handoverChecklist().stream().map(String::valueOf).toList()).equals(Set.copyOf(Action.checklist(b))))
                     throw DomainException.bad("Cần đánh dấu đủ danh sách khi giao xe: giấy tờ xe, lốp dự phòng hoặc bộ vá, đã hướng dẫn khách làm quen xe"
-                        + (ChildSeatPolicy.label(b) == null ? "." : ", đã giao ghế trẻ em (" + ChildSeatPolicy.label(b) + ")."));
+                        + (ChildSeatPolicy.label(b) == null ? "" : ", đã giao ghế trẻ em (" + ChildSeatPolicy.label(b) + ")")
+                        + (b.secondDriver == null ? "." : ", người lái thứ hai có mặt với bản gốc GPLX."));
                 readings(action, true);
                 reason(action.condition());
                 licenses.verify(b.userId, a, vehicle.transmission, vehicle.seats, b.endAt);

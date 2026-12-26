@@ -44,6 +44,8 @@ import TripIncident from "../../components/booking/TripIncident";
 import { ChildSeatPicker, ChildSeatsReturned } from "../../components/booking/ChildSeats";
 import { NO_SEATS, NOT_COUNTED, seatInput, seatRecord, seatsReturned } from "../../utils/childSeats";
 import HandoverChecklist from "../../components/booking/HandoverChecklist";
+import SecondDriver from "../../components/booking/SecondDriver";
+import { LICENSE_CLASSES } from "../../utils/licenseClasses";
 import { incidentPayloadKind } from "../../utils/incidentGuide";
 import { WorkHead, WorkRow } from "../../components/booking/StaffWork";
 import FavoritesLink, { FavoriteToggle } from "../../components/vehicle/FavoriteControls";
@@ -2023,7 +2025,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
             />{" "}
             Đã xem GPLX của khách còn điểm (khách mở VNeTraffic hoặc VNeID).
           </label>
-          <HandoverChecklist value={checklist} onChange={setChecklist} disabled={busy} childSeats={booking.childSeats?.label} />
+          <HandoverChecklist value={checklist} onChange={setChecklist} disabled={busy} childSeats={booking.childSeats?.label} secondDriver={booking.secondDriver?.fullName} />
         </>) : null}
         {next === "IN_PROGRESS" && contractBlocksHandover ? (
           <div data-testid="handover-contract-block">
@@ -2132,6 +2134,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           {waiting ? depositPanel : null}
                           {confirmed ? conditionPanel : null}
                           <AppointmentTimes key={`appointment-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
+                          <SecondDriver key={`driver-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} onSaved={request.reload} />
                           <BookingExtension key={`extension-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingReschedule key={`reschedule-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} now={now} onSaved={request.reload} />
                           <BookingReviewSection
@@ -2273,7 +2276,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                     {
                       id: "handover",
                       label: "Giao–nhận & GPLX",
-                      hidden: !(detail.records?.length || (isStaff && license)),
+                      hidden: !(detail.records?.length || (isStaff && license) || booking.secondDriver),
                       content: (
                         <div className="space-y-5">
                           {isStaff && license ? (
@@ -2322,6 +2325,7 @@ export function ApiBookingDetailPage({ area = "user" }) {
                           {isStaff && license && assignedBranchIds.has(booking.pickupBranchId) && ["PENDING", "CONFIRMED"].includes(booking.status) ? (
                             <div className="panel"><LicensePhotos key={`${booking.id}-${license.version}`} license={license} bookingId={booking.id} onSaved={request.reload} /></div>
                           ) : null}
+                          <SecondDriver key={`driver-${booking.id}-${booking.version}`} booking={booking} role={currentUser?.role} assignedPickup={assignedBranchIds.has(booking.pickupBranchId)} onSaved={request.reload} />
                           <HandoverRecords records={detail.records} area={area} />
                         </div>
                       ),
@@ -2580,23 +2584,7 @@ export function ApiProfilePage() {
     schemeInitialized.current = true;
     setLicenseScheme(license.scheme);
   }, [license?.scheme]);
-  const licenseClasses =
-    licenseScheme === "VN_PRE_2025"
-      ? ["B1_AUTO", "B1", "B2", "C", "D", "E", "FB2", "FC", "FD", "FE"]
-      : [
-          "B",
-          "C1",
-          "C",
-          "D1",
-          "D2",
-          "D",
-          "BE",
-          "C1E",
-          "CE",
-          "D1E",
-          "D2E",
-          "DE",
-        ];
+  const licenseClasses = LICENSE_CLASSES[licenseScheme];
   async function update(event) {
     event.preventDefault();
     if (writeInFlight.current) return;

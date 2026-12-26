@@ -102,6 +102,23 @@ import java.time.*;
    });
   return new PhotoCopy(created.get(0),created.get(1));
  }
+ /** DRIVER-1: photos of someone without an account, kept with one booking. Checked and re-encoded like the customer's own. */
+ public byte[] normalize(org.springframework.web.multipart.MultipartFile file){return photos.normalize(file);}
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public PhotoCopy storePhotos(byte[] front,byte[] back){
+  var created=new java.util.ArrayList<String>();
+  org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){
+   @Override public void afterCompletion(int status){if(status==STATUS_ROLLED_BACK)discard(created);}
+  });
+  created.add(photos.write(front));created.add(photos.write(back));
+  return new PhotoCopy(created.get(0),created.get(1));
+ }
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public void discardAfterCommit(String front,String back){
+  org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){
+   @Override public void afterCommit(){discard(java.util.Arrays.asList(front,back));}
+  });
+ }
  private void discard(java.util.List<String> keys){
   for(var key:keys)try{photos.remove(key);}catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(LicenseService.class).error("GPLX: cần thử lại dọn bản sao chưa dùng.");}
  }

@@ -9,7 +9,7 @@ export const photoReviewLabels = {
   APPROVED: "Đạt kiểm tra hồ sơ", NEEDS_CHANGES: "Yêu cầu bổ sung",
 };
 
-function PrivatePhoto({ bookingId, side, version, load = getLicensePhoto, failure = "Không tải được ảnh. Vui lòng tải lại hồ sơ." }) {
+export function PrivatePhoto({ bookingId, side, version, load = getLicensePhoto, failure = "Không tải được ảnh. Vui lòng tải lại hồ sơ." }) {
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {

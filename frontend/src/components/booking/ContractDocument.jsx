@@ -93,6 +93,7 @@ export default function ContractDocument({ doc, formatDate, licenseCopy = null, 
             <Row label="Điện thoại">{doc.customerPhone}</Row>
             <Row label="Email">{doc.customerEmail}</Row>
             <Row label="Giấy phép lái xe">{license?.number ? `${license.number}${license.licenseClass ? `, hạng ${license.licenseClass}` : ""}` : null}</Row>
+            {doc.secondDriver ? <Row label="Người lái thứ hai">{doc.secondDriver.fullName}, GPLX {doc.secondDriver.licenseNumber}, hạng {doc.secondDriver.licenseClass}</Row> : null}
           </dl>
         </div>
       </Section>

@@ -21,3 +21,5 @@ export const incidentStatusLabels = { OPEN: 'Đã tiếp nhận', ASSESSED: 'Đ�
 export const finePaymentLabels = {
   UNPAID: "Chưa nộp", CUSTOMER_PAID: "Khách đã nộp", COMPANY_PAID: "Công ty nộp thay",
 };
+
+export const driverStatusLabels = { PENDING: "chờ duyệt ảnh", APPROVED: "đã duyệt", NEEDS_CHANGES: "cần khai lại" };

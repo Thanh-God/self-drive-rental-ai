@@ -204,6 +204,8 @@ public class VehicleSwapService {
         if (v.seats < original.seats) return "Xe thay thế phải có số chỗ không ít hơn xe đã đặt.";
         // CONTRACT-1: only a booking that already has a 9-seat car may move to another one.
         if (v.seats > VehicleService.MAX_SEATS && original.seats <= VehicleService.MAX_SEATS) return "Xe thay thế vượt số chỗ được cho thuê tự lái.";
+        String driver = SecondDriver.problem(b, v, b.endAt);
+        if (driver != null) return driver;
         String papers = vehicles.documentIssue(v.inspectionExpiresOn, v.insuranceExpiresOn, b.endAt);
         if (papers != null) return papers;
         String chain = chainProblem(v, b, b.id, now, locked);

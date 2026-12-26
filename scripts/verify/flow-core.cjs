@@ -51,7 +51,32 @@ run('core', async browser => {
   check('bản sao GPLX: người chưa đăng nhập, chi nhánh khác và quản trị không mở được', await Promise.all([null, otherStaff, adminToken].map(async token => (await call(token, copyUrl)).status)), [401, 404, 403]);
   await acceptContract(s, id); await payRent(s);
   check('đã ghi nhận tiền thuê', (await booking()).rentalBalance.status, 'RECORDED');
-  await staff.reload(); await staff.getByText('Ghế trẻ em', { exact: true }).waitFor(); await actOn(s, 'IN_PROGRESS'); await staff.getByText(/Đã giao ghế trẻ em: 1 ghế có đai, 1 đệm nâng/).waitFor(); await shot(staff, 'giao-xe-co-ghe');
+
+  // One more driver: declared by the customer, sent back once, approved; the contract then names them and is accepted again.
+  await user.goto(`${web}/user/bookings/${id}`); const second = page => page.getByRole('region', { name: 'Người lái thứ hai' }), photo = `/bookings/${id}/second-driver/license/front`;
+  const declare = async () => {
+    const form = user.getByRole('form', { name: 'Khai người lái thứ hai' }), image = await user.screenshot({ clip: { x: 0, y: 0, width: 320, height: 200 } });
+    await form.getByLabel('Họ tên như trên GPLX').fill('Trần Thị Lái Hai'); await form.getByLabel('Số GPLX').fill('SECOND-NOT-REAL'); await form.getByRole('textbox', { name: 'Ngày hết hạn' }).fill('31/12/2035');
+    for (const side of ['trước', 'sau']) await form.getByLabel(`Ảnh GPLX mặt ${side}`).setInputFiles({ name: 'anh.png', mimeType: 'image/png', buffer: image });
+    await form.getByLabel(/đã đồng ý cho tôi cung cấp/).check(); return form;
+  };
+  const answer = async (value, note) => {
+    await staff.reload(); await staff.getByRole('tab', { name: 'Giao–nhận & GPLX', exact: true }).click(); const form = staff.getByRole('form', { name: 'Duyệt người lái thứ hai' });
+    await form.getByLabel('Kết quả kiểm tra người lái thứ hai').selectOption(value); await form.getByLabel('Nhận xét').fill(note); return form;
+  };
+  await second(user).getByRole('button', { name: 'Thêm người lái thứ hai' }).click(); let driver = await declare();
+  await shot(user, 'khai-nguoi-lai-thu-hai'); await user.setViewportSize({ width: 390, height: 844 }); await shot(user, 'khai-nguoi-lai-thu-hai-dien-thoai'); await user.setViewportSize({ width: 1440, height: 1000 });
+  await driver.getByRole('button', { name: 'Gửi chi nhánh duyệt' }).click(); await second(user).getByText('chờ duyệt ảnh', { exact: true }).waitFor();
+  check('ảnh người lái thứ hai: người chưa đăng nhập, chi nhánh khác và quản trị không mở được', await Promise.all([null, otherStaff, adminToken].map(async token => (await call(token, photo)).status)), [401, 404, 403]);
+  let verdict = await answer('NEEDS_CHANGES', 'Ảnh mờ'); await second(staff).getByRole('button', { name: 'Xem ảnh GPLX người lái thứ hai' }).click(); await second(staff).locator('img').nth(1).waitFor(); await shot(staff, 'duyet-nguoi-lai-thu-hai');
+  await verdict.getByRole('button', { name: 'Lưu kết quả' }).click(); await verdict.waitFor({ state: 'detached' });
+  await user.reload(); await second(user).getByText('Cần khai lại: Ảnh mờ').waitFor(); await second(user).getByRole('button', { name: 'Khai lại' }).click(); driver = await declare();
+  await driver.getByRole('button', { name: 'Gửi chi nhánh duyệt' }).click(); await second(user).getByText('chờ duyệt ảnh', { exact: true }).waitFor();
+  verdict = await answer('APPROVED', 'Ảnh rõ'); await verdict.getByRole('button', { name: 'Lưu kết quả' }).click(); await verdict.waitFor({ state: 'detached' });
+  form = await actOn(s, 'IN_PROGRESS'); check('thêm người lái thì phải đồng ý hợp đồng mới trước khi giao xe', await form.locator('button.btn').isDisabled(), true);
+  await acceptContract(s, id); check('hợp đồng mới có tên người lái thứ hai', (await user.getByTestId('contract-document').innerText()).includes('chỉ bạn và người lái thứ hai Trần Thị Lái Hai được lái'), true); await shot(user, 'hop-dong-hai-nguoi-lai');
+  await user.goto(`${web}/user/bookings/${id}`); await second(user).getByText('đã duyệt', { exact: true }).waitFor(); await shot(user, 'nguoi-lai-thu-hai-da-duyet');
+  await staff.reload(); await staff.getByText('Ghế trẻ em', { exact: true }).waitFor(); await actOn(s, 'IN_PROGRESS'); await staff.getByText(/Người lái thứ hai Trần Thị Lái Hai có mặt/).waitFor(); await staff.getByText(/Đã giao ghế trẻ em: 1 ghế có đai, 1 đệm nâng/).waitFor(); await shot(staff, 'giao-xe-co-ghe');
   await handOver(s, 12000);
   await staff.getByRole('form', { name: 'Ghi nhận trả xe' }).waitFor(); check('đang thuê', (await booking()).status, 'IN_PROGRESS');
 
